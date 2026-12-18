@@ -26,7 +26,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -147,8 +146,20 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                             }
                             val id = System.currentTimeMillis()
                             val cleanTitle = title.trim()
-                            AlarmHelper.schedule(context, id, cleanTitle, category, selectedCal.timeInMillis)
-                            onSave(listOf(LocalReminder(id, cleanTitle, category, whenLabel)) + reminders)
+                            val triggerAt = selectedCal.timeInMillis
+                            AlarmHelper.schedule(context, id, cleanTitle, category, triggerAt)
+                            onSave(
+                                listOf(
+                                    LocalReminder(
+                                        id = id,
+                                        title = cleanTitle,
+                                        category = category,
+                                        whenText = whenLabel,
+                                        isDone = false,
+                                        triggerAtMillis = triggerAt
+                                    )
+                                ) + reminders
+                            )
                             title = ""
                             Toast.makeText(context, "Alarma programada para $whenLabel", Toast.LENGTH_SHORT).show()
                         }
