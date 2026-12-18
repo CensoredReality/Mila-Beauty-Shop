@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import org.json.JSONArray
 
 object AlarmHelper {
     private const val CHANNEL_ID = "belleza_recordatorios"
@@ -65,6 +66,22 @@ object AlarmHelper {
         )
         am.cancel(pi)
     }
+
+    fun rescheduleAll(context: Context) {
+        val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+        val raw = prefs.getString("reminders_json", "[]") ?: "[]"
+        runCatching {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val isDone = o.optBoolean("isDone", false)
+                val triggerAt = o.optLong("triggerAtMillis", 0L)
+                if (!isDone && triggerAt > System.currentTimeMillis()) {
+                    schedule(context, o.getLong("id"), o.getString("title"), o.getString("category"), triggerAt)
+                }
+            }
+        }
+    }
 }
 
 class ReminderAlarmReceiver : BroadcastReceiver() {
@@ -96,5 +113,17 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(id.toInt(), notification)
+    }
+}
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            intent.action == Intent.ACTION_TIME_CHANGED ||
+            intent.action == Intent.ACTION_TIMEZONE_CHANGED
+        ) {
+            AlarmHelper.rescheduleAll(context)
+        }
     }
 }
