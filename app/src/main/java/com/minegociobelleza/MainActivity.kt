@@ -1,9 +1,7 @@
 package com.minegociobelleza
 
-import android.content.Context
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,8 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -70,15 +70,36 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val colors = lightColorScheme(
+            val prefs = remember { getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+            var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
+
+            val lightColors = lightColorScheme(
                 primary = Color(0xFFB35A7E),
                 onPrimary = Color.White,
                 secondary = Color(0xFF8C6274),
                 background = Color(0xFFFFF8FA),
-                surface = Color.White
+                surface = Color.White,
+                surfaceVariant = Color(0xFFF7EBF0),
+                outlineVariant = Color(0xFFECDCE2)
             )
-            MaterialTheme(colorScheme = colors) {
-                BellezaMainApp()
+            val darkColors = darkColorScheme(
+                primary = Color(0xFFE58FB0),
+                onPrimary = Color(0xFF3B0C20),
+                secondary = Color(0xFFCBB1BC),
+                background = Color(0xFF141113),
+                surface = Color(0xFF1F1A1D),
+                surfaceVariant = Color(0xFF2E252A),
+                outlineVariant = Color(0xFF3D3238)
+            )
+
+            MaterialTheme(colorScheme = if (darkMode) darkColors else lightColors) {
+                BellezaMainApp(
+                    darkMode = darkMode,
+                    onToggleDarkMode = {
+                        darkMode = !darkMode
+                        prefs.edit().putBoolean("dark_mode", darkMode).apply()
+                    }
+                )
             }
         }
     }
@@ -86,7 +107,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BellezaMainApp() {
+fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -146,14 +167,39 @@ fun BellezaMainApp() {
     fun updateRounding(step: Int) { roundingStep = step; prefs.edit().putInt("rounding", step).apply() }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Mi Negocio Belleza", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White, titleContentColor = MaterialTheme.colorScheme.primary)
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_logo),
+                            contentDescription = "Logo",
+                            modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))
+                        )
+                        Text("Mi Negocio", fontWeight = FontWeight.Bold)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onToggleDarkMode) {
+                        Icon(
+                            imageVector = if (darkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = "Cambiar tema",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.primary
+                )
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Inicio", fontSize = 10.sp) })
                 NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("Cálculo", fontSize = 10.sp) })
                 NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Ventas", fontSize = 10.sp) })
@@ -196,13 +242,13 @@ fun HomeTab(
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(timeFormat.format(now), fontSize = 40.sp, fontWeight = FontWeight.Light)
-                Text(dateFormat.format(now).replaceFirstChar { it.uppercase() }, color = MaterialTheme.colorScheme.secondary)
-            }
-        }
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), onClick = { showRateDialog = true }) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                onClick = { showRateDialog = true }
+            ) {
                 Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text("Tasa actual (toca para editar)", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
@@ -213,7 +259,13 @@ fun HomeTab(
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), onClick = { onNavigate(2) }) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                onClick = { onNavigate(2) }
+            ) {
                 Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text("Vendido hoy", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
@@ -227,7 +279,12 @@ fun HomeTab(
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Conversión rápida", fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(value = quickUsd, onValueChange = { quickUsd = it }, label = { Text("Monto en USD") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
