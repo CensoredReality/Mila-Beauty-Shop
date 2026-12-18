@@ -1,6 +1,7 @@
 package com.minegociobelleza
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,7 +59,7 @@ fun VentasTab(
     var product by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var isPaid by remember { mutableStateOf(true) }
-    var viewMode by remember { mutableIntStateOf(0) } // 0 = Día a día, 1 = Todas
+    var viewMode by remember { mutableIntStateOf(0) }
     var expandedDay by remember { mutableStateOf<String?>(todayKey) }
 
     val soldToday = sales.filter { it.dateKey == todayKey }
@@ -76,12 +77,12 @@ fun VentasTab(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Resumen del día y acumulado
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Card(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text("Vendido hoy", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
@@ -101,7 +102,8 @@ fun VentasTab(
             Card(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text("Por cobrar hoy", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
@@ -121,10 +123,10 @@ fun VentasTab(
             }
         }
 
-        // Formulario rápido
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Anotar venta ($todayLabel)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -153,16 +155,8 @@ fun VentasTab(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(
-                        selected = isPaid,
-                        onClick = { isPaid = true },
-                        label = { Text("Pagado") }
-                    )
-                    FilterChip(
-                        selected = !isPaid,
-                        onClick = { isPaid = false },
-                        label = { Text("Por cobrar") }
-                    )
+                    FilterChip(selected = isPaid, onClick = { isPaid = true }, label = { Text("Pagado") })
+                    FilterChip(selected = !isPaid, onClick = { isPaid = false }, label = { Text("Por cobrar") })
                     Spacer(Modifier.weight(1f))
                     Button(
                         onClick = {
@@ -188,7 +182,6 @@ fun VentasTab(
             }
         }
 
-        // Selector de vista: Día a día / Todas
         if (sales.isNotEmpty()) {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 listOf("Día a día", "Todas").forEachIndexed { i, label ->
@@ -201,7 +194,6 @@ fun VentasTab(
             }
         }
 
-        // Lista de ventas
         if (sales.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
                 Text("Aún no hay ventas anotadas.", color = MaterialTheme.colorScheme.secondary)
@@ -219,7 +211,8 @@ fun VentasTab(
                         val isExpanded = expandedDay == dateKey
                         Card(
                             shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column {
@@ -232,11 +225,7 @@ fun VentasTab(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            formatDayLabel(dateKey),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp
-                                        )
+                                        Text(formatDayLabel(dateKey), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                         Text(
                                             "${daySales.size} ${if (daySales.size == 1) "venta" else "ventas"} · ${dayTotal.setScale(2, RoundingMode.HALF_UP)} USD" +
                                                 if (dayPending > BigDecimal.ZERO) " · Por cobrar: ${dayPending.setScale(2, RoundingMode.HALF_UP)}" else "",
@@ -295,7 +284,8 @@ fun VentasTab(
                     val usd = MoneyHelper.parse(sale.amountUsd) ?: BigDecimal.ZERO
                     Card(
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -321,9 +311,7 @@ fun VentasTab(
                             } else {
                                 Text("Pagado", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 6.dp))
                             }
-                            IconButton(
-                                onClick = { onSave(sales.filterNot { it.id == sale.id }) }
-                            ) {
+                            IconButton(onClick = { onSave(sales.filterNot { it.id == sale.id }) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
                             }
                         }
