@@ -1,7 +1,10 @@
 package com.minegociobelleza
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -115,6 +118,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var showExtrasSheet by remember { mutableStateOf(false) }
     var rateText by remember { mutableStateOf(prefs.getString("rate", "400") ?: "400") }
     var roundingStep by remember { mutableIntStateOf(prefs.getInt("rounding", 10)) }
     val rate = MoneyHelper.parse(rateText) ?: BigDecimal("400")
@@ -188,6 +192,13 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                     }
                 },
                 actions = {
+                    IconButton(onClick = { showExtrasSheet = true }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Más herramientas",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     IconButton(onClick = onToggleDarkMode) {
                         Icon(
                             imageVector = if (darkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
@@ -221,6 +232,222 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 4 -> MessagesTab(rate, roundingStep)
             }
         }
+
+        if (showExtrasSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showExtrasSheet = false },
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                ExtraToolsSheet(prefs = prefs)
+            }
+        }
+    }
+}
+
+@Composable
+fun ExtraToolsSheet(prefs: android.content.SharedPreferences) {
+    val context = LocalContext.current
+    var tool by remember { mutableIntStateOf(0) } // 0 = Calculadora, 1 = Peso, 2 = Notas, 3 = Contador
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Más herramientas", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = tool == 0, onClick = { tool = 0 }, label = { Text("Calc", fontSize = 12.sp) })
+            FilterChip(selected = tool == 1, onClick = { tool = 1 }, label = { Text("Peso", fontSize = 12.sp) })
+            FilterChip(selected = tool == 2, onClick = { tool = 2 }, label = { Text("Notas", fontSize = 12.sp) })
+            FilterChip(selected = tool == 3, onClick = { tool = 3 }, label = { Text("Contador", fontSize = 12.sp) })
+        }
+
+        when (tool) {
+            0 -> {
+                var display by remember { mutableStateOf("0") }
+                var operand by remember { mutableStateOf<BigDecimal?>(null) }
+                var pendingOp by remember { mutableStateOf<String?>(null) }
+                var resetNext by remember { mutableStateOf(false) }
+
+                fun pressDigit(d: String) {
+                    if (resetNext || display == "0") {
+                        display = if (d == ".") "0." else d
+                        resetNext = false
+                    } else if (!(d == "." && display.contains("."))) {
+                        display += d
+                    }
+                }
+
+                fun applyOp(nextOp: String?) {
+                    val current = MoneyHelper.parse(display) ?: BigDecimal.ZERO
+                    val result = if (operand != null && pendingOp != null) {
+                        when (pendingOp) {
+                            "+" -> operand!!.add(current)
+                            "-" -> operand!!.subtract(current)
+                            "×" -> operand!!.multiply(current)
+                            "÷" -> if (current.compareTo(BigDecimal.ZERO) != 0) operand!!.divide(current, 4, RoundingMode.HALF_UP).stripTrailingZeros() else BigDecimal.ZERO
+                            else -> current
+                        }
+                    } else current
+                    operand = if (nextOp == null) null else result
+                    pendingOp = nextOp
+                    display = result.stripTrailingZeros().toPlainString()
+                    resetNext = true
+                }
+
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.End) {
+                        if (operand != null && pendingOp != null) {
+                            Text("${operand!!.stripTrailingZeros().toPlainString()} $pendingOp", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                        }
+                        Text(display, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+
+                val rows = listOf(
+                    listOf("C", "⌫", "÷", "×"),
+                    listOf("7", "8", "9", "-"),
+                    listOf("4", "5", "6", "+"),
+                    listOf("1", "2", "3", "=")
+                )
+                rows.forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { key ->
+                            val isAction = key in listOf("C", "⌫", "÷", "×", "-", "+", "=")
+                            Button(
+                                onClick = {
+                                    when (key) {
+                                        "C" -> { display = "0"; operand = null; pendingOp = null; resetNext = false }
+                                        "⌫" -> display = if (display.length > 1) display.dropLast(1) else "0"
+                                        "=" -> applyOp(null)
+                                        "+", "-", "×", "÷" -> applyOp(key)
+                                        else -> pressDigit(key)
+                                    }
+                                },
+                                colors = if (key == "=") ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                                else if (isAction) ButtonDefaults.filledTonalButtonColors()
+                                else ButtonDefaults.outlinedButtonColors(),
+                                modifier = Modifier.weight(1f).height(46.dp),
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text(key, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { pressDigit("0") }, modifier = Modifier.weight(2f)) { Text("0") }
+                    OutlinedButton(onClick = { pressDigit(".") }, modifier = Modifier.weight(1f)) { Text(".") }
+                    FilledTonalButton(
+                        onClick = {
+                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cb.setPrimaryClip(ClipData.newPlainText("calc", display))
+                            Toast.makeText(context, "Copiado ✓", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Copiar", fontSize = 11.sp) }
+                }
+            }
+            1 -> {
+                val units = listOf("g", "kg", "lb", "oz")
+                val toGrams = mapOf(
+                    "g" to BigDecimal.ONE,
+                    "kg" to BigDecimal("1000"),
+                    "lb" to BigDecimal("453.59237"),
+                    "oz" to BigDecimal("28.349523125")
+                )
+                var fromUnit by remember { mutableStateOf("kg") }
+                var toUnit by remember { mutableStateOf("lb") }
+                var weightInput by remember { mutableStateOf("") }
+
+                val valIn = MoneyHelper.parse(weightInput) ?: BigDecimal.ZERO
+                val grams = valIn.multiply(toGrams[fromUnit] ?: BigDecimal.ONE)
+                val converted = grams.divide(toGrams[toUnit] ?: BigDecimal.ONE, 2, RoundingMode.HALF_UP)
+
+                OutlinedTextField(
+                    value = weightInput,
+                    onValueChange = { weightInput = it },
+                    label = { Text("Peso en $fromUnit") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    units.forEach { u ->
+                        FilterChip(selected = fromUnit == u, onClick = { fromUnit = u }, label = { Text(u) })
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("${converted.stripTrailingZeros().toPlainString()} $toUnit", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    FilledTonalButton(onClick = {
+                        val tmp = fromUnit
+                        fromUnit = toUnit
+                        toUnit = tmp
+                    }) { Text("⇄ Invertir") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("A:", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                    units.forEach { u ->
+                        FilterChip(selected = toUnit == u, onClick = { toUnit = u }, label = { Text(u) })
+                    }
+                }
+            }
+            2 -> {
+                var notes by remember { mutableStateOf(prefs.getString("quick_notes", "") ?: "") }
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = {
+                        notes = it
+                        prefs.edit().putString("quick_notes", it).apply()
+                    },
+                    label = { Text("Hoja de notas (se guarda sola)") },
+                    placeholder = { Text("Tallas, tonos, pedidos pendientes, recados...") },
+                    minLines = 6,
+                    maxLines = 10,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = {
+                        notes = ""
+                        prefs.edit().putString("quick_notes", "").apply()
+                    }) { Text("Limpiar") }
+                }
+            }
+            3 -> {
+                var count by remember { mutableIntStateOf(prefs.getInt("quick_counter", 0)) }
+                fun updateCount(v: Int) {
+                    count = v.coerceAtLeast(0)
+                    prefs.edit().putInt("quick_counter", count).apply()
+                }
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("Conteo rápido (piezas / cajas)", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+                        Text("$count", fontSize = 42.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedButton(onClick = { updateCount(count - 1) }) { Text("-1", fontSize = 16.sp) }
+                            Button(onClick = { updateCount(count + 1) }) { Text("+1", fontSize = 16.sp) }
+                            TextButton(onClick = { updateCount(0) }) { Text("Reiniciar") }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -238,8 +465,6 @@ fun HomeTab(
     var showRateDialog by remember { mutableStateOf(false) }
     var quickUsd by remember { mutableStateOf("10") }
     LaunchedEffect(Unit) { while (true) { now = Date(); delay(10_000) } }
-    val timeFormat = remember { SimpleDateFormat("hh:mm a", Locale("es", "CU")) }
-    val dateFormat = remember { SimpleDateFormat("EEEE, d 'de' MMMM", Locale("es", "CU")) }
     val todayKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val soldToday = sales.filter { it.dateKey == todayKey }.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
     val totalPending = sales.filter { !it.isPaid }.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
@@ -341,7 +566,11 @@ fun ToolsTab(rate: BigDecimal, roundingStep: Int, onChangeRounding: (Int) -> Uni
                 var input by remember { mutableStateOf("") }
                 val num = MoneyHelper.parse(input) ?: BigDecimal.ZERO
                 val result = if (usdToCupMode) "${MoneyHelper.usdToCup(num, rate, roundingStep)} CUP" else "${MoneyHelper.cupToUsd(num, rate)} USD"
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(if (usdToCupMode) "De USD a CUP" else "De CUP a USD", fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = input, onValueChange = { input = it }, label = { Text(if (usdToCupMode) "Cantidad en USD" else "Cantidad en CUP") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -364,7 +593,11 @@ fun ToolsTab(rate: BigDecimal, roundingStep: Int, onChangeRounding: (Int) -> Uni
                 var paidCup by remember { mutableStateOf("2000") }
                 val diffUsd = (MoneyHelper.parse(paidUsd) ?: BigDecimal.ZERO).add(MoneyHelper.cupToUsd(MoneyHelper.parse(paidCup) ?: BigDecimal.ZERO, rate)).subtract(MoneyHelper.parse(totalUsd) ?: BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP)
                 val diffCup = MoneyHelper.usdToCup(diffUsd.abs(), rate, roundingStep)
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Calculadora de cobro mixto", fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = totalUsd, onValueChange = { totalUsd = it }, label = { Text("Total a cobrar (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
@@ -383,7 +616,11 @@ fun ToolsTab(rate: BigDecimal, roundingStep: Int, onChangeRounding: (Int) -> Uni
                 val totalCost = (MoneyHelper.parse(cost) ?: BigDecimal.ZERO).add(MoneyHelper.parse(extra) ?: BigDecimal.ZERO)
                 val factor = BigDecimal.ONE.subtract((MoneyHelper.parse(margin) ?: BigDecimal.ZERO).divide(BigDecimal(100), 4, RoundingMode.HALF_UP))
                 val suggestedUsd = if (factor > BigDecimal.ZERO) totalCost.divide(factor, 2, RoundingMode.HALF_UP) else totalCost
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Precio de venta sugerido", fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = cost, onValueChange = { cost = it }, label = { Text("Costo producto (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
