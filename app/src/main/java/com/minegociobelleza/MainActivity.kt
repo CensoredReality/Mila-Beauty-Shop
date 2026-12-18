@@ -58,7 +58,8 @@ data class LocalReminder(
     val title: String,
     val category: String,
     val whenText: String,
-    val isDone: Boolean = false
+    val isDone: Boolean = false,
+    val triggerAtMillis: Long = 0L
 )
 
 data class QuickTemplate(val category: String, val title: String, val body: String)
@@ -130,7 +131,16 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                list.add(LocalReminder(o.getLong("id"), o.getString("title"), o.getString("category"), o.getString("whenText"), o.optBoolean("isDone", false)))
+                list.add(
+                    LocalReminder(
+                        id = o.getLong("id"),
+                        title = o.getString("title"),
+                        category = o.getString("category"),
+                        whenText = o.getString("whenText"),
+                        isDone = o.optBoolean("isDone", false),
+                        triggerAtMillis = o.optLong("triggerAtMillis", 0L)
+                    )
+                )
             }
         }
         mutableStateOf(list.toList())
@@ -154,7 +164,12 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         val arr = JSONArray()
         newList.forEach { r ->
             arr.put(JSONObject().apply {
-                put("id", r.id); put("title", r.title); put("category", r.category); put("whenText", r.whenText); put("isDone", r.isDone)
+                put("id", r.id)
+                put("title", r.title)
+                put("category", r.category)
+                put("whenText", r.whenText)
+                put("isDone", r.isDone)
+                put("triggerAtMillis", r.triggerAtMillis)
             })
         }
         prefs.edit().putString("reminders_json", arr.toString()).apply()
