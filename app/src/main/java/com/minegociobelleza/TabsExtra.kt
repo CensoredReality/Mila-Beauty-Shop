@@ -1,17 +1,25 @@
 package com.minegociobelleza
 
+import android.Manifest
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,35 +31,124 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.SimpleDateFormat
+import java.util.*
 
 @Composable
 fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -> Unit) {
+    val context = LocalContext.current
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Cobrar") }
-    var whenLabel by remember { mutableStateOf("Hoy") }
+    var selectedCal by remember {
+        mutableStateOf(Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) })
+    }
+    val fmt = remember { SimpleDateFormat("dd/MM/yyyy hh:mm a", Locale("es", "CU")) }
+    var whenLabel by remember { mutableStateOf(fmt.format(selectedCal.time)) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) {
+            Toast.makeText(context, "Activa las notificaciones para escuchar la alarma", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun pickDateAndTime() {
+        val c = selectedCal.clone() as Calendar
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                c.set(Calendar.YEAR, year)
+                c.set(Calendar.MONTH, month)
+                c.set(Calendar.DAY_OF_MONTH, day)
+                TimePickerDialog(
+                    context,
+                    { _, hour, minute ->
+                        c.set(Calendar.HOUR_OF_DAY, hour)
+                        c.set(Calendar.MINUTE, minute)
+                        c.set(Calendar.SECOND, 0)
+                        selectedCal = c
+                        whenLabel = fmt.format(c.time)
+                    },
+                    c.get(Calendar.HOUR_OF_DAY),
+                    c.get(Calendar.MINUTE),
+                    false
+                ).show()
+            },
+            c.get(Calendar.YEAR),
+            c.get(Calendar.MONTH),
+            c.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Nuevo recordatorio rápido", fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = title, onValueChange = { title = it }, placeholder = { Text("Ej: Cobrar labial a Laura") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Nuevo recordatorio con alarma", fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    placeholder = { Text("Ej: Cobrar labial a Laura") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("Cobrar", "Entregar", "Comprar").forEach { cat ->
                         FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat) })
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("En 1 hora", "Mañana 9:00").forEach { w ->
-                        AssistChip(onClick = { whenLabel = w }, label = { Text(w) })
-                    }
+                    AssistChip(
+                        onClick = {
+                            val c = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1); set(Calendar.SECOND, 0) }
+                            selectedCal = c
+                            whenLabel = fmt.format(c.time)
+                        },
+                        label = { Text("En 1 hora") }
+                    )
+                    AssistChip(
+                        onClick = {
+                            val c = Calendar.getInstance().apply {
+                                add(Calendar.DAY_OF_YEAR, 1)
+                                set(Calendar.HOUR_OF_DAY, 9)
+                                set(Calendar.MINUTE, 0)
+                                set(Calendar.SECOND, 0)
+                            }
+                            selectedCal = c
+                            whenLabel = fmt.format(c.time)
+                        },
+                        label = { Text("Mañana 9:00") }
+                    )
+                }
+                OutlinedButton(
+                    onClick = { pickDateAndTime() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Alarma: $whenLabel")
                 }
                 Button(
                     onClick = {
                         if (title.isNotBlank()) {
-                            onSave(listOf(LocalReminder(System.currentTimeMillis(), title.trim(), category, whenLabel)) + reminders)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val hasPerm = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (!hasPerm) {
+                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                            val id = System.currentTimeMillis()
+                            val cleanTitle = title.trim()
+                            AlarmHelper.schedule(context, id, cleanTitle, category, selectedCal.timeInMillis)
+                            onSave(listOf(LocalReminder(id, cleanTitle, category, whenLabel)) + reminders)
                             title = ""
+                            Toast.makeText(context, "Alarma programada para $whenLabel", Toast.LENGTH_SHORT).show()
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -71,8 +168,17 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                                 Text(item.title, fontWeight = FontWeight.SemiBold)
                                 Text("${item.category} · ${item.whenText}", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
                             }
-                            Checkbox(checked = item.isDone, onCheckedChange = { checked -> onSave(reminders.map { if (it.id == item.id) it.copy(isDone = checked) else it }) })
-                            IconButton(onClick = { onSave(reminders.filterNot { it.id == item.id }) }) {
+                            Checkbox(
+                                checked = item.isDone,
+                                onCheckedChange = { checked ->
+                                    if (checked) AlarmHelper.cancel(context, item.id)
+                                    onSave(reminders.map { if (it.id == item.id) it.copy(isDone = checked) else it })
+                                }
+                            )
+                            IconButton(onClick = {
+                                AlarmHelper.cancel(context, item.id)
+                                onSave(reminders.filterNot { it.id == item.id })
+                            }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
                             }
                         }
