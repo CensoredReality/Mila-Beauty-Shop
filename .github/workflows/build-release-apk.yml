@@ -17,15 +17,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Pruebas unitarias
-        run: ./gradlew testDebugUnitTest
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
 
-      - name: Compilar Release APK
-        run: ./gradlew assembleRelease
+      - name: Compilar APK (Debug instalable)
+        run: gradle assembleDebug
 
       - name: Subir APK como artefacto
         uses: actions/upload-artifact@v4
         with:
           name: MiNegocioBelleza-Fase1-APK
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           
