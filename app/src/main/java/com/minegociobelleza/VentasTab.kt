@@ -1,5 +1,7 @@
 package com.minegociobelleza
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -8,6 +10,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +35,7 @@ data class LocalSale(
     val isPaid: Boolean
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VentasTab(
     sales: List<LocalSale>,
@@ -40,11 +45,21 @@ fun VentasTab(
 ) {
     val todayKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val todayLabel = remember { SimpleDateFormat("dd/MM/yyyy", Locale("es", "CU")).format(Date()) }
+    val parser = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+    val dayFmt = remember { SimpleDateFormat("EEEE d/MM/yyyy", Locale("es", "CU")) }
+
+    fun formatDayLabel(dateKey: String): String {
+        val parsed = runCatching { parser.parse(dateKey) }.getOrNull() ?: return dateKey
+        val label = dayFmt.format(parsed).replaceFirstChar { it.uppercase() }
+        return if (dateKey == todayKey) "Hoy · $label" else label
+    }
 
     var client by remember { mutableStateOf("") }
     var product by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var isPaid by remember { mutableStateOf(true) }
+    var viewMode by remember { mutableIntStateOf(0) } // 0 = Día a día, 1 = Todas
+    var expandedDay by remember { mutableStateOf<String?>(todayKey) }
 
     val soldToday = sales.filter { it.dateKey == todayKey }
         .fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
@@ -52,6 +67,10 @@ fun VentasTab(
         .fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
     val totalPendingAllDays = sales.filter { !it.isPaid }
         .fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
+
+    val groupedByDay = remember(sales) {
+        sales.groupBy { it.dateKey }.toSortedMap(compareByDescending { it })
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -158,6 +177,7 @@ fun VentasTab(
                                     isPaid = isPaid
                                 )
                                 onSave(listOf(newSale) + sales)
+                                expandedDay = todayKey
                                 client = ""
                                 product = ""
                                 amount = ""
@@ -168,10 +188,106 @@ fun VentasTab(
             }
         }
 
-        // Lista de ventas y pendientes
+        // Selector de vista: Día a día / Todas
+        if (sales.isNotEmpty()) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                listOf("Día a día", "Todas").forEachIndexed { i, label ->
+                    SegmentedButton(
+                        selected = viewMode == i,
+                        onClick = { viewMode = i },
+                        shape = SegmentedButtonDefaults.itemShape(i, 2)
+                    ) { Text(label, fontSize = 12.sp) }
+                }
+            }
+        }
+
+        // Lista de ventas
         if (sales.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
                 Text("Aún no hay ventas anotadas.", color = MaterialTheme.colorScheme.secondary)
+            }
+        } else if (viewMode == 0) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                groupedByDay.forEach { (dateKey, daySales) ->
+                    item(key = dateKey) {
+                        val dayTotal = daySales.fold(BigDecimal.ZERO) { acc, s ->
+                            acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO)
+                        }
+                        val dayPending = daySales.filter { !it.isPaid }.fold(BigDecimal.ZERO) { acc, s ->
+                            acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO)
+                        }
+                        val isExpanded = expandedDay == dateKey
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { expandedDay = if (isExpanded) null else dateKey }
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            formatDayLabel(dateKey),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
+                                        Text(
+                                            "${daySales.size} ${if (daySales.size == 1) "venta" else "ventas"} · ${dayTotal.setScale(2, RoundingMode.HALF_UP)} USD" +
+                                                if (dayPending > BigDecimal.ZERO) " · Por cobrar: ${dayPending.setScale(2, RoundingMode.HALF_UP)}" else "",
+                                            fontSize = 12.sp,
+                                            color = if (dayPending > BigDecimal.ZERO) Color(0xFFB3261E) else MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
+                                    Icon(
+                                        if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                        contentDescription = "Ver detalle",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                AnimatedVisibility(visible = isExpanded) {
+                                    Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
+                                        HorizontalDivider(modifier = Modifier.padding(bottom = 6.dp))
+                                        daySales.forEach { sale ->
+                                            val usd = MoneyHelper.parse(sale.amountUsd) ?: BigDecimal.ZERO
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text("${sale.client} · ${sale.product}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                                    Text(
+                                                        "${sale.amountUsd} USD (${MoneyHelper.usdToCup(usd, rate, roundingStep)} CUP)",
+                                                        fontSize = 11.sp,
+                                                        color = if (sale.isPaid) MaterialTheme.colorScheme.secondary else Color(0xFFB3261E)
+                                                    )
+                                                }
+                                                if (!sale.isPaid) {
+                                                    IconButton(onClick = {
+                                                        onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it })
+                                                    }) {
+                                                        Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.primary)
+                                                    }
+                                                } else {
+                                                    Text("Pagado", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 6.dp))
+                                                }
+                                                IconButton(onClick = { onSave(sales.filterNot { it.id == sale.id }) }) {
+                                                    Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
