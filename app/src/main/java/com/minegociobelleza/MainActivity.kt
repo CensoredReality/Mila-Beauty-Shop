@@ -361,6 +361,7 @@ fun HomeTab(
 }
 
 // --- PESTAÑA 2: HERRAMIENTAS (Conversor, Cobro mixto, Precio sugerido) ---
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsTab(
     rate: BigDecimal,
@@ -447,5 +448,4 @@ fun ToolsTab(
             }
             2 -> {
                 var cost by remember { mutableStateOf("5") }
-                var extra by remember { mutableStateOf("1") }
-                var margin 
+                var extra by remember { mutableSt
