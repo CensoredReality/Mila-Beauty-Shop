@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -106,6 +107,19 @@ fun BellezaMainApp() {
         mutableStateOf(list.toList())
     }
 
+    var sales by remember {
+        val raw = prefs.getString("sales_json", "[]") ?: "[]"
+        val list = mutableListOf<LocalSale>()
+        runCatching {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(LocalSale(o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"), o.getString("dateKey"), o.optBoolean("isPaid", true)))
+            }
+        }
+        mutableStateOf(list.toList())
+    }
+
     fun saveReminders(newList: List<LocalReminder>) {
         reminders = newList
         val arr = JSONArray()
@@ -115,6 +129,17 @@ fun BellezaMainApp() {
             })
         }
         prefs.edit().putString("reminders_json", arr.toString()).apply()
+    }
+
+    fun saveSales(newList: List<LocalSale>) {
+        sales = newList
+        val arr = JSONArray()
+        newList.forEach { s ->
+            arr.put(JSONObject().apply {
+                put("id", s.id); put("client", s.client); put("product", s.product); put("amountUsd", s.amountUsd); put("dateKey", s.dateKey); put("isPaid", s.isPaid)
+            })
+        }
+        prefs.edit().putString("sales_json", arr.toString()).apply()
     }
 
     fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply() }
@@ -129,66 +154,102 @@ fun BellezaMainApp() {
         },
         bottomBar = {
             NavigationBar(containerColor = Color.White) {
-                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Inicio") })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("Herramientas") })
-                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.Notifications, null) }, label = { Text("Recordatorios") })
-                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Mensajes") })
+                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Inicio", fontSize = 10.sp) })
+                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("Herramientas", fontSize = 10.sp) })
+                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Ventas", fontSize = 10.sp) })
+                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Default.Notifications, null) }, label = { Text("Alarmas", fontSize = 10.sp) })
+                NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Mensajes", fontSize = 10.sp) })
             }
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (selectedTab) {
-                0 -> HomeTab(rate, rateText, roundingStep, reminders.count { !it.isDone }, ::updateRate) { selectedTab = it }
+                0 -> HomeTab(rate, rateText, roundingStep, reminders.count { !it.isDone }, sales, ::updateRate) { selectedTab = it }
                 1 -> ToolsTab(rate, roundingStep, ::updateRounding)
-                2 -> RemindersTab(reminders, ::saveReminders)
-                3 -> MessagesTab(rate, roundingStep)
+                2 -> VentasTab(sales, rate, roundingStep, ::saveSales)
+                3 -> RemindersTab(reminders, ::saveReminders)
+                4 -> MessagesTab(rate, roundingStep)
             }
         }
     }
 }
 
 @Composable
-fun HomeTab(rate: BigDecimal, rateText: String, roundingStep: Int, pendingCount: Int, onUpdateRate: (String) -> Unit, onNavigate: (Int) -> Unit) {
+fun HomeTab(
+    rate: BigDecimal,
+    rateText: String,
+    roundingStep: Int,
+    pendingCount: Int,
+    sales: List<LocalSale>,
+    onUpdateRate: (String) -> Unit,
+    onNavigate: (Int) -> Unit
+) {
     var now by remember { mutableStateOf(Date()) }
     var showRateDialog by remember { mutableStateOf(false) }
     var quickUsd by remember { mutableStateOf("10") }
     LaunchedEffect(Unit) { while (true) { now = Date(); delay(10_000) } }
     val timeFormat = remember { SimpleDateFormat("hh:mm a", Locale("es", "CU")) }
     val dateFormat = remember { SimpleDateFormat("EEEE, d 'de' MMMM", Locale("es", "CU")) }
+    val todayKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val soldToday = sales.filter { it.dateKey == todayKey }.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
+    val totalPending = sales.filter { !it.isPaid }.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
 
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(timeFormat.format(now), fontSize = 44.sp, fontWeight = FontWeight.Light)
+                Text(timeFormat.format(now), fontSize = 40.sp, fontWeight = FontWeight.Light)
                 Text(dateFormat.format(now).replaceFirstChar { it.uppercase() }, color = MaterialTheme.colorScheme.secondary)
             }
         }
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), onClick = { showRateDialog = true }) {
-                Row(modifier = Modifier.fillMaxWidth().padding(18.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text("Tasa actual (toca para editar)", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
-                        Text("1 USD = ${rate.stripTrailingZeros().toPlainString()} CUP", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("1 USD = ${rate.stripTrailingZeros().toPlainString()} CUP", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                     Icon(Icons.Default.Edit, "Editar", tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
         item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White), onClick = { onNavigate(2) }) {
+                Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("Vendido hoy", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
+                        Text("${soldToday.setScale(2, RoundingMode.HALF_UP)} USD", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("Total por cobrar", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
+                        Text("${totalPending.setScale(2, RoundingMode.HALF_UP)} USD", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (totalPending > BigDecimal.ZERO) Color(0xFFB3261E) else MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+        item {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Conversión rápida", fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(value = quickUsd, onValueChange = { quickUsd = it }, label = { Text("Monto en USD") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
                     val usdVal = MoneyHelper.parse(quickUsd) ?: BigDecimal.ZERO
-                    Text("${usdVal.setScale(2, RoundingMode.HALF_UP)} USD = ${MoneyHelper.usdToCup(usdVal, rate, roundingStep)} CUP", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("${usdVal.setScale(2, RoundingMode.HALF_UP)} USD = ${MoneyHelper.usdToCup(usdVal, rate, roundingStep)} CUP", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { onNavigate(2) }, modifier = Modifier.weight(1f)) { Text("Recordatorios ($pendingCount)") }
-                OutlinedButton(onClick = { onNavigate(3) }, modifier = Modifier.weight(1f)) { Text("Mensajes") }
+                Button(onClick = { onNavigate(3) }, modifier = Modifier.weight(1f)) { Text("Alarmas ($pendingCount)") }
+                OutlinedButton(onClick = { onNavigate(4) }, modifier = Modifier.weight(1f)) { Text("Mensajes") }
             }
+        }
+        item {
+            Text(
+                "Pensado y creado para Mila · por J.A.P.M",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+            )
         }
     }
     if (showRateDialog) {
@@ -263,17 +324,4 @@ fun ToolsTab(rate: BigDecimal, roundingStep: Int, onChangeRounding: (Int) -> Uni
                 val suggestedUsd = if (factor > BigDecimal.ZERO) totalCost.divide(factor, 2, RoundingMode.HALF_UP) else totalCost
                 Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Precio de venta sugerido", fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = cost, onValueChange = { cost = it }, label = { Text("Costo producto (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = extra, onValueChange = { extra = it }, label = { Text("Gastos extra") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = margin, onValueChange = { margin = it }, label = { Text("Margen deseado (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                        HorizontalDivider()
-                        Text("Sugerido: $suggestedUsd USD", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text("En CUP: ${MoneyHelper.usdToCup(suggestedUsd, rate, roundingStep)} CUP", fontSize = 16.sp, color = MaterialTheme.colorScheme.secondary)
-                        Text("Ganancia: ${suggestedUsd.subtract(totalCost)} USD", fontSize = 14.sp)
-                    }
-                }
-            }
-        }
-    }
-}
+     
