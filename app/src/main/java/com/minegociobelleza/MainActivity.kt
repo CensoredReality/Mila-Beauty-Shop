@@ -324,4 +324,17 @@ fun ToolsTab(rate: BigDecimal, roundingStep: Int, onChangeRounding: (Int) -> Uni
                 val suggestedUsd = if (factor > BigDecimal.ZERO) totalCost.divide(factor, 2, RoundingMode.HALF_UP) else totalCost
                 Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-     
+                        Text("Precio de venta sugerido", fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = cost, onValueChange = { cost = it }, label = { Text("Costo producto (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = extra, onValueChange = { extra = it }, label = { Text("Gastos extra") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = margin, onValueChange = { margin = it }, label = { Text("Margen deseado (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                        HorizontalDivider()
+                        Text("Sugerido: $suggestedUsd USD", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("En CUP: ${MoneyHelper.usdToCup(suggestedUsd, rate, roundingStep)} CUP", fontSize = 16.sp, color = MaterialTheme.colorScheme.secondary)
+                        Text("Ganancia: ${suggestedUsd.subtract(totalCost)} USD", fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+    }
+}
