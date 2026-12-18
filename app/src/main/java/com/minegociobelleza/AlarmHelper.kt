@@ -14,12 +14,17 @@ import org.json.JSONArray
 object AlarmHelper {
     private const val CHANNEL_ID = "belleza_recordatorios"
 
+    private fun safeRequestCode(id: Long): Int {
+        val code = (id xor (id ushr 32)).toInt()
+        return if (code == 0) 1 else code and Int.MAX_VALUE
+    }
+
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Recordatorios Mi Negocio Belleza",
+                "Recordatorios Mi Negocio",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Alertas de cobros, entregas y compras"
@@ -40,7 +45,7 @@ object AlarmHelper {
         }
         val pi = PendingIntent.getBroadcast(
             context,
-            id.toInt(),
+            safeRequestCode(id),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -60,7 +65,7 @@ object AlarmHelper {
         val intent = Intent(context, ReminderAlarmReceiver::class.java)
         val pi = PendingIntent.getBroadcast(
             context,
-            id.toInt(),
+            safeRequestCode(id),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -88,6 +93,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         AlarmHelper.ensureChannel(context)
         val id = intent.getLongExtra("id", System.currentTimeMillis())
+        val reqCode = ((id xor (id ushr 32)).toInt() and Int.MAX_VALUE).let { if (it == 0) 1 else it }
         val title = intent.getStringExtra("title") ?: "Recordatorio"
         val category = intent.getStringExtra("category") ?: "Negocio"
 
@@ -96,14 +102,14 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         }
         val contentPi = PendingIntent.getActivity(
             context,
-            id.toInt(),
+            reqCode,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val notification = NotificationCompat.Builder(context, "belleza_recordatorios")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("$category · Mi Negocio Belleza")
+            .setContentTitle("$category · Mi Negocio")
             .setContentText(title)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -112,7 +118,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             .build()
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(id.toInt(), notification)
+        nm.notify(reqCode, notification)
     }
 }
 
