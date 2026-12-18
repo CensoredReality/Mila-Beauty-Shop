@@ -798,8 +798,192 @@ fun HomeTab(
             }
         }
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onNavigate(3) }, modifier = Modifier.weight(1f)) {
+                    Text("Alarmas ($pendingCount)")
+                }
+                OutlinedButton(onClick = { onNavigate(4) }, modifier = Modifier.weight(1f)) {
+                    Text("Mensajes")
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Pensado y creado para Mila · por J.A.P.M",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+
+    if (showRateDialog) {
+        var input by remember { mutableStateOf(rateText) }
+        AlertDialog(
+            onDismissRequest = { showRateDialog = false },
+            title = { Text("Editar tasa USD → CUP") },
+            text = {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    label = { Text("1 USD en CUP") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val parsed = MoneyHelper.parse(input)
+                    if (parsed != null && parsed > BigDecimal.ZERO) {
+                        onUpdateRate(input.trim().replace(",", "."))
+                        showRateDialog = false
+                    }
+                }) { Text("Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRateDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    if (showTempCurrencyDialog) {
+        var nameInput by remember { mutableStateOf(tempCurrencyName ?: "") }
+        var rateInput by remember { mutableStateOf(tempCurrencyRate?.stripTrailingZeros()?.toPlainString() ?: "") }
+        AlertDialog(
+            onDismissRequest = { showTempCurrencyDialog = false },
+            title = { Text("Otra moneda (temporal)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it.uppercase().take(8) },
+                        label = { Text("Nombre (ej: EUR, MLC)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = rateInput,
+                        onValueChange = { rateInput = it },
+                        label = { Text("Valor en CUP") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val clean = nameInput.trim()
+                    val parsed = MoneyHelper.parse(rateInput)
+                    if (clean.isNotEmpty() && parsed != null && parsed > BigDecimal.ZERO) {
+                        tempCurrencyName = clean
+                        tempCurrencyRate = parsed
+                        tempCurrencyAmount = "10"
+                        tempToCup = true
+                        showTempCurrencyDialog = false
+                    }
+                }) { Text("Usar") }
+            },
+            dismissButton = { TextButton(onClick = { showTempCurrencyDialog = false }) { Text("Cancelar") } }
+        )
+    }
+
+    if (showWeeklyDialog) {
+        AlertDialog(
+            onDismissRequest = { showWeeklyDialog = false },
+            title = { Text("Registro semanal") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    weekDays.forEach { (key, label) ->
+                        val dayList = sales.filter { it.dateKey == key }
+                        val dayUsd = dayList.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
+                        val dayCup = MoneyHelper.usdToCup(dayUsd, rate, roundingStep)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${dayList.size} ${if (dayList.size == 1) "venta" else "ventas"}", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("${dayUsd.setScale(2, RoundingMode.HALF_UP)} USD", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text("$dayCup CUP", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                        if (key != weekDays.last().first) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Total 7 días: ${weekTotalUsd.setScale(2, RoundingMode.HALF_UP)} USD (${MoneyHelper.usdToCup(weekTotalUsd, rate, roundingStep)} CUP)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showWeeklyDialog = false }) { Text("Cerrar") }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ToolsTab(
+    rate: BigDecimal,
+    roundingStep: Int,
+    onUpdateRounding: (Int) -> Unit
+) {
+    var mode by remember { mutableIntStateOf(0) } // 0 = Conversor, 1 = Cobro mixto, 2 = Precio
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            listOf("Conversor", "Cobro mixto", "Precio").forEachIndexed { i, label ->
+                SegmentedButton(
+                    selected = mode == i,
+                    onClick = { mode = i },
+                    shape = SegmentedButtonDefaults.itemShape(i, 3)
+                ) { Text(label, fontSize = 12.sp) }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                when (mode) {
+                    0 -> {
+                        var input by remember { mutableStateOf("") }
+                        var usdToCup by remember { mutableStateOf(true) }
+                        val valIn = MoneyHelper.parse(input) ?: BigDecimal.ZERO
+                        val result = if (usdToCup) {
+                            "${MoneyHelper.usdToCup(valIn, rate, roundingStep)} CUP"
+                        } else {
+                            "${MoneyHelper.cupToUsd(valIn, rate)} USD"
+                        }
+
+                        Text(if (usdToCup) "De USD a CUP" else "De CUP a USD", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+                        OutlinedTextField(
+                            value = input,
+                            onValueChange = { input = it },
+                            label = { Text(if (usdToCup) "Cantidad en USD" else "Cantidad en CUP") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -866,62 +1050,54 @@ fun HomeTab(
                                 fontWeight = FontWeight.Bold,
                                 color = if (diffUsd >= BigDecimal.ZERO) MaterialTheme.colorScheme.primary else Color(0xFFB3261E)
                             )
-            confirmButton = {
-                Button(onClick = {
-                    val clean = nameInput.trim()
-                    val parsed = MoneyHelper.parse(rateInput)
-                    if (clean.isNotEmpty() && parsed != null && parsed > BigDecimal.ZERO) {
-                        tempCurrencyName = clean
-                        tempCurrencyRate = parsed
-                        tempCurrencyAmount = "10"
-                        tempToCup = true
-                        showTempCurrencyDialog = false
-                    }
-                }) { Text("Usar") }
-            },
-            dismissButton = { TextButton(onClick = { showTempCurrencyDialog = false }) { Text("Cancelar") } }
-        )
-    }
-    if (showWeeklyDialog) {
-        AlertDialog(
-            onDismissRequest = { showWeeklyDialog = false },
-            title = { Text("Registro semanal") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    weekDays.forEach { (key, label) ->
-                        val dayList = sales.filter { it.dateKey == key }
-                        val dayUsd = dayList.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
-                        val dayCup = MoneyHelper.usdToCup(dayUsd, rate, roundingStep)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${dayList.size} ${if (dayList.size == 1) "venta" else "ventas"}", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("${dayUsd.setScale(2, RoundingMode.HALF_UP)} USD", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                Text("$dayCup CUP", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
-                            }
-                        }
-                        if (key != weekDays.last().first) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Total 7 días: ${weekTotalUsd.setScale(2, RoundingMode.HALF_UP)} USD (${MoneyHelper.usdToCup(weekTotalUsd, rate, roundingStep)} CUP)",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    2 -> {
+                        var costUsd by remember { mutableStateOf("") }
+                        var extraUsd by remember { mutableStateOf("") }
+                        var marginPct by remember { mutableStateOf("30") }
+                        val cost = MoneyHelper.parse(costUsd) ?: BigDecimal.ZERO
+                        val extra = MoneyHelper.parse(extraUsd) ?: BigDecimal.ZERO
+                        val margin = MoneyHelper.parse(marginPct) ?: BigDecimal.ZERO
+                        val totalCost = cost.add(extra)
+                        val factor = BigDecimal.ONE.subtract(margin.divide(BigDecimal(100), 6, RoundingMode.HALF_UP))
+                        val suggestedUsd = if (factor > BigDecimal.ZERO) totalCost.divide(factor, 2, RoundingMode.HALF_UP) else totalCost
+                        val suggestedCup = MoneyHelper.usdToCup(suggestedUsd, rate, roundingStep)
+                        val profit = suggestedUsd.subtract(totalCost).setScale(2, RoundingMode.HALF_UP)
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = costUsd,
+                                onValueChange = { costUsd = it },
+                                label = { Text("Costo USD") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = extraUsd,
+                                onValueChange = { extraUsd = it },
+                                label = { Text("Gastos USD") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        OutlinedTextField(
+                            value = marginPct,
+                            onValueChange = { marginPct = it },
+                            label = { Text("Ganancia deseada (%)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (totalCost > BigDecimal.ZERO) {
+                            Text("Precio sugerido: $suggestedUsd USD ($suggestedCup CUP)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text("Ganancia neta: $profit USD", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
                 }
-            },
-            confirmButton = {
-                Button(onClick = { showWeeklyDialog = false }) { Text("Cerrar") }
             }
-        )
+        }
     }
 }
