@@ -1,94 +1,451 @@
 package com.minegociobelleza
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.*
+
+// --- Lógica de dinero exacta (BigDecimal) ---
+object MoneyHelper {
+    fun parse(raw: String): BigDecimal? =
+        runCatching { BigDecimal(raw.trim().replace(",", ".")) }.getOrNull()
+
+    fun roundCup(value: BigDecimal, step: Int): BigDecimal {
+        if (step <= 1) return value.setScale(0, RoundingMode.HALF_UP)
+        val s = BigDecimal(step)
+        return value.divide(s, 0, RoundingMode.HALF_UP).multiply(s)
+    }
+
+    fun usdToCup(usd: BigDecimal, rate: BigDecimal, step: Int): BigDecimal =
+        if (rate <= BigDecimal.ZERO) BigDecimal.ZERO else roundCup(usd.multiply(rate), step)
+
+    fun cupToUsd(cup: BigDecimal, rate: BigDecimal): BigDecimal =
+        if (rate <= BigDecimal.ZERO) BigDecimal.ZERO else cup.divide(rate, 2, RoundingMode.HALF_UP)
+}
+
+data class LocalReminder(
+    val id: Long,
+    val title: String,
+    val category: String,
+    val whenText: String,
+    val isDone: Boolean = false
+)
+
+data class QuickTemplate(
+    val category: String,
+    val title: String,
+    val body: String
+)
+
+private val defaultTemplates = listOf(
+    QuickTemplate("Saludo", "Bienvenida cálida", "¡Hola {nombre}! 😊 Gracias por escribirme. ¿En qué producto de belleza estás interesada hoy?"),
+    QuickTemplate("Precios y tasa", "Precio disponible", "¡Hola {nombre}! 😊 El {producto} está disponible: {precio_usd} USD ({precio_cup} CUP a tasa {tasa}). ¿Te lo reservo?"),
+    QuickTemplate("Confirmar pedido", "Reserva lista", "¡Listo {nombre}! 💖 Ya te aparté: {producto}. Total: {precio_usd} USD ({precio_cup} CUP). ¿Cómo prefieres pagarlo?"),
+    QuickTemplate("Formas de pago", "Opciones de pago", "Aceptamos efectivo en USD, efectivo en CUP y transferencia en CUP (a tasa {tasa}). ¡Tú me dices qué te queda más cómodo!"),
+    QuickTemplate("Entrega", "Coordinar entrega", "¡Hola {nombre}! Ya tengo tu pedido listo para entrega. ¿A qué hora y por qué zona nos queda mejor vernos?"),
+    QuickTemplate("Cobro amable", "Recordatorio de pago", "¡Hola {nombre}! Espero que estés súper bien 🌸. Solo te escribo para recordarte el saldo pendiente de {precio_usd} USD ({precio_cup} CUP). ¡Gracias!"),
+    QuickTemplate("Agradecimiento", "Post-venta", "¡Muchísimas gracias por tu compra, {nombre}! 💕 Cualquier duda con el {producto} me escribes sin pena.")
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val bellezaColors = lightColorScheme(
+            val colors = lightColorScheme(
                 primary = Color(0xFFB35A7E),
+                onPrimary = Color.White,
                 secondary = Color(0xFF8C6274),
                 background = Color(0xFFFFF8FA),
-                surface = Color(0xFFFFFFFF)
+                surface = Color.White
             )
-            MaterialTheme(colorScheme = bellezaColors) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
+            MaterialTheme(colorScheme = colors) {
+                BellezaMainApp()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BellezaMainApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var rateText by remember { mutableStateOf(prefs.getString("rate", "400") ?: "400") }
+    var roundingStep by remember { mutableIntStateOf(prefs.getInt("rounding", 10)) }
+    val rate = MoneyHelper.parse(rateText) ?: BigDecimal("400")
+
+    // Cargar y guardar recordatorios localmente en JSON
+    var reminders by remember {
+        val raw = prefs.getString("reminders_json", "[]") ?: "[]"
+        val list = mutableListOf<LocalReminder>()
+        runCatching {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(
+                    LocalReminder(
+                        id = o.getLong("id"),
+                        title = o.getString("title"),
+                        category = o.getString("category"),
+                        whenText = o.getString("whenText"),
+                        isDone = o.optBoolean("isDone", false)
+                    )
+                )
+            }
+        }
+        mutableStateOf(list.toList())
+    }
+
+    fun saveReminders(newList: List<LocalReminder>) {
+        reminders = newList
+        val arr = JSONArray()
+        newList.forEach { r ->
+            arr.put(JSONObject().apply {
+                put("id", r.id)
+                put("title", r.title)
+                put("category", r.category)
+                put("whenText", r.whenText)
+                put("isDone", r.isDone)
+            })
+        }
+        prefs.edit().putString("reminders_json", arr.toString()).apply()
+    }
+
+    fun updateRate(newRate: String) {
+        rateText = newRate
+        prefs.edit().putString("rate", newRate).apply()
+    }
+
+    fun updateRounding(step: Int) {
+        roundingStep = step
+        prefs.edit().putInt("rounding", step).apply()
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Mi Negocio Belleza", fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.White,
+                    titleContentColor = MaterialTheme.colorScheme.primary
+                )
+            )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                    label = { Text("Inicio") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Default.Calculate, contentDescription = null) },
+                    label = { Text("Herramientas") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
+                    label = { Text("Recordatorios") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    icon = { Icon(Icons.Default.Chat, contentDescription = null) },
+                    label = { Text("Mensajes") }
+                )
+            }
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            when (selectedTab) {
+                0 -> HomeTab(
+                    rate = rate,
+                    rateText = rateText,
+                    roundingStep = roundingStep,
+                    pendingCount = reminders.count { !it.isDone },
+                    onUpdateRate = ::updateRate,
+                    onNavigate = { selectedTab = it }
+                )
+                1 -> ToolsTab(
+                    rate = rate,
+                    roundingStep = roundingStep,
+                    onChangeRounding = ::updateRounding
+                )
+                2 -> RemindersTab(
+                    reminders = reminders,
+                    onSave = ::saveReminders
+                )
+                3 -> MessagesTab(
+                    rate = rate,
+                    roundingStep = roundingStep
+                )
+            }
+        }
+    }
+}
+
+// --- PESTAÑA 1: INICIO ---
+@Composable
+fun HomeTab(
+    rate: BigDecimal,
+    rateText: String,
+    roundingStep: Int,
+    pendingCount: Int,
+    onUpdateRate: (String) -> Unit,
+    onNavigate: (Int) -> Unit
+) {
+    var now by remember { mutableStateOf(Date()) }
+    var showRateDialog by remember { mutableStateOf(false) }
+    var quickUsd by remember { mutableStateOf("10") }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = Date()
+            delay(10_000)
+        }
+    }
+
+    val timeFormat = remember { SimpleDateFormat("hh:mm a", Locale("es", "CU")) }
+    val dateFormat = remember { SimpleDateFormat("EEEE, d 'de' MMMM", Locale("es", "CU")) }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(timeFormat.format(now), fontSize = 44.sp, fontWeight = FontWeight.Light)
+                Text(
+                    dateFormat.format(now).replaceFirstChar { it.uppercase() },
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                onClick = { showRateDialog = true }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HomeScreen()
+                    Column {
+                        Text("Tasa actual (toca para editar)", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                        Text(
+                            "1 USD = ${rate.stripTrailingZeros().toPlainString()} CUP",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Conversión rápida", fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = quickUsd,
+                        onValueChange = { quickUsd = it },
+                        label = { Text("Monto en USD") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    val usdVal = MoneyHelper.parse(quickUsd) ?: BigDecimal.ZERO
+                    val cupVal = MoneyHelper.usdToCup(usdVal, rate, roundingStep)
+                    Text(
+                        "${usdVal.setScale(2, RoundingMode.HALF_UP)} USD = $cupVal CUP",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { onNavigate(2) }, modifier = Modifier.weight(1f)) {
+                    Text("Recordatorios ($pendingCount)")
+                }
+                OutlinedButton(onClick = { onNavigate(3) }, modifier = Modifier.weight(1f)) {
+                    Text("Mensajes")
                 }
             }
         }
     }
-}
 
-@Composable
-fun HomeScreen() {
-    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale("es", "CU")) }
-    val dateFormat = remember { SimpleDateFormat("EEEE, d 'de' MMMM", Locale("es", "CU")) }
-    val now = remember { Date() }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = "Mi Negocio Belleza",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = timeFormat.format(now),
-            fontSize = 52.sp,
-            fontWeight = FontWeight.Light
-        )
-        Text(
-            text = dateFormat.format(now).replaceFirstChar { it.uppercase() },
-            fontSize = 16.sp,
-            color = MaterialTheme.colorScheme.secondary
-        )
-        Spacer(modifier = Modifier.height(28.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Text(
-                    text = "Tasa actual (editable en Fase 1)",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.secondary
+    if (showRateDialog) {
+        var temp by remember { mutableStateOf(rateText) }
+        AlertDialog(
+            onDismissRequest = { showRateDialog = false },
+            title = { Text("Actualizar tasa USD → CUP") },
+            text = {
+                OutlinedTextField(
+                    value = temp,
+                    onValueChange = { temp = it },
+                    label = { Text("1 USD equivale a (CUP)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "1 USD = 400 CUP",
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if ((MoneyHelper.parse(temp) ?: BigDecimal.ZERO) > BigDecimal.ZERO) {
+                        onUpdateRate(temp.replace(",", "."))
+                    }
+                    showRateDialog = false
+                }) { Text("Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRateDialog = false }) { Text("Cancelar") }
             }
-        }
+        )
     }
 }
+
+// --- PESTAÑA 2: HERRAMIENTAS (Conversor, Cobro mixto, Precio sugerido) ---
+@Composable
+fun ToolsTab(
+    rate: BigDecimal,
+    roundingStep: Int,
+    onChangeRounding: (Int) -> Unit
+) {
+    var mode by remember { mutableIntStateOf(0) } // 0: Conversor, 1: Cobro mixto, 2: Precio venta
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            listOf("Conversor", "Cobro mixto", "Precio").forEachIndexed { i, label ->
+                SegmentedButton(
+                    selected = mode == i,
+                    onClick = { mode = i },
+                    shape = SegmentedButtonDefaults.itemShape(i, 3)
+                ) { Text(label, fontSize = 12.sp) }
+            }
+        }
+
+        when (mode) {
+            0 -> {
+                var usdToCupMode by remember { mutableStateOf(true) }
+                var input by remember { mutableStateOf("") }
+                val num = MoneyHelper.parse(input) ?: BigDecimal.ZERO
+                val result = if (usdToCupMode) {
+                    "${MoneyHelper.usdToCup(num, rate, roundingStep)} CUP"
+                } else {
+                    "${MoneyHelper.cupToUsd(num, rate)} USD"
+                }
+                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(if (usdToCupMode) "De USD a CUP" else "De CUP a USD", fontWeight = FontWeight.Bold)
+                        OutlinedTextField(
+                            value = input,
+                            onValueChange = { input = it },
+                            label = { Text(if (usdToCupMode) "Cantidad en USD" else "Cantidad en CUP") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(result, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            FilledTonalButton(onClick = { usdToCupMode = !usdToCupMode }) { Text("⇄ Invertir") }
+                        }
+                        Text("Redondeo CUP:", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(1 to "Exacto", 5 to "5", 10 to "10", 50 to "50").forEach { (step, label) ->
+                                FilterChip(
+                                    selected = roundingStep == step,
+                                    onClick = { onChangeRounding(step) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            1 -> {
+                var totalUsd by remember { mutableStateOf("10") }
+                var paidUsd by remember { mutableStateOf("5") }
+                var paidCup by remember { mutableStateOf("2000") }
+                val total = MoneyHelper.parse(totalUsd) ?: BigDecimal.ZERO
+                val pUsd = MoneyHelper.parse(paidUsd) ?: BigDecimal.ZERO
+                val pCup = MoneyHelper.parse(paidCup) ?: BigDecimal.ZERO
+                val paidTotalUsd = pUsd.add(MoneyHelper.cupToUsd(pCup, rate))
+                val diffUsd = paidTotalUsd.subtract(total).setScale(2, RoundingMode.HALF_UP)
+                val diffCup = MoneyHelper.usdToCup(diffUsd.abs(), rate, roundingStep)
+
+                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Calculadora de cobro mixto", fontWeight = FontWeight.Bold)
+                        OutlinedTextField(value = totalUsd, onValueChange = { totalUsd = it }, label = { Text("Total a cobrar (USD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = paidUsd, onValueChange = { paidUsd = it }, label = { Text("Paga en USD") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = paidCup, onValueChange = { paidCup = it }, label = { Text("Paga en CUP") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+                        HorizontalDivider()
+                        val msg = when {
+                            diffUsd > BigDecimal.ZERO -> "Vuelto: $diffUsd USD ($diffCup CUP)"
+                            diffUsd < BigDecimal.ZERO -> "Falta: ${diffUsd.abs()} USD ($diffCup CUP)"
+                            else -> "¡Pago exacto! ✓"
+                        }
+                        Text(msg, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (diffUsd < BigDecimal.ZERO) Color(0xFFB3261E) else MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            2 -> {
+                var cost by remember { mutableStateOf("5") }
+                var extra by remember { mutableStateOf("1") }
+                var margin 
