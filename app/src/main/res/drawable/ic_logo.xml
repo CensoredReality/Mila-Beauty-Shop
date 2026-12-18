@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+android:width="108dp"
+android:height="108dp"
+android:viewportWidth="108"
+android:viewportHeight="108">
+<!-- Fondo redondeado rosa malva -->
+<path
+android:fillColor="#B35A7E"
+android:pathData="M24,0h60c13.25,0 24,10.75 24,24v60c0,13.25 -10.75,24 -24,24H24C10.75,108 0,97.25 0,84V24C0,10.75 10.75,0 24,0z" />
+<!-- Asa de la bolsa -->
+<path
+android:fillColor="#00000000"
+android:pathData="M40,38c0,-8 6.27,-14 14,-14s14,6 14,14"
+android:strokeWidth="6"
+android:strokeColor="#FFFFFF"
+android:strokeLineCap="round" />
+<!-- Cuerpo de la bolsa -->
+<path
+android:fillColor="#FFFFFF"
+android:pathData="M28,40h52c2.21,0 4,1.79 4,4l-4,36c-0.4,3.4 -3.28,6 -6.7,6H34.7c-3.42,0 -6.3,-2.6 -6.7,-6l-4,-36c0,-2.21 1.79,-4 4,-4z" />
+<!-- Detalle interior (destello / diamante) -->
+<path
+android:fillColor="#B35A7E"
+android:pathData="M54,51l3.5,8.5L66,63l-8.5,3.5L54,75l-3.5,-8.5L42,63l8.5,-3.5z" />
+</vector>
