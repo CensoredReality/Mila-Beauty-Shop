@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Mi Negocio Belleza</string>
+    <string name="tab_home">Inicio</string>
+    <string name="tab_tools">Herramientas</string>
+    <string name="tab_reminders">Recordatorios</string>
+    <string name="tab_messages">Mensajes</string>
+    <string name="settings">Ajustes</string>
+</resources>
