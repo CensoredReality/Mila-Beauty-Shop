@@ -14,7 +14,7 @@ android {
         applicationId = "com.minegociobelleza"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0.0-fase1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -23,6 +23,17 @@ android {
         }
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
+        }
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            System.getenv("KEYSTORE_FILE")?.let {
+                storeFile = file(it)
+                storePassword = "minegocio"
+                keyAlias = "minegocio"
+                keyPassword = "minegocio"
+            }
         }
     }
 
