@@ -213,6 +213,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                     }
                 },
                 actions = {
+                    BackupButton()
                     IconButton(onClick = { showExtrasSheet = true }) {
                         Icon(
                             imageVector = Icons.Default.Add,
