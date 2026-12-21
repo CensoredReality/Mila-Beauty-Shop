@@ -241,7 +241,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("Cálculo", fontSize = 10.sp) })
                 NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Ventas", fontSize = 10.sp) })
                 NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Default.Notifications, null) }, label = { Text("Alarmas", fontSize = 10.sp) })
-                NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Mensajes", fontSize = 10.sp) })
+                NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 }, icon = { Icon(Icons.Default.CreditCard, null) }, label = { Text("Tarjetas", fontSize = 10.sp) })
             }
         }
     ) { padding ->
@@ -251,7 +251,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 1 -> ToolsTab(rate, roundingStep, ::updateRounding)
                 2 -> VentasTab(sales, rate, roundingStep, ::saveSales)
                 3 -> RemindersTab(reminders, ::saveReminders)
-                4 -> MessagesTab(rate, roundingStep)
+                4 -> TarjetasTab()
             }
         }
 
@@ -281,7 +281,6 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
             FilterChip(selected = tool == 1, onClick = { tool = 1 }, label = { Text("Peso", fontSize = 11.sp) })
             FilterChip(selected = tool == 2, onClick = { tool = 2 }, label = { Text("Notas", fontSize = 11.sp) })
             FilterChip(selected = tool == 3, onClick = { tool = 3 }, label = { Text("Cont.", fontSize = 11.sp) })
-            FilterChip(selected = tool == 4, onClick = { tool = 4 }, label = { Text("Monedas", fontSize = 11.sp) })
         }
 
         when (tool) {
@@ -798,13 +797,14 @@ fun HomeTab(
                 }
             }
         }
+        item { MonthlyCard(sales, rate, roundingStep) }
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onNavigate(3) }, modifier = Modifier.weight(1f)) {
                     Text("Alarmas ($pendingCount)")
                 }
                 OutlinedButton(onClick = { onNavigate(4) }, modifier = Modifier.weight(1f)) {
-                    Text("Mensajes")
+                    Text("Tarjetas")
                 }
             }
         }
