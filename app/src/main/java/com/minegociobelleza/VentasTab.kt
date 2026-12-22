@@ -41,7 +41,8 @@ data class LocalSale(
     val otherAmt: String = "",
     val viaUsd: String = "", // "" = efectivo; si no, tarjeta o "Transferencia"
     val viaCup: String = "",
-    val viaOther: String = ""
+    val viaOther: String = "",
+    val vueltoCup: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,7 +52,7 @@ fun VentasTab(
     onSave: (List<LocalSale>) -> Unit,
     onNew: () -> Unit
 ) {
-    val todayKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val todayLabel = remember { SimpleDateFormat("dd/MM/yyyy", Locale("es", "CU")).format(Date()) }
     val parser = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
     val dayFmt = remember { SimpleDateFormat("EEEE d/MM/yyyy", Locale("es", "CU")) }
@@ -253,12 +254,15 @@ private fun cierreTexto(sales: List<LocalSale>): String {
         add(s.viaUsd, "USD", if (old) s.amountUsd else s.paidUsd)
         add(s.viaCup, "CUP", s.paidCup)
         add(s.viaOther, s.otherCur, s.otherAmt)
+        MoneyHelper.parse(s.vueltoCup)?.let { add("", "CUP", it.negate().toPlainString()) }
     }
+    val change = sales.fold(BigDecimal.ZERO) { a, s -> a.add(MoneyHelper.parse(s.vueltoCup) ?: BigDecimal.ZERO) }
     return totals.entries.joinToString("\n\n") { (via, m) ->
         val title = when (via) { "" -> "Efectivo"; "Transferencia" -> via; else -> "Transferencia ($via)" }
         val values = if (m.isEmpty()) "0" else m.entries.joinToString(" · ") { "${it.value.stripTrailingZeros().toPlainString()} ${it.key}" }
         "$title:\n$values"
-    } + "\n\nVentas: ${sales.size}"
+    } + (if (change.signum() > 0) "\n\nVuelto entregado: ${change.stripTrailingZeros().toPlainString()} CUP (ya restado)" else "") +
+        "\n\nVentas: ${sales.size}"
 }
 
 @Composable
