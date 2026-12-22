@@ -89,6 +89,8 @@ fun VentasTab(
 
     var closing by remember { mutableStateOf(false) }
     if (closing) CierreCaja(sales, todayKey) { closing = false }
+    var catalogo by remember { mutableStateOf(false) }
+    if (catalogo) CatalogoDialog { catalogo = false }
 
     var viewMode by remember { mutableIntStateOf(0) }
     var expandedDay by remember { mutableStateOf<String?>(todayKey) }
@@ -111,6 +113,7 @@ fun VentasTab(
         }
         Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("+ Nueva venta") }
         OutlinedButton(onClick = { closing = true }, modifier = Modifier.fillMaxWidth()) { Text("Cierre de caja") }
+        OutlinedButton(onClick = { catalogo = true }, modifier = Modifier.fillMaxWidth()) { Text("Catálogo de productos") }
 
         if (sales.isNotEmpty()) {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
