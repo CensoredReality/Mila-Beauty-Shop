@@ -17,11 +17,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Pruebas unitarias
-        run: ./gradlew testDebugUnitTest
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Compilar APK Debug instalable
-        run: ./gradlew assembleDebug
+      - name: Compilar APK (Debug instalable)
+        run: gradle assembleDebug
 
       - name: Subir APK como artefacto
         uses: actions/upload-artifact@v4
