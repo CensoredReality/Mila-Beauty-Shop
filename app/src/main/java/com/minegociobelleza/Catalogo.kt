@@ -144,7 +144,7 @@ private class Linea(val text: String, val usd: BigDecimal, val cup: BigDecimal, 
  * para esas unidades (precio mayorista). Devuelve el texto de las líneas y los totales en USD y CUP.
  */
 @Composable
-fun SelectorCatalogo(rate: BigDecimal, onDismiss: () -> Unit, onUse: (String, String, String, Boolean) -> Unit) {
+fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit, onUse: (String, String, String, Boolean) -> Unit) {
     val context = LocalContext.current
     val products by AppDatabase.get(context).products().observeAll().collectAsState(initial = emptyList())
     val cart = remember { mutableStateMapOf<Long, Int>() }
@@ -163,8 +163,8 @@ fun SelectorCatalogo(rate: BigDecimal, onDismiss: () -> Unit, onUse: (String, St
     // Total de la línea: el total especial si existe; si no, precio unitario × cantidad
     fun linea(p: Product): Linea {
         val q = cart[p.id] ?: 0
-        val sUsd = pos(especialUsd[p.id])
-        val sCup = pos(especialCup[p.id])
+        val sUsd = if (mayorista) pos(especialUsd[p.id]) else null
+        val sCup = if (mayorista) pos(especialCup[p.id]) else null
         val usd = sUsd
             ?: sCup?.takeIf { rate.signum() > 0 }?.divide(rate, 2, RoundingMode.HALF_UP)
             ?: unitUsd(p).multiply(BigDecimal(q))
@@ -198,7 +198,7 @@ fun SelectorCatalogo(rate: BigDecimal, onDismiss: () -> Unit, onUse: (String, St
                                     Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                                         Text(p.name, fontWeight = FontWeight.SemiBold)
                                         Text(priceLine(p), fontSize = 13.sp)
-                                        if (q > 0) {
+                                        if (q > 0 && mayorista) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 OutlinedTextField(especialUsd[p.id] ?: "", { especialUsd[p.id] = it },
                                                     label = { Text("Total USD ($q u.)") }, singleLine = true,
