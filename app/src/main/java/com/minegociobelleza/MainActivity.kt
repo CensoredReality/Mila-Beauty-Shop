@@ -132,6 +132,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var showExtrasSheet by remember { mutableStateOf(false) }
+    var showSale by remember { mutableStateOf(false) }
     var rateText by remember { mutableStateOf(prefs.getString("rate", "400") ?: "400") }
     var roundingStep by remember { mutableIntStateOf(prefs.getInt("rounding", 10)) }
     val rate = MoneyHelper.parse(rateText) ?: BigDecimal("400")
@@ -165,7 +166,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                list.add(LocalSale(o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"), o.getString("dateKey"), o.optBoolean("isPaid", true)))
+                list.add(LocalSale(o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"), o.getString("dateKey"), o.optBoolean("isPaid", true), o.optString("paidUsd"), o.optString("paidCup")))
             }
         }
         mutableStateOf(list.toList())
@@ -192,7 +193,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         val arr = JSONArray()
         newList.forEach { s ->
             arr.put(JSONObject().apply {
-                put("id", s.id); put("client", s.client); put("product", s.product); put("amountUsd", s.amountUsd); put("dateKey", s.dateKey); put("isPaid", s.isPaid)
+                put("id", s.id); put("client", s.client); put("product", s.product); put("amountUsd", s.amountUsd); put("dateKey", s.dateKey); put("isPaid", s.isPaid); put("paidUsd", s.paidUsd); put("paidCup", s.paidCup)
             })
         }
         prefs.edit().putString("sales_json", arr.toString()).apply()
@@ -253,13 +254,15 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (selectedTab) {
-                0 -> HomeTab(rate, rateText, roundingStep, reminders.count { !it.isDone }, sales, ::updateRate) { selectedTab = it }
+                0 -> HomeTab(rate, rateText, roundingStep, reminders.count { !it.isDone }, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
                 1 -> ToolsTab(rate, roundingStep, ::updateRounding)
-                2 -> VentasTab(sales, rate, roundingStep, ::saveSales)
+                2 -> VentasTab(sales, ::saveSales) { showSale = true }
                 3 -> RemindersTab(reminders, ::saveReminders)
                 4 -> TarjetasTab()
             }
         }
+
+        if (showSale) NuevaVenta(rate, { showSale = false }) { saveSales(listOf(it) + sales); showSale = false }
 
         if (showExtrasSheet) {
             ModalBottomSheet(
@@ -647,8 +650,6 @@ fun HomeTab(
     var quickUsd by remember { mutableStateOf("10") }
     LaunchedEffect(Unit) { while (true) { now = Date(); delay(10_000) } }
     val todayKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val soldToday = sales.filter { it.dateKey == todayKey }.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
-    val totalPending = sales.filter { !it.isPaid }.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
 
     val weekDays = remember {
         val keyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -667,7 +668,7 @@ fun HomeTab(
     val weekCount = weekSales.size
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Cabecera(now, soldToday, totalPending, rate, roundingStep) }
+        item { Cabecera(now, sales.filter { it.dateKey == todayKey }) }
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -777,15 +778,15 @@ fun HomeTab(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Card(onClick = { showWeeklyDialog = true }, modifier = Modifier.weight(1f).height(110.dp)) {
+                Card(onClick = { showWeeklyDialog = true }, modifier = Modifier.weight(1f)) {
                     Column(Modifier.padding(14.dp)) {
                         Text("Semana (7 días)", fontSize = 12.sp)
-                        Text("${weekTotalUsd.setScale(2, RoundingMode.HALF_UP)} USD", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text("${MoneyHelper.usdToCup(weekTotalUsd, rate, roundingStep)} CUP", fontSize = 12.sp)
+                        Text(cobrado(weekSales), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(equivalente(weekSales), fontSize = 12.sp)
                         Text("$weekCount ${if (weekCount == 1) "venta" else "ventas"}", fontSize = 12.sp)
                     }
                 }
-                MonthlyCard(sales, rate, roundingStep, Modifier.weight(1f).height(110.dp))
+                MonthlyCard(sales, rate, roundingStep, Modifier.weight(1f))
             }
         }
         item { Accesos(pendingCount, onNavigate) }
@@ -878,8 +879,6 @@ fun HomeTab(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     weekDays.forEach { (key, label) ->
                         val dayList = sales.filter { it.dateKey == key }
-                        val dayUsd = dayList.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
-                        val dayCup = MoneyHelper.usdToCup(dayUsd, rate, roundingStep)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -890,8 +889,7 @@ fun HomeTab(
                                 Text("${dayList.size} ${if (dayList.size == 1) "venta" else "ventas"}", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("${dayUsd.setScale(2, RoundingMode.HALF_UP)} USD", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                Text("$dayCup CUP", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
+                                Text(cobrado(dayList), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                         if (key != weekDays.last().first) {
@@ -900,7 +898,7 @@ fun HomeTab(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Total 7 días: ${weekTotalUsd.setScale(2, RoundingMode.HALF_UP)} USD (${MoneyHelper.usdToCup(weekTotalUsd, rate, roundingStep)} CUP)",
+                        "Total 7 días: ${cobrado(weekSales)}\n${equivalente(weekSales)}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
