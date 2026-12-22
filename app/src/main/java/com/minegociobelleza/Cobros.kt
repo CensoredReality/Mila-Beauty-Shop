@@ -54,6 +54,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var product by remember { mutableStateOf(existing?.product?.takeIf { it != "Venta" } ?: "") }
     var usdText by remember { mutableStateOf(oldUsd) }
     var cupText by remember { mutableStateOf(oldCup) }
+    var catalogOpen by remember { mutableStateOf(false) }
     val prefs = LocalContext.current.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
     var cur by remember { mutableStateOf(existing?.otherCur?.takeIf { it.isNotEmpty() } ?: prefs.getString("otra_nombre", "EUR") ?: "EUR") }
     var curText by remember { mutableStateOf(oldOther) }
@@ -101,6 +102,13 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         }
     }
 
+    if (catalogOpen) SelectorCatalogo(rate, { catalogOpen = false }) { names, usdAmt, cupAmt ->
+        product = names
+        if (usdAmt.isNotEmpty()) usdText = usdAmt
+        if (cupAmt.isNotEmpty()) cupText = cupAmt
+        catalogOpen = false
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "Nueva venta" else "Editar venta") },
@@ -138,6 +146,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 }
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
                 OutlinedTextField(product, { product = it }, label = { Text("Producto (opcional)") }, singleLine = true)
+                OutlinedButton(onClick = { catalogOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Elegir del catálogo") }
             }
         },
         confirmButton = {
