@@ -15,20 +15,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.util.Calendar
 import java.util.Date
 
 @Composable
-fun Cabecera(now: Date, today: BigDecimal, pending: BigDecimal, rate: BigDecimal, step: Int) {
+fun Cabecera(now: Date, today: List<LocalSale>) {
     val c = LocalContext.current
     val prefs = remember { c.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
     var name by remember { mutableStateOf(prefs.getString("biz_name", "") ?: "") }
     var draft by remember { mutableStateOf<String?>(null) }
     val hour = Calendar.getInstance().apply { time = now }.get(Calendar.HOUR_OF_DAY)
     val hello = if (hour in 5..11) "Buenos días" else if (hour in 12..18) "Buenas tardes" else "Buenas noches"
-    fun usd(v: BigDecimal) = "${v.setScale(2, RoundingMode.HALF_UP)} USD"
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(hello, fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
@@ -39,11 +36,9 @@ fun Cabecera(now: Date, today: BigDecimal, pending: BigDecimal, rate: BigDecimal
         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF146B5C), contentColor = Color.White)) {
             Column(Modifier.padding(20.dp)) {
-                Text("Vendido hoy", fontSize = 13.sp)
-                Text(usd(today), fontSize = 36.sp, fontWeight = FontWeight.Bold)
-                Text("${MoneyHelper.usdToCup(today, rate, step)} CUP", fontSize = 14.sp)
-                HorizontalDivider(Modifier.padding(vertical = 10.dp), color = Color(0xFF6FB5A6))
-                Text("Por cobrar: ${usd(pending)}", fontWeight = FontWeight.SemiBold)
+                Text("Cobrado hoy", fontSize = 13.sp)
+                Text(cobrado(today), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(equivalente(today), fontSize = 14.sp)
             }
         }
     }
@@ -73,7 +68,7 @@ private fun Acceso(icon: ImageVector, text: String, modifier: Modifier, onClick:
 fun Accesos(pendingCount: Int, onNavigate: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Acceso(Icons.Default.AddShoppingCart, "Nueva venta", Modifier.weight(1f)) { onNavigate(2) }
+            Acceso(Icons.Default.AddShoppingCart, "Nueva venta", Modifier.weight(1f)) { onNavigate(5) }
             Acceso(Icons.Default.Calculate, "Cálculo", Modifier.weight(1f)) { onNavigate(1) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
