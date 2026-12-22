@@ -59,6 +59,15 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var curRate by remember { mutableStateOf(prefs.getString("otra_tasa", "") ?: "") }
     var plus by remember { mutableStateOf(if (oldOther.isEmpty()) "" else if (oldUsd.isNotEmpty()) "USD" else if (oldCup.isNotEmpty()) "CUP" else "") } // "", "USD" o "CUP"
     val otra = mode == "Otra"
+    var viaUsd by remember { mutableStateOf(existing?.viaUsd ?: "") }
+    var viaCup by remember { mutableStateOf(existing?.viaCup ?: "") }
+    var viaOther by remember { mutableStateOf(existing?.viaOther ?: "") }
+    val cards = remember {
+        runCatching {
+            val a = org.json.JSONArray(prefs.getString("cards_json", "[]"))
+            (0 until a.length()).map { a.getJSONObject(it).getString("name") }
+        }.getOrDefault(emptyList())
+    }
     val usd = if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) num(usdText) else BigDecimal.ZERO
     val cup = if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) num(cupText) else BigDecimal.ZERO
     val other = if (otra) num(curText) else BigDecimal.ZERO
@@ -75,6 +84,17 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
 
+    @Composable
+    fun pago(selected: String, onChange: (String) -> Unit) {
+        val options = (listOf("") + cards.ifEmpty { listOf("Transferencia") } + selected).distinct()
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { o ->
+                FilterChip(selected = selected == o, onClick = { onChange(o) },
+                    label = { Text(if (o == "") "Efectivo" else if (o == "Transferencia") o else "💳 $o") })
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "Nueva venta" else "Editar venta") },
@@ -89,14 +109,21 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     OutlinedTextField(cur, { cur = it.uppercase().take(8) }, label = { Text("Moneda (EUR, MLC...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     monto(curText, "Cantidad en $cur") { curText = it }
                     monto(curRate, "Tasa: 1 $cur = ¿cuántos CUP?") { curRate = it }
+                    pago(viaOther) { viaOther = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("" to "Solo", "USD" to "+ USD", "CUP" to "+ CUP").forEach { (v, t) ->
                             FilterChip(selected = plus == v, onClick = { plus = v }, label = { Text(t) })
                         }
                     }
                 }
-                if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) monto(usdText, "Cantidad en USD") { usdText = it }
-                if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) monto(cupText, "Cantidad en CUP") { cupText = it }
+                if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
+                    monto(usdText, "Cantidad en USD") { usdText = it }
+                    pago(viaUsd) { viaUsd = it }
+                }
+                if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) {
+                    monto(cupText, "Cantidad en CUP") { cupText = it }
+                    pago(viaCup) { viaCup = it }
+                }
                 if (otra && !valid) Text("Completa todos los datos para guardar.")
                 if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.")
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
@@ -121,7 +148,10 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     paidUsd = plain(usd),
                     paidCup = plain(cup),
                     otherCur = if (otra) cur.trim() else "",
-                    otherAmt = if (otra) plain(other) else ""
+                    otherAmt = if (otra) plain(other) else "",
+                    viaUsd = if (usd.signum() > 0) viaUsd else "",
+                    viaCup = if (cup.signum() > 0) viaCup else "",
+                    viaOther = if (otra) viaOther else ""
                 ))
             }) { Text("Guardar") }
         },
