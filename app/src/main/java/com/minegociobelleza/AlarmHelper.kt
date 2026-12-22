@@ -12,7 +12,7 @@ import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 
 object AlarmHelper {
-    private const val CHANNEL_ID = "belleza_recordatorios"
+    private const val CHANNEL_ID = "vendi_recordatorios"
 
     private fun safeRequestCode(id: Long): Int {
         val code = (id xor (id ushr 32)).toInt()
@@ -24,7 +24,7 @@ object AlarmHelper {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Recordatorios Mi Negocio",
+                "Recordatorios Vendí",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Alertas de cobros, entregas y compras"
@@ -95,7 +95,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val id = intent.getLongExtra("id", System.currentTimeMillis())
         val reqCode = ((id xor (id ushr 32)).toInt() and Int.MAX_VALUE).let { if (it == 0) 1 else it }
         val title = intent.getStringExtra("title") ?: "Recordatorio"
-        val category = intent.getStringExtra("category") ?: "Negocio"
+        val category = intent.getStringExtra("category") ?: "Vendí"
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -107,9 +107,9 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, "belleza_recordatorios")
+        val notification = NotificationCompat.Builder(context, "vendi_recordatorios")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("$category · Mi Negocio")
+            .setContentTitle("$category · Vendí")
             .setContentText(title)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
