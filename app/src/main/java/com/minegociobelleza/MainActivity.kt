@@ -164,7 +164,8 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         val list = mutableListOf<LocalSale>()
         runCatching {
             val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) {
+            for (i in 0 until arr.length()) runCatching {
+                // un registro dañado no arrastra a los demás
                 val o = arr.getJSONObject(i)
                 list.add(LocalSale(o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"), o.getString("dateKey"), o.optBoolean("isPaid", true), o.optString("paidUsd"), o.optString("paidCup"), o.optString("otherCur"), o.optString("otherAmt")))
             }
