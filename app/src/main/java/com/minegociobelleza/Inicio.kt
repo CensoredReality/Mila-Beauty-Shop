@@ -47,7 +47,18 @@ fun Cabecera(now: Date, today: List<LocalSale>) {
         AlertDialog(
             onDismissRequest = { draft = null },
             title = { Text("Nombre del negocio") },
-            text = { OutlinedTextField(d, { draft = it }, singleLine = true) },
+            text = {
+                Column {
+                    OutlinedTextField(d, { draft = it }, singleLine = true)
+                    val secure = (c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isDeviceSecure
+                    var lock by remember { mutableStateOf(prefs.getBoolean("lock", false)) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Pedir el bloqueo del teléfono al abrir", Modifier.weight(1f))
+                        Switch(lock && secure, { lock = it; prefs.edit().putBoolean("lock", it).apply() }, enabled = secure)
+                    }
+                    if (!secure) Text("Primero pon un PIN, patrón o huella en tu teléfono.", fontSize = 12.sp)
+                }
+            },
             confirmButton = { TextButton({ name = d.trim(); prefs.edit().putString("biz_name", name).apply(); draft = null }) { Text("Guardar") } },
             dismissButton = { TextButton({ draft = null }) { Text("Cancelar") } }
         )
