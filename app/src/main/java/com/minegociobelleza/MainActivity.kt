@@ -167,7 +167,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
             for (i in 0 until arr.length()) runCatching {
                 // un registro dañado no arrastra a los demás
                 val o = arr.getJSONObject(i)
-                list.add(LocalSale(o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"), o.getString("dateKey"), o.optBoolean("isPaid", true), o.optString("paidUsd"), o.optString("paidCup"), o.optString("otherCur"), o.optString("otherAmt")))
+                list.add(LocalSale(o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"), o.getString("dateKey"), o.optBoolean("isPaid", true), o.optString("paidUsd"), o.optString("paidCup"), o.optString("otherCur"), o.optString("otherAmt"), o.optString("viaUsd"), o.optString("viaCup"), o.optString("viaOther")))
             }
         }
         mutableStateOf(list.toList())
@@ -194,7 +194,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         val arr = JSONArray()
         newList.forEach { s ->
             arr.put(JSONObject().apply {
-                put("id", s.id); put("client", s.client); put("product", s.product); put("amountUsd", s.amountUsd); put("dateKey", s.dateKey); put("isPaid", s.isPaid); put("paidUsd", s.paidUsd); put("paidCup", s.paidCup); put("otherCur", s.otherCur); put("otherAmt", s.otherAmt)
+                put("id", s.id); put("client", s.client); put("product", s.product); put("amountUsd", s.amountUsd); put("dateKey", s.dateKey); put("isPaid", s.isPaid); put("paidUsd", s.paidUsd); put("paidCup", s.paidCup); put("otherCur", s.otherCur); put("otherAmt", s.otherAmt); put("viaUsd", s.viaUsd); put("viaCup", s.viaCup); put("viaOther", s.viaOther)
             })
         }
         prefs.edit().putString("sales_json", arr.toString()).apply()
