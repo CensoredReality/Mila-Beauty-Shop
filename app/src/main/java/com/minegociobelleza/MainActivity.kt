@@ -68,17 +68,6 @@ data class CustomCurrency(
     val rateCup: String
 )
 
-data class QuickTemplate(val category: String, val title: String, val body: String)
-
-val defaultTemplates = listOf(
-    QuickTemplate("Saludo", "Bienvenida cálida", "¡Hola {nombre}! 😊 Gracias por escribirme. ¿En qué producto de belleza estás interesada hoy?"),
-    QuickTemplate("Precios y tasa", "Precio disponible", "¡Hola {nombre}! 😊 El {producto} está disponible: {precio_usd} USD ({precio_cup} CUP a tasa {tasa}). ¿Te lo reservo?"),
-    QuickTemplate("Confirmar pedido", "Reserva lista", "¡Listo {nombre}! 💖 Ya te aparté: {producto}. Total: {precio_usd} USD ({precio_cup} CUP). ¿Cómo prefieres pagarlo?"),
-    QuickTemplate("Formas de pago", "Opciones de pago", "Aceptamos efectivo en USD, efectivo en CUP y transferencia en CUP (a tasa {tasa}). ¡Tú me dices qué te queda más cómodo!"),
-    QuickTemplate("Entrega", "Coordinar entrega", "¡Hola {nombre}! Ya tengo tu pedido listo para entrega. ¿A qué hora y por qué zona nos queda mejor vernos?"),
-    QuickTemplate("Cobro amable", "Recordatorio de pago", "¡Hola {nombre}! Espero que estés súper bien 🌸. Solo te escribo para recordarte el saldo pendiente de {precio_usd} USD ({precio_cup} CUP). ¡Gracias!"),
-    QuickTemplate("Agradecimiento", "Post-venta", "¡Muchísimas gracias por tu compra, {nombre}! 💕 Cualquier duda con el {producto} me escribes sin pena.")
-)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,13 +102,15 @@ class MainActivity : ComponentActivity() {
             )
 
             MaterialTheme(colorScheme = if (darkMode) darkColors else lightColors) {
-                BellezaMainApp(
-                    darkMode = darkMode,
-                    onToggleDarkMode = {
-                        darkMode = !darkMode
-                        prefs.edit().putBoolean("dark_mode", darkMode).apply()
-                    }
-                )
+                Puerta {
+                    BellezaMainApp(
+                        darkMode = darkMode,
+                        onToggleDarkMode = {
+                            darkMode = !darkMode
+                            prefs.edit().putBoolean("dark_mode", darkMode).apply()
+                        }
+                    )
+                }
             }
         }
     }
