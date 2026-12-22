@@ -3,12 +3,16 @@ package com.minegociobelleza
 import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 import org.json.JSONObject
@@ -38,9 +42,53 @@ abstract class SaleDao {
     }
 }
 
-@Database(entities = [LocalSale::class], version = 1, exportSchema = false)
+@Entity(tableName = "products")
+data class Product(
+    @PrimaryKey val id: Long,
+    val category: String,
+    val name: String,
+    val priceUsd: String,
+    val priceCup: String
+)
+
+@Dao
+abstract class ProductDao {
+    @Query("SELECT * FROM products ORDER BY category, name")
+    abstract fun observeAll(): Flow<List<Product>>
+
+    @Query("SELECT * FROM products ORDER BY category, name")
+    abstract suspend fun all(): List<Product>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun save(p: Product)
+
+    @Query("DELETE FROM products WHERE id = :id")
+    abstract suspend fun delete(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertAll(list: List<Product>)
+
+    @Query("DELETE FROM products")
+    abstract suspend fun clear()
+
+    @Transaction
+    open suspend fun replaceAll(list: List<Product>) {
+        clear()
+        insertAll(list)
+    }
+}
+
+/** Versión 1 -> 2: añade la tabla de productos sin tocar las ventas */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `products` (`id` INTEGER NOT NULL, `category` TEXT NOT NULL, `name` TEXT NOT NULL, `priceUsd` TEXT NOT NULL, `priceCup` TEXT NOT NULL, PRIMARY KEY(`id`))")
+    }
+}
+
+@Database(entities = [LocalSale::class, Product::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun sales(): SaleDao
+    abstract fun products(): ProductDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
@@ -49,7 +97,7 @@ abstract class AppDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "vendi.db"
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
     }
 }
@@ -86,3 +134,22 @@ fun salesFromJson(arr: JSONArray): List<LocalSale> {
 
 /** Ventas del sistema anterior (JSON guardado en preferencias) */
 fun legacySales(raw: String): List<LocalSale> = runCatching { salesFromJson(JSONArray(raw)) }.getOrDefault(emptyList())
+
+fun productsToJson(list: List<Product>): JSONArray {
+    val arr = JSONArray()
+    list.forEach { p ->
+        arr.put(JSONObject().put("id", p.id).put("category", p.category).put("name", p.name)
+            .put("priceUsd", p.priceUsd).put("priceCup", p.priceCup))
+    }
+    return arr
+}
+
+fun productsFromJson(arr: JSONArray): List<Product> {
+    val list = mutableListOf<Product>()
+    for (i in 0 until arr.length()) runCatching {
+        val o = arr.getJSONObject(i)
+        list.add(Product(o.getLong("id"), o.optString("category"), o.getString("name"),
+            o.optString("priceUsd"), o.optString("priceCup")))
+    }
+    return list
+}
