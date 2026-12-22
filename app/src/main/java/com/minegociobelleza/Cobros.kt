@@ -55,6 +55,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var usdText by remember { mutableStateOf(oldUsd) }
     var cupText by remember { mutableStateOf(oldCup) }
     var catalogOpen by remember { mutableStateOf(false) }
+    var wholesale by remember { mutableStateOf(existing?.wholesale ?: false) }
     val prefs = LocalContext.current.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
     var cur by remember { mutableStateOf(existing?.otherCur?.takeIf { it.isNotEmpty() } ?: prefs.getString("otra_nombre", "EUR") ?: "EUR") }
     var curText by remember { mutableStateOf(oldOther) }
@@ -102,8 +103,29 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         }
     }
 
-    if (catalogOpen) SelectorCatalogo(rate, { catalogOpen = false }) { names, usdAmt, cupAmt ->
+    val ctx = LocalContext.current
+    fun sendResumen() {
+        val biz = prefs.getString("biz_name", "") ?: ""
+        val partes = listOfNotNull(
+            usd.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} USD" },
+            cup.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} CUP" },
+            other.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} $cur" }
+        )
+        val texto = buildString {
+            if (biz.isNotBlank()) appendLine(biz)
+            appendLine(SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date()))
+            if (client.isNotBlank()) appendLine("Cliente: $client")
+            if (product.isNotBlank()) appendLine(product)
+            append("Total: ").append(partes.joinToString(" + ").ifEmpty { "0" })
+        }
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND)
+            .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, texto)
+        runCatching { ctx.startActivity(android.content.Intent.createChooser(intent, "Enviar resumen")) }
+    }
+
+    if (catalogOpen) SelectorCatalogo(rate, { catalogOpen = false }) { names, usdAmt, cupAmt, conEspecial ->
         product = names
+        if (conEspecial) wholesale = true
         if (usdAmt.isNotEmpty()) usdText = usdAmt
         if (cupAmt.isNotEmpty()) cupText = cupAmt
         catalogOpen = false
@@ -147,6 +169,11 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
                 OutlinedTextField(product, { product = it }, label = { Text("Producto (opcional)") }, singleLine = true)
                 OutlinedButton(onClick = { catalogOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Elegir del catálogo") }
+                OutlinedButton(
+                    onClick = { sendResumen() },
+                    enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Enviar resumen por WhatsApp") }
             }
         },
         confirmButton = {
@@ -161,6 +188,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     id = existing?.id ?: System.currentTimeMillis(),
                     client = client.trim().ifBlank { "Cliente" },
                     product = product.trim().ifBlank { "Venta" },
+                    wholesale = wholesale,
                     amountUsd = if (same) existing!!.amountUsd else total.setScale(2, RoundingMode.HALF_UP).toPlainString(),
                     dateKey = existing?.dateKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
                     isPaid = existing?.isPaid ?: true,
