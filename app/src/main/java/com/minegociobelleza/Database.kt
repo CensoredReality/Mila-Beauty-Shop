@@ -42,6 +42,13 @@ abstract class SaleDao {
     }
 }
 
+/** Versión 2 -> 3: marca las ventas mayoristas. Las anteriores quedan como regulares */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `sales` ADD COLUMN `wholesale` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 @Entity(tableName = "products")
 data class Product(
     @PrimaryKey val id: Long,
@@ -85,7 +92,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-@Database(entities = [LocalSale::class, Product::class], version = 2, exportSchema = false)
+@Database(entities = [LocalSale::class, Product::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun sales(): SaleDao
     abstract fun products(): ProductDao
@@ -97,7 +104,7 @@ abstract class AppDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "vendi.db"
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }
@@ -112,7 +119,7 @@ fun salesToJson(sales: List<LocalSale>): JSONArray {
             put("paidUsd", s.paidUsd); put("paidCup", s.paidCup)
             put("otherCur", s.otherCur); put("otherAmt", s.otherAmt)
             put("viaUsd", s.viaUsd); put("viaCup", s.viaCup); put("viaOther", s.viaOther)
-            put("vueltoCup", s.vueltoCup)
+            put("vueltoCup", s.vueltoCup); put("wholesale", s.wholesale)
         })
     }
     return arr
@@ -127,7 +134,7 @@ fun salesFromJson(arr: JSONArray): List<LocalSale> {
             o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"),
             o.getString("dateKey"), o.optBoolean("isPaid", true), o.optString("paidUsd"), o.optString("paidCup"),
             o.optString("otherCur"), o.optString("otherAmt"), o.optString("viaUsd"), o.optString("viaCup"),
-            o.optString("viaOther"), o.optString("vueltoCup")))
+            o.optString("viaOther"), o.optString("vueltoCup"), o.optBoolean("wholesale", false)))
     }
     return list
 }
