@@ -39,17 +39,25 @@ fun equivalente(list: List<LocalSale>): String =
     "≈ ${plain(list.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.amountUsd)) })} USD en total"
 
 @Composable
-fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, onSave: (LocalSale) -> Unit) {
-    var mode by remember { mutableStateOf("USD") }
-    var client by remember { mutableStateOf("") }
-    var product by remember { mutableStateOf("") }
-    var usdText by remember { mutableStateOf("") }
-    var cupText by remember { mutableStateOf("") }
+fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = null, onSave: (LocalSale) -> Unit) {
+    val oldUsd = existing?.let { plain(usdOf(it)) }?.takeIf { it != "0" } ?: ""
+    val oldCup = existing?.paidCup?.takeIf { it != "0" } ?: ""
+    val oldOther = existing?.otherAmt ?: ""
+    var mode by remember { mutableStateOf(when {
+        oldOther.isNotEmpty() -> "Otra"
+        oldUsd.isNotEmpty() && oldCup.isNotEmpty() -> "Mixto"
+        oldCup.isNotEmpty() -> "CUP"
+        else -> "USD"
+    }) }
+    var client by remember { mutableStateOf(existing?.client?.takeIf { it != "Cliente" } ?: "") }
+    var product by remember { mutableStateOf(existing?.product?.takeIf { it != "Venta" } ?: "") }
+    var usdText by remember { mutableStateOf(oldUsd) }
+    var cupText by remember { mutableStateOf(oldCup) }
     val prefs = LocalContext.current.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
-    var cur by remember { mutableStateOf(prefs.getString("otra_nombre", "EUR") ?: "EUR") }
-    var curText by remember { mutableStateOf("") }
+    var cur by remember { mutableStateOf(existing?.otherCur?.takeIf { it.isNotEmpty() } ?: prefs.getString("otra_nombre", "EUR") ?: "EUR") }
+    var curText by remember { mutableStateOf(oldOther) }
     var curRate by remember { mutableStateOf(prefs.getString("otra_tasa", "") ?: "") }
-    var plus by remember { mutableStateOf("") } // "", "USD" o "CUP"
+    var plus by remember { mutableStateOf(if (oldOther.isEmpty()) "" else if (oldUsd.isNotEmpty()) "USD" else if (oldCup.isNotEmpty()) "CUP" else "") } // "", "USD" o "CUP"
     val otra = mode == "Otra"
     val usd = if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) num(usdText) else BigDecimal.ZERO
     val cup = if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) num(cupText) else BigDecimal.ZERO
@@ -69,7 +77,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, onSave: (LocalSale) -> U
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nueva venta") },
+        title = { Text(if (existing == null) "Nueva venta" else "Editar venta") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -100,13 +108,16 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, onSave: (LocalSale) -> U
                 val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
                 val total = usd.add(cup.add(otherCup).divide(rate, 2, RoundingMode.HALF_UP))
                 if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
+                // Si no cambian las cantidades, se respeta el equivalente del día de la venta
+                val same = existing != null && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
+                    plain(other) == plain(num(oldOther))
                 onSave(LocalSale(
-                    id = System.currentTimeMillis(),
+                    id = existing?.id ?: System.currentTimeMillis(),
                     client = client.trim().ifBlank { "Cliente" },
                     product = product.trim().ifBlank { "Venta" },
-                    amountUsd = total.setScale(2, RoundingMode.HALF_UP).toPlainString(),
-                    dateKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
-                    isPaid = true,
+                    amountUsd = if (same) existing!!.amountUsd else total.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                    dateKey = existing?.dateKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                    isPaid = existing?.isPaid ?: true,
                     paidUsd = plain(usd),
                     paidCup = plain(cup),
                     otherCur = if (otra) cur.trim() else "",
