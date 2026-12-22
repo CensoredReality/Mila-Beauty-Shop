@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
@@ -56,6 +57,27 @@ fun VentasTab(
         val parsed = runCatching { parser.parse(dateKey) }.getOrNull() ?: return dateKey
         val label = dayFmt.format(parsed).replaceFirstChar { it.uppercase() }
         return if (dateKey == todayKey) "Hoy · $label" else label
+    }
+
+    var editing by remember { mutableStateOf<LocalSale?>(null) }
+    var deleting by remember { mutableStateOf<LocalSale?>(null) }
+    val prefs = androidx.compose.ui.platform.LocalContext.current
+        .getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
+
+    editing?.let { old ->
+        val rate = MoneyHelper.parse(prefs.getString("rate", "400") ?: "400") ?: BigDecimal("400")
+        NuevaVenta(rate, { editing = null }, old) { new ->
+            onSave(sales.map { if (it.id == new.id) new else it }); editing = null
+        }
+    }
+    deleting?.let { sale ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("¿Borrar esta venta?") },
+            text = { Text("${sale.client} · ${sale.product}\n${cobrado(listOf(sale))}") },
+            confirmButton = { TextButton({ onSave(sales.filterNot { it.id == sale.id }); deleting = null }) { Text("Borrar") } },
+            dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
+        )
     }
 
     var viewMode by remember { mutableIntStateOf(0) }
@@ -151,10 +173,11 @@ fun VentasTab(
                                                     }) {
                                                         Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.primary)
                                                     }
-                                                } else {
-                                                    Text("Pagado", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 6.dp))
                                                 }
-                                                IconButton(onClick = { onSave(sales.filterNot { it.id == sale.id }) }) {
+                                                IconButton(onClick = { editing = sale }) {
+                                                    Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.primary)
+                                                }
+                                                IconButton(onClick = { deleting = sale }) {
                                                     Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
                                                 }
                                             }
@@ -195,10 +218,11 @@ fun VentasTab(
                                 ) {
                                     Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.primary)
                                 }
-                            } else {
-                                Text("Pagado", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 6.dp))
                             }
-                            IconButton(onClick = { onSave(sales.filterNot { it.id == sale.id }) }) {
+                            IconButton(onClick = { editing = sale }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.primary)
+                            }
+                            IconButton(onClick = { deleting = sale }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
                             }
                         }
