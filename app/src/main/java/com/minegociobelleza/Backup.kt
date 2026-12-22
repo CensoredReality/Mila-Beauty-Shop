@@ -99,7 +99,7 @@ fun BackupButton() {
         AlertDialog(
             onDismissRequest = { show = false },
             title = { Text("Copia de seguridad") },
-            text = { Text((if (late) "Hace 7 días o más que no guardas una copia.\n\n" else "") + "Guardar crea un archivo con todos tus datos.\n\nRestaurar REEMPLAZA los datos actuales por los del archivo que elijas.") },
+            text = { Text((if (late) "Hace 7 días o más que no guardas una copia.\n\n" else "") + "Guardar crea un archivo con todos tus datos, incluidos los números completos de tus tarjetas.\n\n⚠️ No compartas ese archivo en grupos ni con personas que no deban verlo.\n\nRestaurar REEMPLAZA los datos actuales por los del archivo que elijas.") },
             confirmButton = {
                 TextButton(onClick = {
                     show = false
