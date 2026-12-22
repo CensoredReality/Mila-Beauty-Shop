@@ -1,5 +1,6 @@
 package com.minegociobelleza
 
+import kotlinx.coroutines.launch
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
