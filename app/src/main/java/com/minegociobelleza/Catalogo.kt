@@ -137,35 +137,50 @@ fun CatalogoDialog(onClose: () -> Unit) {
     }
 }
 
+private class Linea(val text: String, val usd: BigDecimal, val cup: BigDecimal, val especial: Boolean)
+
 /**
- * Selector para una venta: el usuario marca productos con + y −.
- * Devuelve el texto de los productos y los totales en USD y CUP (vacío si es cero).
- * Si un producto tiene solo un precio, el otro se calcula con la tasa.
+ * Selector para una venta. Cada producto lleva cantidad y, si se quiere, un total especial
+ * para esas unidades (precio mayorista). Devuelve el texto de las líneas y los totales en USD y CUP.
  */
 @Composable
-fun SelectorCatalogo(rate: BigDecimal, onDismiss: () -> Unit, onUse: (String, String, String) -> Unit) {
+fun SelectorCatalogo(rate: BigDecimal, onDismiss: () -> Unit, onUse: (String, String, String, Boolean) -> Unit) {
     val context = LocalContext.current
     val products by AppDatabase.get(context).products().observeAll().collectAsState(initial = emptyList())
     val cart = remember { mutableStateMapOf<Long, Int>() }
+    val especialUsd = remember { mutableStateMapOf<Long, String>() }
+    val especialCup = remember { mutableStateMapOf<Long, String>() }
     val chosen = products.filter { (cart[it.id] ?: 0) > 0 }
 
-    fun usdOf(p: Product): BigDecimal =
-        MoneyHelper.parse(p.priceUsd)?.takeIf { it.signum() > 0 }
-            ?: MoneyHelper.parse(p.priceCup)?.takeIf { it.signum() > 0 && rate.signum() > 0 }
-                ?.divide(rate, 2, RoundingMode.HALF_UP)
-            ?: BigDecimal.ZERO
+    fun pos(s: String?): BigDecimal? = s?.let { MoneyHelper.parse(it) }?.takeIf { it.signum() > 0 }
 
-    fun cupOf(p: Product): BigDecimal =
-        MoneyHelper.parse(p.priceCup)?.takeIf { it.signum() > 0 }
-            ?: MoneyHelper.parse(p.priceUsd)?.takeIf { it.signum() > 0 }?.multiply(rate)
-            ?: BigDecimal.ZERO
+    fun unitUsd(p: Product): BigDecimal =
+        pos(p.priceUsd) ?: pos(p.priceCup)?.takeIf { rate.signum() > 0 }?.divide(rate, 2, RoundingMode.HALF_UP) ?: BigDecimal.ZERO
 
-    val usdTotal = chosen.fold(BigDecimal.ZERO) { a, p -> a + usdOf(p) * BigDecimal(cart[p.id] ?: 0) }
-    val cupTotal = chosen.fold(BigDecimal.ZERO) { a, p -> a + cupOf(p) * BigDecimal(cart[p.id] ?: 0) }
-    val names = chosen.joinToString(", ") { p ->
+    fun unitCup(p: Product): BigDecimal =
+        pos(p.priceCup) ?: pos(p.priceUsd)?.multiply(rate) ?: BigDecimal.ZERO
+
+    // Total de la línea: el total especial si existe; si no, precio unitario × cantidad
+    fun linea(p: Product): Linea {
         val q = cart[p.id] ?: 0
-        if (q > 1) "$q× ${p.name}" else p.name
+        val sUsd = pos(especialUsd[p.id])
+        val sCup = pos(especialCup[p.id])
+        val usd = sUsd
+            ?: sCup?.takeIf { rate.signum() > 0 }?.divide(rate, 2, RoundingMode.HALF_UP)
+            ?: unitUsd(p).multiply(BigDecimal(q))
+        val cup = sCup ?: sUsd?.multiply(rate) ?: unitCup(p).multiply(BigDecimal(q))
+        val base = if (q > 1) "$q× ${p.name}" else p.name
+        val especial = when {
+            sUsd != null -> "${catalogMoney(usd)} USD"
+            sCup != null -> "${catalogMoney(cup)} CUP"
+            else -> null
+        }
+        return Linea(if (especial != null) "$base (total $especial)" else base, usd, cup, especial != null)
     }
+
+    val lineas = chosen.map { linea(it) }
+    val usdAll = lineas.fold(BigDecimal.ZERO) { a, l -> a + l.usd }
+    val cupAll = lineas.fold(BigDecimal.ZERO) { a, l -> a + l.cup }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
@@ -180,9 +195,21 @@ fun SelectorCatalogo(rate: BigDecimal, onDismiss: () -> Unit, onUse: (String, St
                             val q = cart[p.id] ?: 0
                             Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                                 Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                                         Text(p.name, fontWeight = FontWeight.SemiBold)
                                         Text(priceLine(p), fontSize = 13.sp)
+                                        if (q > 0) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                OutlinedTextField(especialUsd[p.id] ?: "", { especialUsd[p.id] = it },
+                                                    label = { Text("Total USD ($q u.)") }, singleLine = true,
+                                                    modifier = Modifier.weight(1f),
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                                                OutlinedTextField(especialCup[p.id] ?: "", { especialCup[p.id] = it },
+                                                    label = { Text("Total CUP ($q u.)") }, singleLine = true,
+                                                    modifier = Modifier.weight(1f),
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                                            }
+                                        }
                                     }
                                     IconButton(onClick = { if (q > 0) cart[p.id] = q - 1 }, enabled = q > 0) {
                                         Icon(Icons.Default.Remove, "Quitar uno de ${p.name}")
@@ -197,14 +224,15 @@ fun SelectorCatalogo(rate: BigDecimal, onDismiss: () -> Unit, onUse: (String, St
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Total: ${catalogMoney(usdTotal)} USD · ${catalogMoney(cupTotal)} CUP", fontWeight = FontWeight.Bold)
+                Text("Total: ${catalogMoney(usdAll)} USD · ${catalogMoney(cupAll)} CUP", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = {
                         onUse(
-                            names,
-                            if (usdTotal.signum() > 0) catalogMoney(usdTotal) else "",
-                            if (cupTotal.signum() > 0) catalogMoney(cupTotal) else ""
+                            lineas.joinToString(", ") { it.text },
+                            if (usdAll.signum() > 0) catalogMoney(usdAll) else "",
+                            if (cupAll.signum() > 0) catalogMoney(cupAll) else "",
+                            lineas.any { it.especial }
                         )
                     },
                     enabled = chosen.isNotEmpty(),
