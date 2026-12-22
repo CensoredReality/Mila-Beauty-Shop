@@ -27,11 +27,12 @@ private fun usdOf(s: LocalSale) = if (s.paidUsd.isEmpty() && s.paidCup.isEmpty()
 /** Lo que entró de verdad en cada moneda */
 fun cobrado(list: List<LocalSale>): String {
     val usd = list.fold(BigDecimal.ZERO) { a, s -> a.add(usdOf(s)) }
-    val cup = list.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.paidCup)) }
+    val cup = list.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.paidCup)).subtract(num(s.vueltoCup)) }
     val others = list.filter { it.otherAmt.isNotEmpty() }.groupBy { it.otherCur }.map { (cur, l) ->
         " + ${plain(l.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.otherAmt)) })} $cur"
     }.joinToString("")
-    return "${plain(usd)} USD + ${plain(cup)} CUP$others"
+    val sign = if (cup.signum() < 0) "−" else "+"
+    return "${plain(usd)} USD $sign ${plain(cup.abs())} CUP$others"
 }
 
 /** Total en USD, con la tasa que había al hacer cada venta */
@@ -62,6 +63,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var viaUsd by remember { mutableStateOf(existing?.viaUsd ?: "") }
     var viaCup by remember { mutableStateOf(existing?.viaCup ?: "") }
     var viaOther by remember { mutableStateOf(existing?.viaOther ?: "") }
+    var change by remember { mutableStateOf(existing?.vueltoCup ?: "") }
+    val vuelto = if (mode == "CUP") BigDecimal.ZERO else num(change).max(BigDecimal.ZERO)
     val cards = remember {
         runCatching {
             val a = org.json.JSONArray(prefs.getString("cards_json", "[]"))
@@ -71,7 +74,10 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     val usd = if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) num(usdText) else BigDecimal.ZERO
     val cup = if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) num(cupText) else BigDecimal.ZERO
     val other = if (otra) num(curText) else BigDecimal.ZERO
-    val valid = when (mode) {
+    // El vuelto no puede llegar a lo que entregó el cliente
+    val paidInCup = usd.multiply(rate).add(cup).add(if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO)
+    val changeOk = vuelto.signum() == 0 || vuelto < paidInCup
+    val valid = changeOk && when (mode) {
         "USD" -> usd.signum() > 0
         "CUP" -> cup.signum() > 0
         "Mixto" -> usd.signum() > 0 && cup.signum() > 0
@@ -126,6 +132,10 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 }
                 if (otra && !valid) Text("Completa todos los datos para guardar.")
                 if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.")
+                if (mode != "CUP") {
+                    monto(change, "Vuelto en CUP (opcional)") { change = it }
+                    if (!changeOk) Text("El vuelto es mayor que el pago.")
+                }
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
                 OutlinedTextField(product, { product = it }, label = { Text("Producto (opcional)") }, singleLine = true)
             }
@@ -133,10 +143,10 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         confirmButton = {
             Button(enabled = valid, onClick = {
                 val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
-                val total = usd.add(cup.add(otherCup).divide(rate, 2, RoundingMode.HALF_UP))
+                val total = usd.add(cup.add(otherCup).subtract(vuelto).divide(rate, 2, RoundingMode.HALF_UP))
                 if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
                 // Si no cambian las cantidades, se respeta el equivalente del día de la venta
-                val same = existing != null && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
+                val same = existing != null && plain(vuelto) == plain(num(existing.vueltoCup)) && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
                     plain(other) == plain(num(oldOther))
                 onSave(LocalSale(
                     id = existing?.id ?: System.currentTimeMillis(),
@@ -151,7 +161,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     otherAmt = if (otra) plain(other) else "",
                     viaUsd = if (usd.signum() > 0) viaUsd else "",
                     viaCup = if (cup.signum() > 0) viaCup else "",
-                    viaOther = if (otra) viaOther else ""
+                    viaOther = if (otra) viaOther else "",
+                    vueltoCup = if (vuelto.signum() > 0) plain(vuelto) else ""
                 ))
             }) { Text("Guardar") }
         },
