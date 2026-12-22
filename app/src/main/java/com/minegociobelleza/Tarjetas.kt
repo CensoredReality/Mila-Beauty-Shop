@@ -169,16 +169,11 @@ fun MonthlyCard(sales: List<LocalSale>, rate: BigDecimal, step: Int, modifier: M
     var show by remember { mutableStateOf(false) }
     val month = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
     val list = sales.filter { it.dateKey.startsWith(month) }
-    fun total(l: List<LocalSale>): String {
-        val usd = l.fold(BigDecimal.ZERO) { a, s -> a.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
-        return "${usd.setScale(2, RoundingMode.HALF_UP)} USD · ${MoneyHelper.usdToCup(usd, rate, step)} CUP"
-    }
     Card(onClick = { show = true }, modifier = modifier) {
         Column(Modifier.padding(14.dp)) {
-            val usd = list.fold(BigDecimal.ZERO) { a, v -> a.add(MoneyHelper.parse(v.amountUsd) ?: BigDecimal.ZERO) }
             Text("Este mes", fontSize = 12.sp)
-            Text("${usd.setScale(2, RoundingMode.HALF_UP)} USD", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("${MoneyHelper.usdToCup(usd, rate, step)} CUP", fontSize = 12.sp)
+            Text(cobrado(list), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(equivalente(list), fontSize = 12.sp)
             Text("${list.size} ${if (list.size == 1) "venta" else "ventas"}", fontSize = 12.sp)
         }
     }
@@ -189,7 +184,7 @@ fun MonthlyCard(sales: List<LocalSale>, rate: BigDecimal, step: Int, modifier: M
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (list.isEmpty()) Text("Sin ventas este mes.")
                 list.groupBy { it.dateKey }.toSortedMap(reverseOrder()).forEach { (day, l) ->
-                    Text("${day.takeLast(2)}/${day.substring(5, 7)}: ${total(l)}")
+                    Text("${day.takeLast(2)}/${day.substring(5, 7)}: ${cobrado(l)}")
                 }
             }
         },
