@@ -88,22 +88,28 @@ class MainActivity : ComponentActivity() {
             var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
 
             val lightColors = lightColorScheme(
-                primary = Color(0xFFB35A7E),
+                secondaryContainer = Color(0xFFCDEBE3),
+                onSecondaryContainer = Color(0xFF0B3B31),
+                primary = Color(0xFF146B5C),
                 onPrimary = Color.White,
-                secondary = Color(0xFF8C6274),
-                background = Color(0xFFFFF8FA),
+                secondary = Color(0xFF4F6661),
+                background = Color(0xFFF5FAF8),
                 surface = Color.White,
-                surfaceVariant = Color(0xFFF7EBF0),
-                outlineVariant = Color(0xFFECDCE2)
+                surfaceContainerHigh = Color(0xFFEDF6F3),
+                surfaceVariant = Color(0xFFE6F2EE),
+                outlineVariant = Color(0xFFD3E4DF)
             )
             val darkColors = darkColorScheme(
-                primary = Color(0xFFE58FB0),
-                onPrimary = Color(0xFF3B0C20),
-                secondary = Color(0xFFCBB1BC),
-                background = Color(0xFF141113),
-                surface = Color(0xFF1F1A1D),
-                surfaceVariant = Color(0xFF2E252A),
-                outlineVariant = Color(0xFF3D3238)
+                secondaryContainer = Color(0xFF1F4D45),
+                onSecondaryContainer = Color(0xFFCFF7EC),
+                primary = Color(0xFF7EF0D4),
+                onPrimary = Color(0xFF00382D),
+                secondary = Color(0xFFA7B4B1),
+                background = Color(0xFF0E1514),
+                surface = Color(0xFF16201F),
+                surfaceContainerHigh = Color(0xFF1C2A28),
+                surfaceVariant = Color(0xFF1C2A28),
+                outlineVariant = Color(0xFF2A3A37)
             )
 
             MaterialTheme(colorScheme = if (darkMode) darkColors else lightColors) {
@@ -661,6 +667,7 @@ fun HomeTab(
     val weekCount = weekSales.size
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Cabecera(now, soldToday, totalPending, rate, roundingStep) }
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -769,49 +776,23 @@ fun HomeTab(
             }
         }
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                onClick = { showWeeklyDialog = true }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Resumen semanal (últimos 7 días)", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
-                        Text(
-                            "${weekTotalUsd.setScale(2, RoundingMode.HALF_UP)} USD · ${MoneyHelper.usdToCup(weekTotalUsd, rate, roundingStep)} CUP",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("$weekCount ${if (weekCount == 1) "venta" else "ventas"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
-                        Icon(Icons.Default.ChevronRight, contentDescription = "Ver registro semanal", tint = MaterialTheme.colorScheme.primary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Card(onClick = { showWeeklyDialog = true }, modifier = Modifier.weight(1f).height(110.dp)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("Semana (7 días)", fontSize = 12.sp)
+                        Text("${weekTotalUsd.setScale(2, RoundingMode.HALF_UP)} USD", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("${MoneyHelper.usdToCup(weekTotalUsd, rate, roundingStep)} CUP", fontSize = 12.sp)
+                        Text("$weekCount ${if (weekCount == 1) "venta" else "ventas"}", fontSize = 12.sp)
                     }
                 }
+                MonthlyCard(sales, rate, roundingStep, Modifier.weight(1f).height(110.dp))
             }
         }
-        item { MonthlyCard(sales, rate, roundingStep) }
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onNavigate(3) }, modifier = Modifier.weight(1f)) {
-                    Text("Alarmas ($pendingCount)")
-                }
-                OutlinedButton(onClick = { onNavigate(4) }, modifier = Modifier.weight(1f)) {
-                    Text("Tarjetas")
-                }
-            }
-        }
+        item { Accesos(pendingCount, onNavigate) }
         item {
             Spacer(Modifier.height(8.dp))
             Text(
-                "Pensado y creado para Mila · por J.A.P.M",
+                "Creado por J.A.P.M",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.secondary,
                 textAlign = TextAlign.Center,
