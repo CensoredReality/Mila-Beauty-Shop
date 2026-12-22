@@ -84,7 +84,36 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
         ).show()
     }
 
+    var deleting by remember { mutableStateOf<LocalReminder?>(null) }
+    var help by remember { mutableStateOf(false) }
+    deleting?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("¿Borrar este recordatorio?") },
+            text = { Text(item.title) },
+            confirmButton = { TextButton({
+                AlarmHelper.cancel(context, item.id)
+                onSave(reminders.filterNot { it.id == item.id }); deleting = null
+            }) { Text("Borrar") } },
+            dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
+        )
+    }
+    if (help) AlertDialog(
+        onDismissRequest = { help = false },
+        title = { Text("Si las alarmas no suenan") },
+        text = { Text("Algunos móviles (como Xiaomi y Redmi) las bloquean para ahorrar batería.\n\nEn los ajustes de la app: activa las notificaciones y el inicio automático, y en Batería elige \"Sin restricciones\".") },
+        confirmButton = { TextButton({
+            help = false
+            runCatching {
+                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", context.packageName, null)))
+            }
+        }) { Text("Abrir ajustes") } },
+        dismissButton = { TextButton({ help = false }) { Text("Cerrar") } }
+    )
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TextButton({ help = true }) { Text("¿No suenan las alarmas?") }
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -95,7 +124,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    placeholder = { Text("Ej: Cobrar labial a Laura") },
+                    placeholder = { Text("Ej: Cobrar pedido a un cliente") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -192,10 +221,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                                     onSave(reminders.map { if (it.id == item.id) it.copy(isDone = checked) else it })
                                 }
                             )
-                            IconButton(onClick = {
-                                AlarmHelper.cancel(context, item.id)
-                                onSave(reminders.filterNot { it.id == item.id })
-                            }) {
+                            IconButton(onClick = { deleting = item }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
                             }
                         }
