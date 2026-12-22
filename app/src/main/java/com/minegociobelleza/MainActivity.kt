@@ -1,5 +1,9 @@
 package com.minegociobelleza
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.collectAsState
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -150,18 +154,16 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         mutableStateOf(list.toList())
     }
 
-    var sales by remember {
-        val raw = prefs.getString("sales_json", "[]") ?: "[]"
-        val list = mutableListOf<LocalSale>()
-        runCatching {
-            val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) runCatching {
-                // un registro dañado no arrastra a los demás
-                val o = arr.getJSONObject(i)
-                list.add(LocalSale(o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"), o.getString("dateKey"), o.optBoolean("isPaid", true), o.optString("paidUsd"), o.optString("paidCup"), o.optString("otherCur"), o.optString("otherAmt"), o.optString("viaUsd"), o.optString("viaCup"), o.optString("viaOther"), o.optString("vueltoCup")))
-            }
+    val db = remember { AppDatabase.get(context) }
+    val scope = rememberCoroutineScope()
+    val sales by db.sales().observeAll().collectAsState(initial = emptyList())
+    LaunchedEffect(Unit) {
+        // Migración única: pasa las ventas del sistema anterior a la base de datos
+        if (!prefs.getBoolean("room_migrated", false)) {
+            val legacy = legacySales(prefs.getString("sales_json", "[]") ?: "[]")
+            if (legacy.isNotEmpty()) db.sales().insertAll(legacy)
+            prefs.edit().putBoolean("room_migrated", true).apply()
         }
-        mutableStateOf(list.toList())
     }
 
     fun saveReminders(newList: List<LocalReminder>) {
@@ -181,14 +183,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     }
 
     fun saveSales(newList: List<LocalSale>) {
-        sales = newList
-        val arr = JSONArray()
-        newList.forEach { s ->
-            arr.put(JSONObject().apply {
-                put("id", s.id); put("client", s.client); put("product", s.product); put("amountUsd", s.amountUsd); put("dateKey", s.dateKey); put("isPaid", s.isPaid); put("paidUsd", s.paidUsd); put("paidCup", s.paidCup); put("otherCur", s.otherCur); put("otherAmt", s.otherAmt); put("viaUsd", s.viaUsd); put("viaCup", s.viaCup); put("viaOther", s.viaOther); put("vueltoCup", s.vueltoCup)
-            })
-        }
-        prefs.edit().putString("sales_json", arr.toString()).apply()
+        scope.launch { db.sales().replaceAll(newList) }
     }
 
     fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply() }
