@@ -166,7 +166,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                list.add(LocalSale(o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"), o.getString("dateKey"), o.optBoolean("isPaid", true), o.optString("paidUsd"), o.optString("paidCup")))
+                list.add(LocalSale(o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"), o.getString("dateKey"), o.optBoolean("isPaid", true), o.optString("paidUsd"), o.optString("paidCup"), o.optString("otherCur"), o.optString("otherAmt")))
             }
         }
         mutableStateOf(list.toList())
@@ -193,7 +193,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         val arr = JSONArray()
         newList.forEach { s ->
             arr.put(JSONObject().apply {
-                put("id", s.id); put("client", s.client); put("product", s.product); put("amountUsd", s.amountUsd); put("dateKey", s.dateKey); put("isPaid", s.isPaid); put("paidUsd", s.paidUsd); put("paidCup", s.paidCup)
+                put("id", s.id); put("client", s.client); put("product", s.product); put("amountUsd", s.amountUsd); put("dateKey", s.dateKey); put("isPaid", s.isPaid); put("paidUsd", s.paidUsd); put("paidCup", s.paidCup); put("otherCur", s.otherCur); put("otherAmt", s.otherAmt)
             })
         }
         prefs.edit().putString("sales_json", arr.toString()).apply()
