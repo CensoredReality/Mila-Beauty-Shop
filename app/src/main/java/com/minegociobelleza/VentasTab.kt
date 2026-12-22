@@ -55,7 +55,9 @@ data class LocalSale(
 fun VentasTab(
     sales: List<LocalSale>,
     onSave: (List<LocalSale>) -> Unit,
-    onNew: () -> Unit
+    onNew: () -> Unit,
+    action: String? = null,
+    onActionDone: () -> Unit = {}
 ) {
     val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val todayLabel = remember { SimpleDateFormat("dd/MM/yyyy", Locale("es", "CU")).format(Date()) }
@@ -93,6 +95,33 @@ fun VentasTab(
     if (closing) CierreCaja(sales, todayKey) { closing = false }
     var catalogo by remember { mutableStateOf(false) }
     if (catalogo) CatalogoDialog { catalogo = false }
+    var pedidos by remember { mutableStateOf(false) }
+    var cobrando by remember { mutableStateOf<Pedido?>(null) }
+    val pctx = androidx.compose.ui.platform.LocalContext.current
+    val db = remember { AppDatabase.get(pctx) }
+    val pscope = androidx.compose.runtime.rememberCoroutineScope()
+    val rateP = MoneyHelper.parse(pctx.getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
+        .getString("rate", "400") ?: "400") ?: BigDecimal("400")
+    // Acciones que llegan desde el menú lateral
+    LaunchedEffect(action) {
+        when (action) {
+            "catalogo" -> catalogo = true
+            "cierre" -> closing = true
+            "pedidos" -> pedidos = true
+        }
+        if (action != null) onActionDone()
+    }
+    if (pedidos) PedidosDialog(rateP, { pedidos = false }) { cobrando = it; pedidos = false }
+    cobrando?.let { pedido ->
+        val draft = remember(pedido.id) { pedido.toDraft(rateP) }
+        NuevaVenta(rateP, { cobrando = null }, draft) { sale ->
+            pscope.launch {
+                db.sales().insertAll(listOf(sale))
+                db.pedidos().delete(pedido.id)
+            }
+            cobrando = null
+        }
+    }
 
     var viewMode by remember { mutableIntStateOf(0) }
     var expandedDay by remember { mutableStateOf<String?>(todayKey) }
@@ -114,8 +143,7 @@ fun VentasTab(
             }
         }
         Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("+ Nueva venta") }
-        OutlinedButton(onClick = { closing = true }, modifier = Modifier.fillMaxWidth()) { Text("Cierre de caja") }
-        OutlinedButton(onClick = { catalogo = true }, modifier = Modifier.fillMaxWidth()) { Text("Catálogo de productos") }
+        OutlinedButton(onClick = { pedidos = true }, modifier = Modifier.fillMaxWidth()) { Text("Pedidos pendientes") }
 
         if (sales.isNotEmpty()) {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
