@@ -123,9 +123,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         runCatching { ctx.startActivity(android.content.Intent.createChooser(intent, "Enviar resumen")) }
     }
 
-    if (catalogOpen) SelectorCatalogo(rate, { catalogOpen = false }) { names, usdAmt, cupAmt, conEspecial ->
+    if (catalogOpen) SelectorCatalogo(rate, wholesale, { catalogOpen = false }) { names, usdAmt, cupAmt, _ ->
         product = names
-        if (conEspecial) wholesale = true
         if (usdAmt.isNotEmpty()) usdText = usdAmt
         if (cupAmt.isNotEmpty()) cupText = cupAmt
         catalogOpen = false
@@ -167,6 +166,9 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     if (!changeOk) Text("El vuelto es mayor que el pago.")
                 }
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
+                }
                 OutlinedTextField(product, { product = it }, label = { Text("Producto (opcional)") }, singleLine = true)
                 OutlinedButton(onClick = { catalogOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Elegir del catálogo") }
                 OutlinedButton(
