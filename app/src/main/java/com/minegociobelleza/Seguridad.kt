@@ -40,8 +40,7 @@ fun Puerta(content: @Composable () -> Unit) {
     }
     if (welcome) {
         Bienvenida { name, rate ->
-            prefs.edit().putBoolean("welcomed", true).putString("biz_name", name).apply()
-            if (rate.isNotEmpty()) prefs.edit().putString("rate", rate).apply()
+            prefs.edit().putBoolean("welcomed", true).putString("biz_name", name).putString("rate", rate).apply()
             welcome = false
         }
         return
@@ -60,7 +59,7 @@ fun Puerta(content: @Composable () -> Unit) {
     }
     fun ask() {
         @Suppress("DEPRECATION")
-        val intent = keyguard.createConfirmDeviceCredentialIntent("Mi Negocio", "Confirma que eres tú")
+        val intent = keyguard.createConfirmDeviceCredentialIntent("Vendí", "Confirma que eres tú")
         if (intent != null) unlock.launch(intent)
     }
 
@@ -101,19 +100,19 @@ fun Puerta(content: @Composable () -> Unit) {
 @Composable
 private fun Bienvenida(onDone: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
-    var rate by remember { mutableStateOf("") }
+    var rate by remember { mutableStateOf("400") }
     val value = MoneyHelper.parse(rate)
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().padding(28.dp), Arrangement.Center) {
             Text("¡Bienvenido!", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("Anota tus ventas en segundos. Puedes completar esto ahora o después.")
+            Text("Anota tus ventas en segundos. Solo dos datos para empezar.")
             Spacer(Modifier.height(24.dp))
-            OutlinedTextField(name, { name = it }, label = { Text("Nombre de tu negocio (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(rate, { rate = it }, label = { Text("Tasa: 1 USD en CUP (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            OutlinedTextField(name, { name = it }, label = { Text("Nombre de tu negocio") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(rate, { rate = it }, label = { Text("Tasa: 1 USD en CUP") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Spacer(Modifier.height(24.dp))
             Button({ onDone(name.trim(), rate.trim().replace(",", ".")) }, Modifier.fillMaxWidth(),
-                enabled = rate.isBlank() || (value != null && value > BigDecimal.ZERO)) { Text("Empezar") }
+                enabled = value != null && value > BigDecimal.ZERO) { Text("Empezar") }
         }
     }
 }
