@@ -132,3 +132,59 @@ fun PantallaBienvenida(
         }
     }
 }
+
+@Composable
+fun Cabecera(
+    titulo: String,
+    subtitulo: String = "",
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = titulo,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        if (subtitulo.isNotBlank()) {
+            Text(
+                text = subtitulo,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
+    }
+}
+
+@Composable
+fun Accesos(
+    onNavigate: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Button(
+            onClick = { onNavigate(1) },
+            modifier = Modifier.weight(1f)
+        ) {
+            Text("Cálculo", fontSize = 13.sp)
+        }
+        OutlinedButton(
+            onClick = { onNavigate(2) },
+            modifier = Modifier.weight(1f)
+        ) {
+            Text("Ventas", fontSize = 13.sp)
+        }
+        OutlinedButton(
+            onClick = { onNavigate(3) },
+            modifier = Modifier.weight(1f)
+        ) {
+            Text("Alarmas", fontSize = 13.sp)
+        }
+    }
+}
