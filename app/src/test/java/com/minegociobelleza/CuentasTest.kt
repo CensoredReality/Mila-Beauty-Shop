@@ -61,7 +61,7 @@ class CuentasTest {
 
     @Test fun vuelto_mayor_que_lo_cobrado_muestra_negativo() {
         val t = cobrado(listOf(venta(usdPagado = "20", vuelto = "4000")))
-        assertTrue(t, t.contains("−4000 CUP"))
+        assertTrue(t, t.contains("− 4000 CUP"))
     }
 
     // ---- Cierre de caja ----
