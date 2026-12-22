@@ -16,6 +16,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.math.BigDecimal
+import java.text.SimpleDateFormat
+import java.util.*
 
 @Composable
 fun PantallaBienvenida(
@@ -135,32 +137,36 @@ fun PantallaBienvenida(
 
 @Composable
 fun Cabecera(
-    titulo: String,
-    subtitulo: String = "",
+    now: Date,
+    sales: List<LocalSale>,
     modifier: Modifier = Modifier
 ) {
+    val timeFmt = remember { SimpleDateFormat("hh:mm a", Locale("es", "CU")) }
+    val dateFmt = remember { SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CU")) }
+    val todayKey = remember(now) { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now) }
+    val countToday = sales.count { it.dateKey == todayKey }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
-            text = titulo,
-            fontSize = 20.sp,
+            text = timeFmt.format(now),
+            fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary
         )
-        if (subtitulo.isNotBlank()) {
-            Text(
-                text = subtitulo,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.secondary
-            )
-        }
+        Text(
+            text = "${dateFmt.format(now).replaceFirstChar { it.uppercase() }} · $countToday ${if (countToday == 1) "venta hoy" else "ventas hoy"}",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.secondary
+        )
     }
 }
 
 @Composable
 fun Accesos(
+    pendingCount: Int,
     onNavigate: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -169,22 +175,16 @@ fun Accesos(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Button(
-            onClick = { onNavigate(1) },
-            modifier = Modifier.weight(1f)
-        ) {
-            Text("Cálculo", fontSize = 13.sp)
-        }
-        OutlinedButton(
-            onClick = { onNavigate(2) },
-            modifier = Modifier.weight(1f)
-        ) {
-            Text("Ventas", fontSize = 13.sp)
-        }
-        OutlinedButton(
             onClick = { onNavigate(3) },
             modifier = Modifier.weight(1f)
         ) {
-            Text("Alarmas", fontSize = 13.sp)
+            Text("Alarmas ($pendingCount)", fontSize = 13.sp)
+        }
+        OutlinedButton(
+            onClick = { onNavigate(4) },
+            modifier = Modifier.weight(1f)
+        ) {
+            Text("Mensajes", fontSize = 13.sp)
         }
     }
 }
