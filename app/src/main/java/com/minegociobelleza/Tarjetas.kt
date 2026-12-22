@@ -13,7 +13,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +70,10 @@ private fun readQr(c: Context, uri: Uri): String? = runCatching {
     Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 }.getOrNull()
 
+/** Deja solo dígitos (máx. 16) y los agrupa de 4 en 4: 9803-1299-9683-1460 */
+fun formatCardNumber(raw: String): String =
+    raw.filter { it.isDigit() }.take(16).chunked(4).joinToString("-")
+
 private fun info(t: Tarjeta) = listOf(t.name, "${t.bank} ${t.currency}".trim(), "Tarjeta: ${t.number}",
     if (t.phone.isBlank()) "" else "Teléfono a confirmar: ${t.phone}").filter { it.isNotBlank() }.joinToString("\n")
 
@@ -121,7 +127,7 @@ fun TarjetasTab() {
                 else Text("Sin código QR", color = Color.Black)
                 Text(info(t), color = Color.Black, fontSize = 18.sp)
                 Button({
-                    (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Tarjeta", t.number))
+                    (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Tarjeta", t.number.filter { it.isDigit() }))
                     Toast.makeText(c, "Número copiado ✓", Toast.LENGTH_SHORT).show()
                 }, Modifier.fillMaxWidth()) { Text("Copiar número") }
                 Button({ share(c, t) }, Modifier.fillMaxWidth()) { Text("Enviar por WhatsApp") }
@@ -149,8 +155,13 @@ fun TarjetasTab() {
                     OutlinedTextField(t.name, { t = t.copy(name = it) }, label = { Text("Nombre") })
                     OutlinedTextField(t.bank, { t = t.copy(bank = it) }, label = { Text("Banco") })
                     OutlinedTextField(t.currency, { t = t.copy(currency = it) }, label = { Text("Moneda") })
-                    OutlinedTextField(t.number, { t = t.copy(number = it) }, label = { Text("Número de tarjeta") })
-                    OutlinedTextField(t.phone, { t = t.copy(phone = it) }, label = { Text("Teléfono a confirmar") })
+                    OutlinedTextField(t.number, { t = t.copy(number = formatCardNumber(it)) },
+                        label = { Text("Número de tarjeta") }, singleLine = true,
+                        supportingText = { Text("${t.number.count { it.isDigit() }}/16 dígitos") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(t.phone, { t = t.copy(phone = it.filter { c -> c.isDigit() || c == '+' }) },
+                        label = { Text("Teléfono a confirmar") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                     OutlinedButton({ pick.launch("image/*") }) { Text(if (t.qr.isEmpty()) "Elegir imagen del QR" else "QR cargado ✓ (cambiar)") }
                     if (exists) TextButton({ if (confirm) { save(cards.filter { it.id != t.id }); edit = null } else confirm = true }) {
                         Text(if (confirm) "Toca otra vez para borrar" else "Borrar tarjeta") }
