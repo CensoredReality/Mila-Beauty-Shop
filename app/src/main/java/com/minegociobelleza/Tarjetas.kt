@@ -95,13 +95,16 @@ fun TarjetasTab() {
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Button({ edit = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "") }, Modifier.fillMaxWidth()) { Text("+ Agregar tarjeta") } }
         items(cards.sortedByDescending { it.fav }, key = { it.id }) { t ->
-            Card(onClick = { open = t }, modifier = Modifier.fillMaxWidth()) {
+            val color = listOf(Color(0xFF146B5C), Color(0xFF2F4C8F), Color(0xFF7A4A24), Color(0xFF5B3F85))[(t.id % 4).toInt()]
+            Card(onClick = { open = t }, modifier = Modifier.fillMaxWidth().height(120.dp),
+                colors = CardDefaults.cardColors(containerColor = color, contentColor = Color.White)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(t.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text("${t.bank} ${t.currency} · •••• ${t.number.takeLast(4)}", fontSize = 13.sp)
+                        Text(t.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("•••• •••• •••• ${t.number.takeLast(4)}", fontSize = 18.sp)
+                        Text("${t.bank} ${t.currency} · Ver QR", fontSize = 13.sp)
                     }
-                    TextButton({ save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) }) { Text(if (t.fav) "★" else "☆", fontSize = 22.sp) }
+                    TextButton({ save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) }) { Text(if (t.fav) "★" else "☆", fontSize = 22.sp, color = Color.White) }
                 }
             }
         }
@@ -162,7 +165,7 @@ fun TarjetasTab() {
 }
 
 @Composable
-fun MonthlyCard(sales: List<LocalSale>, rate: BigDecimal, step: Int) {
+fun MonthlyCard(sales: List<LocalSale>, rate: BigDecimal, step: Int, modifier: Modifier = Modifier) {
     var show by remember { mutableStateOf(false) }
     val month = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
     val list = sales.filter { it.dateKey.startsWith(month) }
@@ -170,10 +173,13 @@ fun MonthlyCard(sales: List<LocalSale>, rate: BigDecimal, step: Int) {
         val usd = l.fold(BigDecimal.ZERO) { a, s -> a.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
         return "${usd.setScale(2, RoundingMode.HALF_UP)} USD · ${MoneyHelper.usdToCup(usd, rate, step)} CUP"
     }
-    Card(onClick = { show = true }, modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = { show = true }, modifier = modifier) {
         Column(Modifier.padding(14.dp)) {
-            Text("Resumen mensual (mes actual) · ${list.size} ${if (list.size == 1) "venta" else "ventas"}", fontSize = 12.sp)
-            Text(total(list), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            val usd = list.fold(BigDecimal.ZERO) { a, v -> a.add(MoneyHelper.parse(v.amountUsd) ?: BigDecimal.ZERO) }
+            Text("Este mes", fontSize = 12.sp)
+            Text("${usd.setScale(2, RoundingMode.HALF_UP)} USD", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("${MoneyHelper.usdToCup(usd, rate, step)} CUP", fontSize = 12.sp)
+            Text("${list.size} ${if (list.size == 1) "venta" else "ventas"}", fontSize = 12.sp)
         }
     }
     if (show) AlertDialog(
