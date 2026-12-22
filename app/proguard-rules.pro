@@ -1,6 +1,1 @@
-# Reglas básicas para Room y Kotlin Serialization en Release
--keepattributes *Annotation*
--keepclassmembers class * {
-    @kotlinx.serialization.* <fields>;
-}
--keep class androidx.room.** { *; }
+# Sin librerías de serialización ni base de datos externas: no hacen falta reglas extra.
