@@ -38,7 +38,10 @@ data class LocalSale(
     val paidUsd: String = "",
     val paidCup: String = "",
     val otherCur: String = "",
-    val otherAmt: String = ""
+    val otherAmt: String = "",
+    val viaUsd: String = "", // "" = efectivo; si no, tarjeta o "Transferencia"
+    val viaCup: String = "",
+    val viaOther: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,6 +83,9 @@ fun VentasTab(
         )
     }
 
+    var closing by remember { mutableStateOf(false) }
+    if (closing) CierreCaja(sales, todayKey) { closing = false }
+
     var viewMode by remember { mutableIntStateOf(0) }
     var expandedDay by remember { mutableStateOf<String?>(todayKey) }
 
@@ -100,6 +106,7 @@ fun VentasTab(
             }
         }
         Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("+ Nueva venta") }
+        OutlinedButton(onClick = { closing = true }, modifier = Modifier.fillMaxWidth()) { Text("Cierre de caja") }
 
         if (sales.isNotEmpty()) {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -231,4 +238,59 @@ fun VentasTab(
             }
         }
     }
+}
+
+private fun cierreTexto(sales: List<LocalSale>): String {
+    val totals = linkedMapOf<String, LinkedHashMap<String, BigDecimal>>("" to linkedMapOf())
+    fun add(via: String, cur: String, amount: String) {
+        val v = MoneyHelper.parse(amount) ?: return
+        if (v.signum() == 0) return
+        val m = totals.getOrPut(via) { linkedMapOf() }
+        m[cur] = (m[cur] ?: BigDecimal.ZERO).add(v)
+    }
+    sales.forEach { s ->
+        val old = s.paidUsd.isEmpty() && s.paidCup.isEmpty() && s.otherAmt.isEmpty()
+        add(s.viaUsd, "USD", if (old) s.amountUsd else s.paidUsd)
+        add(s.viaCup, "CUP", s.paidCup)
+        add(s.viaOther, s.otherCur, s.otherAmt)
+    }
+    return totals.entries.joinToString("\n\n") { (via, m) ->
+        val title = when (via) { "" -> "Efectivo"; "Transferencia" -> via; else -> "Transferencia ($via)" }
+        val values = if (m.isEmpty()) "0" else m.entries.joinToString(" · ") { "${it.value.stripTrailingZeros().toPlainString()} ${it.key}" }
+        "$title:\n$values"
+    } + "\n\nVentas: ${sales.size}"
+}
+
+@Composable
+private fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val days = (sales.map { it.dateKey } + todayKey).distinct().sortedDescending()
+    var index by remember { mutableIntStateOf(days.indexOf(todayKey)) }
+    val day = days[index.coerceIn(0, days.lastIndex)]
+    val label = day.split("-").reversed().joinToString("/")
+    // Las ventas antiguas sin cobrar no son dinero en caja
+    val text = cierreTexto(sales.filter { it.dateKey == day && it.isPaid })
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Cierre de caja") },
+        text = {
+            Column {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    TextButton({ index++ }, enabled = index < days.lastIndex) { Text("‹") }
+                    Text(label, fontWeight = FontWeight.Bold)
+                    TextButton({ index-- }, enabled = index > 0) { Text("›") }
+                }
+                Text(text)
+            }
+        },
+        confirmButton = {
+            TextButton({
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, "Cierre de caja $label\n\n$text")
+                runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir cierre")) }
+            }) { Text("Compartir") }
+        },
+        dismissButton = { TextButton(onClose) { Text("Cerrar") } }
+    )
 }
