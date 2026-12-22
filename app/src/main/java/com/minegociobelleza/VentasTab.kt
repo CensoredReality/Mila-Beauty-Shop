@@ -1,5 +1,6 @@
 package com.minegociobelleza
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.compose.animation.AnimatedVisibility
@@ -7,6 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.item
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -45,7 +47,8 @@ data class LocalSale(
     val viaUsd: String = "", // "" = efectivo; si no, tarjeta o "Transferencia"
     val viaCup: String = "",
     val viaOther: String = "",
-    val vueltoCup: String = ""
+    val vueltoCup: String = "",
+    @ColumnInfo(defaultValue = "0") val wholesale: Boolean = false
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -205,11 +208,25 @@ fun VentasTab(
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    val mayoristas = sales.count { it.wholesale }
+                    if (sales.isNotEmpty()) Text(
+                        "Regulares: ${sales.size - mayoristas} · Mayoristas: $mayoristas",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
                 items(sales, key = { it.id }) { sale ->
                     Card(
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (sale.wholesale) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surface
+                        ),
+                        border = BorderStroke(
+                            if (sale.wholesale) 2.dp else 1.dp,
+                            if (sale.wholesale) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        )
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -217,6 +234,16 @@ fun VentasTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
+                                if (sale.wholesale) Surface(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        "MAYORISTA", color = MaterialTheme.colorScheme.onPrimary,
+                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                                 Text("${sale.client} · ${sale.product}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                 Text(
                                     "${cobrado(listOf(sale))} · ${sale.dateKey}",
