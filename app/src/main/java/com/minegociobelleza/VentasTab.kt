@@ -35,7 +35,9 @@ data class LocalSale(
     val dateKey: String,
     val isPaid: Boolean,
     val paidUsd: String = "",
-    val paidCup: String = ""
+    val paidCup: String = "",
+    val otherCur: String = "",
+    val otherAmt: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
