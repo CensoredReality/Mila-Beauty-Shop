@@ -1,5 +1,7 @@
 package com.minegociobelleza
 
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -28,8 +30,9 @@ import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.*
 
+@Entity(tableName = "sales")
 data class LocalSale(
-    val id: Long,
+    @PrimaryKey val id: Long,
     val client: String,
     val product: String,
     val amountUsd: String,
