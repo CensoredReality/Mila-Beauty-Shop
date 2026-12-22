@@ -192,10 +192,46 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     // "Atrás" vuelve a Inicio antes de salir
     androidx.activity.compose.BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
 
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
+    var menuAction by remember { mutableStateOf<String?>(null) }
+    fun goTo(tab: Int, action: String?) {
+        selectedTab = tab
+        menuAction = action
+        drawerScope.launch { drawerState.close() }
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Text("Menú", fontWeight = FontWeight.Bold, fontSize = 20.sp,
+                    modifier = Modifier.padding(start = 28.dp, top = 24.dp, bottom = 12.dp))
+                NavigationDrawerItem(label = { Text("Catálogo de productos") }, selected = false,
+                    icon = { Icon(Icons.Default.Category, null) }, onClick = { goTo(2, "catalogo") })
+                NavigationDrawerItem(label = { Text("Cierre de caja") }, selected = false,
+                    icon = { Icon(Icons.Default.ReceiptLong, null) }, onClick = { goTo(2, "cierre") })
+                NavigationDrawerItem(label = { Text("Pedidos pendientes") }, selected = false,
+                    icon = { Icon(Icons.Default.ShoppingCart, null) }, onClick = { goTo(2, "pedidos") })
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                NavigationDrawerItem(label = { Text("Herramientas") }, selected = false,
+                    icon = { Icon(Icons.Default.Calculate, null) },
+                    onClick = { drawerScope.launch { drawerState.close() }; showExtrasSheet = true })
+                NavigationDrawerItem(label = { Text(if (darkMode) "Modo claro" else "Modo oscuro") }, selected = false,
+                    icon = { Icon(if (darkMode) Icons.Default.LightMode else Icons.Default.DarkMode, null) },
+                    onClick = { onToggleDarkMode() })
+            }
+        }
+    ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
+                        Icon(Icons.Default.Menu, contentDescription = "Abrir menú", tint = MaterialTheme.colorScheme.primary)
+                    }
+                },
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -211,20 +247,6 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 },
                 actions = {
                     BackupButton()
-                    IconButton(onClick = { showExtrasSheet = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = "Más herramientas",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    IconButton(onClick = onToggleDarkMode) {
-                        Icon(
-                            imageVector = if (darkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = "Cambiar tema",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
@@ -246,7 +268,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
             when (selectedTab) {
                 0 -> HomeTab(rate, rateText, roundingStep, reminders.count { !it.isDone }, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
                 1 -> ToolsTab(rate, roundingStep, ::updateRounding)
-                2 -> VentasTab(sales, ::saveSales) { showSale = true }
+                2 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
                 3 -> RemindersTab(reminders, ::saveReminders)
                 4 -> TarjetasTab()
             }
@@ -263,6 +285,8 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
             }
         }
     }
+    }
+
 }
 
 @Composable
