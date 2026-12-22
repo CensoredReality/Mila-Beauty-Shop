@@ -56,10 +56,27 @@ fun BackupButton() {
 
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    var late by remember { mutableStateOf(false) }
+    fun today() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    // Aviso: hay ventas y la última copia tiene 7 días o más (una vez al día)
+    LaunchedEffect(Unit) {
+        val last = prefs.getString("last_backup", "")?.toLongOrNull() ?: 0L
+        if (prefs.getString("sales_json", "[]") != "[]" &&
+            System.currentTimeMillis() - last >= 7L * 24 * 60 * 60 * 1000 &&
+            prefs.getString("last_prompt", "") != today()
+        ) {
+            prefs.edit().putString("last_prompt", today()).apply()
+            late = true
+            show = true
+        }
+    }
+
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             runCatching { exportBackup(context, uri) }
-                .onSuccess { toast("Copia guardada ✓") }
+                .onSuccess { prefs.edit().putString("last_backup", System.currentTimeMillis().toString()).apply(); toast("Copia guardada ✓") }
                 .onFailure { toast("No se pudo guardar la copia") }
         }
     }
@@ -74,7 +91,7 @@ fun BackupButton() {
         }
     }
 
-    IconButton(onClick = { show = true }) {
+    IconButton(onClick = { late = false; show = true }) {
         Icon(Icons.Default.Backup, "Copia de seguridad", tint = MaterialTheme.colorScheme.primary)
     }
 
@@ -82,7 +99,7 @@ fun BackupButton() {
         AlertDialog(
             onDismissRequest = { show = false },
             title = { Text("Copia de seguridad") },
-            text = { Text("Guardar crea un archivo con todos tus datos.\n\nRestaurar REEMPLAZA los datos actuales por los del archivo que elijas.") },
+            text = { Text((if (late) "Hace 7 días o más que no guardas una copia.\n\n" else "") + "Guardar crea un archivo con todos tus datos.\n\nRestaurar REEMPLAZA los datos actuales por los del archivo que elijas.") },
             confirmButton = {
                 TextButton(onClick = {
                     show = false
