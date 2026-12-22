@@ -16,6 +16,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,11 +74,30 @@ private fun readQr(c: Context, uri: Uri): String? = runCatching {
     Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 }.getOrNull()
 
+/** Muestra los dígitos con guion cada 4; el valor guardado son solo dígitos y el cursor se mapea bien */
+private object CardDigits : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val raw = text.text.filter { it.isDigit() }.take(16)
+        val out = raw.chunked(4).joinToString("-")
+        val mapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int {
+                val o = offset.coerceIn(0, raw.length)
+                return o + (if (o > 0) (o - 1) / 4 else 0)
+            }
+            override fun transformedToOriginal(offset: Int): Int {
+                val t = offset.coerceIn(0, out.length)
+                return out.substring(0, t).count { it.isDigit() }
+            }
+        }
+        return TransformedText(AnnotatedString(out), mapping)
+    }
+}
+
 /** Deja solo dígitos (máx. 16) y los agrupa de 4 en 4: 9803-1299-9683-1460 */
 fun formatCardNumber(raw: String): String =
     raw.filter { it.isDigit() }.take(16).chunked(4).joinToString("-")
 
-private fun info(t: Tarjeta) = listOf(t.name, "${t.bank} ${t.currency}".trim(), "Tarjeta: ${t.number}",
+private fun info(t: Tarjeta) = listOf(t.name, "${t.bank} ${t.currency}".trim(), "Tarjeta: ${formatCardNumber(t.number)}",
     if (t.phone.isBlank()) "" else "Teléfono a confirmar: ${t.phone}").filter { it.isNotBlank() }.joinToString("\n")
 
 private fun share(c: Context, t: Tarjeta) = runCatching {
@@ -140,7 +163,7 @@ fun TarjetasTab() {
     }
 
     edit?.let { start ->
-        var t by remember(start.id) { mutableStateOf(start) }
+        var t by remember(start.id) { mutableStateOf(start.copy(number = start.number.filter { it.isDigit() }.take(16))) }
         var confirm by remember(start.id) { mutableStateOf(false) }
         val exists = cards.any { it.id == start.id }
         val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u ->
@@ -155,9 +178,10 @@ fun TarjetasTab() {
                     OutlinedTextField(t.name, { t = t.copy(name = it) }, label = { Text("Nombre") })
                     OutlinedTextField(t.bank, { t = t.copy(bank = it) }, label = { Text("Banco") })
                     OutlinedTextField(t.currency, { t = t.copy(currency = it) }, label = { Text("Moneda") })
-                    OutlinedTextField(t.number, { t = t.copy(number = formatCardNumber(it)) },
+                    OutlinedTextField(t.number, { t = t.copy(number = it.filter { c -> c.isDigit() }.take(16)) },
                         label = { Text("Número de tarjeta") }, singleLine = true,
-                        supportingText = { Text("${t.number.count { it.isDigit() }}/16 dígitos") },
+                        supportingText = { Text("${t.number.length}/16 dígitos") },
+                        visualTransformation = CardDigits,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     OutlinedTextField(t.phone, { t = t.copy(phone = it.filter { c -> c.isDigit() || c == '+' }) },
                         label = { Text("Teléfono a confirmar") }, singleLine = true,
