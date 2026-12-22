@@ -241,7 +241,7 @@ fun VentasTab(
     }
 }
 
-private fun cierreTexto(sales: List<LocalSale>): String {
+internal fun cierreTexto(sales: List<LocalSale>): String {
     val totals = linkedMapOf<String, LinkedHashMap<String, BigDecimal>>("" to linkedMapOf())
     fun add(via: String, cur: String, amount: String) {
         val v = MoneyHelper.parse(amount) ?: return
