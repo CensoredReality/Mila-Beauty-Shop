@@ -444,27 +444,7 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
                     }
                 }
             }
-            2 -> {
-                var notes by remember { mutableStateOf(prefs.getString("quick_notes", "") ?: "") }
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = {
-                        notes = it
-                        prefs.edit().putString("quick_notes", it).apply()
-                    },
-                    label = { Text("Hoja de notas (se guarda sola)") },
-                    placeholder = { Text("Tallas, tonos, pedidos pendientes, recados...") },
-                    minLines = 6,
-                    maxLines = 10,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                    TextButton(onClick = {
-                        notes = ""
-                        prefs.edit().putString("quick_notes", "").apply()
-                    }) { Text("Limpiar") }
-                }
-            }
+            2 -> NotasPanel()
             3 -> {
                 var count by remember { mutableIntStateOf(prefs.getInt("quick_counter", 0)) }
                 fun updateCount(v: Int) {
