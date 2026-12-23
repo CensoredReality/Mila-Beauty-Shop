@@ -182,7 +182,11 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, onSave: (Pedido)
         title = { Text("Nuevo pedido") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
+                    Text("Activa esta opción para precios por línea. Al elegir productos del catálogo podrás poner un total especial a cada uno.",
+                        fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                }
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente") }, singleLine = true)
                 OutlinedTextField(product, { product = it }, label = { Text("Producto") })
                 OutlinedButton(onClick = { catalogOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Elegir del catálogo") }
