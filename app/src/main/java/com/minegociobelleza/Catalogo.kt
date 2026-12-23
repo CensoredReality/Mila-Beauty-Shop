@@ -1,6 +1,7 @@
 package com.minegociobelleza
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,6 +39,9 @@ private fun priceLine(p: Product): String {
 
 private fun groups(list: List<Product>) = list.groupBy { it.category.ifBlank { "Sin categoría" } }
 
+private fun filtered(list: List<Product>, q: String) =
+    if (q.isBlank()) list else list.filter { it.name.contains(q, true) || it.category.contains(q, true) }
+
 @Composable
 fun CatalogoDialog(onClose: () -> Unit) {
     val context = LocalContext.current
@@ -46,6 +50,8 @@ fun CatalogoDialog(onClose: () -> Unit) {
     val products by db.products().observeAll().collectAsState(initial = emptyList())
     var editing by remember { mutableStateOf<Product?>(null) }
     var deleting by remember { mutableStateOf<Product?>(null) }
+    var query by remember { mutableStateOf("") }
+    var open by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
@@ -62,11 +68,12 @@ fun CatalogoDialog(onClose: () -> Unit) {
                 if (products.isEmpty()) {
                     Text("Aún no hay productos. Con el catálogo, una venta se anota con un toque.")
                 }
+                OutlinedTextField(query, { query = it }, label = { Text("Buscar producto") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    groups(products).forEach { (category, list) ->
-                        Text(category, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                        list.forEach { p ->
+                    groups(filtered(products, query)).forEach { (category, list) ->
+                        Text("$category (${list.size})", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth().clickable { open = if (open == category) null else category }.padding(top = 12.dp, bottom = 4.dp))
+                        if (query.isNotBlank() || open == category) list.forEach { p ->
                             Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                                 Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
@@ -151,6 +158,8 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
     val especialUsd = remember { mutableStateMapOf<Long, String>() }
     val especialCup = remember { mutableStateMapOf<Long, String>() }
     val chosen = products.filter { (cart[it.id] ?: 0) > 0 }
+    var query by remember { mutableStateOf("") }
+    var open by remember { mutableStateOf<String?>(null) }
 
     fun pos(s: String?): BigDecimal? = s?.let { MoneyHelper.parse(it) }?.takeIf { it.signum() > 0 }
 
@@ -187,11 +196,12 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
             Column(Modifier.padding(16.dp)) {
                 Text("Elegir productos", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 if (products.isEmpty()) Text("El catálogo está vacío. Agrega productos desde Ventas › Catálogo.")
+                OutlinedTextField(query, { query = it }, label = { Text("Buscar producto") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    groups(products).forEach { (category, list) ->
-                        Text(category, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                        list.forEach { p ->
+                    groups(filtered(products, query)).forEach { (category, list) ->
+                        Text("$category (${list.size})", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth().clickable { open = if (open == category) null else category }.padding(top = 12.dp, bottom = 4.dp))
+                        if (query.isNotBlank() || open == category) list.forEach { p ->
                             val q = cart[p.id] ?: 0
                             Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                                 Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
