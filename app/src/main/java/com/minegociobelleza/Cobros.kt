@@ -1,5 +1,7 @@
 package com.minegociobelleza
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.Alignment
 import android.content.Context
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -167,8 +169,10 @@ if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
                     if (!changeOk) Text("El vuelto es mayor que el pago.")
                 }
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
+                    Text("Activa esta opción para precios por línea. Al elegir productos del catálogo podrás poner un total especial a cada uno.",
+                        fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
                 }
                 OutlinedTextField(product, { product = it }, label = { Text("Producto (opcional)") }, singleLine = true)
                 OutlinedButton(
