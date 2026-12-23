@@ -170,7 +170,7 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, onSave: (Pedido)
     var catalogOpen by remember { mutableStateOf(false) }
     val hayMonto = (MoneyHelper.parse(usd)?.signum() ?: 0) > 0 || (MoneyHelper.parse(cup)?.signum() ?: 0) > 0
 
-    if (catalogOpen) SelectorCatalogo(rate, wholesale, { catalogOpen = false }) { names, usdAmt, cupAmt, _ ->
+    if (catalogOpen) SelectorCatalogo(rate, wholesale, { catalogOpen = false }) { names, usdAmt, cupAmt, _, _ ->
         product = names
         if (usdAmt.isNotEmpty()) usd = usdAmt
         if (cupAmt.isNotEmpty()) cup = cupAmt
