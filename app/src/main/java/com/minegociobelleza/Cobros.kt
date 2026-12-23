@@ -57,6 +57,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var usdText by remember { mutableStateOf(oldUsd) }
     var cupText by remember { mutableStateOf(oldCup) }
     var catalogOpen by remember { mutableStateOf(false) }
+    var lineasJson by remember { mutableStateOf(existing?.lines ?: "") }
+    remember { CestaVenta.limpiar() }
     var wholesale by remember { mutableStateOf(existing?.wholesale ?: false) }
     val prefs = LocalContext.current.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
     var cur by remember { mutableStateOf(existing?.otherCur?.takeIf { it.isNotEmpty() } ?: prefs.getString("otra_nombre", "EUR") ?: "EUR") }
@@ -106,27 +108,23 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     }
 
     val ctx = LocalContext.current
-    fun sendResumen() {
-        val biz = prefs.getString("biz_name", "") ?: ""
-        val partes = listOfNotNull(
-            usd.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} USD" },
-            cup.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} CUP" },
-            other.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} $cur" }
+    fun datosTicket(): List<String> {
+        val pagos = listOfNotNull(
+            usd.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} USD · ${pagoTexto(viaUsd)}" },
+            cup.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} CUP · ${pagoTexto(viaCup)}" },
+            other.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} $cur · ${pagoTexto(viaOther)}" }
         )
-        val texto = buildString {
-            if (biz.isNotBlank()) appendLine(biz)
-            appendLine(SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date()))
-            if (client.isNotBlank()) appendLine("Cliente: $client")
-            if (product.isNotBlank()) appendLine(product)
-            append("Total: ").append(partes.joinToString(" + ").ifEmpty { "0" })
-        }
-        val intent = android.content.Intent(android.content.Intent.ACTION_SEND)
-            .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, texto)
-        runCatching { ctx.startActivity(android.content.Intent.createChooser(intent, "Enviar resumen")) }
+        return ticketLineas(
+            ctx, client, product, parseLineas(lineasJson), pagos,
+            if (vuelto.signum() > 0) "${catalogMoney(vuelto)} CUP" else "",
+            if (usd.signum() > 0) catalogMoney(usd) else "",
+            if (cup.signum() > 0) catalogMoney(cup) else ""
+        )
     }
 
-    if (catalogOpen) SelectorCatalogo(rate, wholesale, { catalogOpen = false }) { names, usdAmt, cupAmt, _ ->
+    if (catalogOpen) SelectorCatalogo(rate, wholesale, { catalogOpen = false }) { names, usdAmt, cupAmt, _, lj ->
         product = names
+        lineasJson = lj
         if (usdAmt.isNotEmpty()) usdText = usdAmt
         if (cupAmt.isNotEmpty()) cupText = cupAmt
         catalogOpen = false
@@ -176,10 +174,11 @@ if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
                 }
                 OutlinedTextField(product, { product = it }, label = { Text("Producto (opcional)") }, singleLine = true)
                 OutlinedButton(
-                    onClick = { sendResumen() },
+                    onClick = { compartirTicketTexto(ctx, datosTicket()) },
                     enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Enviar resumen por WhatsApp") }
+                ) { Text("Enviar ticket por WhatsApp") }
+                OutlinedButton(onClick = { compartirTicketPdf(ctx, datosTicket()) }, modifier = Modifier.fillMaxWidth()) { Text("Ticket en PDF") }
             }
         },
         confirmButton = {
@@ -195,6 +194,7 @@ if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
                     client = client.trim().ifBlank { "Cliente" },
                     product = product.trim().ifBlank { "Venta" },
                     wholesale = wholesale,
+                    lines = lineasJson,
                     amountUsd = if (same) existing!!.amountUsd else total.setScale(2, RoundingMode.HALF_UP).toPlainString(),
                     dateKey = existing?.dateKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
                     isPaid = existing?.isPaid ?: true,
