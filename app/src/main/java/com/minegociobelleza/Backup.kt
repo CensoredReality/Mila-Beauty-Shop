@@ -32,6 +32,7 @@ private suspend fun exportBackup(context: Context, uri: Uri) = withContext(Dispa
     data.put("sales", salesToJson(AppDatabase.get(context).sales().all()))
     data.put("products", productsToJson(AppDatabase.get(context).products().all()))
     data.put("pedidos", pedidosToJson(AppDatabase.get(context).pedidos().all()))
+    data.put("notas", notasToJson(AppDatabase.get(context).notas().all()))
     val json = JSONObject().put("app", "MiNegocioBelleza").put("data", data)
     context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toString().toByteArray()) }
 }
@@ -52,6 +53,7 @@ private suspend fun importBackup(context: Context, uri: Uri) = withContext(Dispa
 
     val products = if (data.has("products")) productsFromJson(data.getJSONArray("products")) else null
     val pedidos = if (data.has("pedidos")) pedidosFromJson(data.getJSONArray("pedidos")) else null
+    val notas = if (data.has("notas")) notasFromJson(data.getJSONArray("notas")) else null
 
     // Quitar las alarmas actuales antes de reemplazar los datos
     val old = JSONArray(prefs.getString("reminders_json", "[]"))
@@ -61,10 +63,11 @@ private suspend fun importBackup(context: Context, uri: Uri) = withContext(Dispa
     AppDatabase.get(context).sales().replaceAll(sales)
     products?.let { AppDatabase.get(context).products().replaceAll(it) }
     pedidos?.let { AppDatabase.get(context).pedidos().replaceAll(it) }
+    notas?.let { AppDatabase.get(context).notas().replaceAll(it) }
 
     val editor = prefs.edit().clear()
     data.keys().forEach { k ->
-        if (k == "sales" || k == "sales_json" || k == "products" || k == "pedidos") return@forEach
+        if (k == "sales" || k == "sales_json" || k == "products" || k == "pedidos" || k == "notas") return@forEach
         when (val v = data.get(k)) {
             is String -> editor.putString(k, v)
             is Boolean -> editor.putBoolean(k, v)
