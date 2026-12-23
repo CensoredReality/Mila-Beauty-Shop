@@ -1,5 +1,9 @@
 package com.minegociobelleza
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import android.app.Activity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -136,7 +140,15 @@ fun BackupButton() {
         AlertDialog(
             onDismissRequest = { show = false },
             title = { Text("Copia de seguridad") },
-            text = { Text((if (late) "Hace 7 días o más que no guardas una copia.\n\n" else "") + "Guardar crea un archivo con todos tus datos, incluidos los números completos de tus tarjetas.\n\n⚠️ No compartas ese archivo en grupos ni con personas que no deban verlo.\n\nRestaurar REEMPLAZA los datos actuales por los del archivo que elijas.") },
+            text = {
+                Text(buildAnnotatedString {
+                    if (late) append("Hace 7 días o más que no guardas una copia.\n\n")
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Guardar") }
+                    append(" crea un archivo con todos tus datos, incluidos los números completos de tus tarjetas.\n\n⚠️ No compartas ese archivo en grupos ni con personas que no deban verlo.\n\n")
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Restaurar") }
+                    append(" REEMPLAZA los datos actuales por los del archivo que elijas.")
+                })
+            },
             confirmButton = {
                 TextButton(onClick = {
                     show = false
