@@ -276,7 +276,9 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
             }
         }
 
-        if (showSale) NuevaVenta(rate, { showSale = false }) { saveSales(listOf(it) + sales); showSale = false }
+        var suggestFor by remember { mutableStateOf<LocalSale?>(null) }
+        if (showSale) NuevaVenta(rate, { showSale = false }) { saveSales(listOf(it) + sales); showSale = false; suggestFor = it }
+        suggestFor?.let { sale -> SugerirProductos(sale) { suggestFor = null } }
 
         if (showExtrasSheet) {
             ModalBottomSheet(
