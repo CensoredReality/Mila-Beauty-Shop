@@ -197,6 +197,10 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
     var menuAction by remember { mutableStateOf<String?>(null) }
+    var showInfo by remember { mutableStateOf(false) }
+    var showAjustes by remember { mutableStateOf(false) }
+    if (showInfo) InfoNegocioDialog { showInfo = false }
+    if (showAjustes) AjustesDialog { showAjustes = false }
     fun goTo(tab: Int, action: String?) {
         selectedTab = tab
         menuAction = action
@@ -219,6 +223,12 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 NavigationDrawerItem(label = { Text("Herramientas") }, selected = false,
                     icon = { Icon(Icons.Default.Calculate, null) },
                     onClick = { drawerScope.launch { drawerState.close() }; showExtrasSheet = true })
+                NavigationDrawerItem(label = { Text("Info del negocio") }, selected = false,
+                    icon = { Icon(Icons.Default.Store, null) },
+                    onClick = { drawerScope.launch { drawerState.close() }; showInfo = true })
+                NavigationDrawerItem(label = { Text("Ajustes y seguridad") }, selected = false,
+                    icon = { Icon(Icons.Default.Settings, null) },
+                    onClick = { drawerScope.launch { drawerState.close() }; showAjustes = true })
                 NavigationDrawerItem(label = { Text(if (darkMode) "Modo claro" else "Modo oscuro") }, selected = false,
                     icon = { Icon(if (darkMode) Icons.Default.LightMode else Icons.Default.DarkMode, null) },
                     onClick = { onToggleDarkMode() })
@@ -283,6 +293,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         if (showExtrasSheet) {
             ModalBottomSheet(
                 onDismissRequest = { showExtrasSheet = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                 containerColor = MaterialTheme.colorScheme.surface
             ) {
                 ExtraToolsSheet(prefs = prefs, roundingStep = roundingStep)
