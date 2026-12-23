@@ -188,21 +188,7 @@ fun NotasPanel() {
                     OutlinedTextField(body, { body = it }, label = { Text("Nota") }, minLines = 10,
                         modifier = Modifier.fillMaxWidth().focusRequester(focus)
                             .onFocusChanged { if (it.isFocused) keyboard?.show() })
-                    // Dictado con el reconocimiento de voz del teléfono
-                    val dictado = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-                        val dicho = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-                        if (!dicho.isNullOrBlank()) body = if (body.isBlank()) dicho else "${body.trimEnd()} $dicho"
-                    }
-                    Button({
-                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
-                            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla ahora")
-                        runCatching { dictado.launch(intent) }.onFailure {
-                            Toast.makeText(context, "Este teléfono no tiene dictado por voz disponible", Toast.LENGTH_LONG).show()
-                        }
-                    }, Modifier.fillMaxWidth()) { Text("🎤 Dictar") }
+                            Text("🎤 Toca el campo de la nota y usa el micrófono del teclado para dictar lo que quieras.", fontSize = 12.sp)
                     FilterChip(selected = pinned, onClick = { pinned = !pinned }, label = { Text("📌 Fijar arriba") })
                     Button({ guardar() }, Modifier.fillMaxWidth()) { Text("Guardar") }
                     OutlinedButton({ compartirNota(context, Nota(start.id, title, body, pinned, start.updated)) },
