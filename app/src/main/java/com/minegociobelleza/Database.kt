@@ -56,6 +56,13 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+/** Versión 4 -> 5: tabla de notas */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `notas` (`id` INTEGER NOT NULL, `title` TEXT NOT NULL, `body` TEXT NOT NULL, `pinned` INTEGER NOT NULL, `updated` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+    }
+}
+
 @Entity(tableName = "products")
 data class Product(
     @PrimaryKey val id: Long,
@@ -99,11 +106,12 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-@Database(entities = [LocalSale::class, Product::class, Pedido::class], version = 4, exportSchema = false)
+@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class], version = 5, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun sales(): SaleDao
     abstract fun products(): ProductDao
     abstract fun pedidos(): PedidoDao
+    abstract fun notas(): NotaDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
@@ -112,7 +120,7 @@ abstract class AppDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "vendi.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
             }
     }
 }
