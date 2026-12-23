@@ -50,7 +50,8 @@ data class LocalSale(
     val viaCup: String = "",
     val viaOther: String = "",
     val vueltoCup: String = "",
-    @ColumnInfo(defaultValue = "0") val wholesale: Boolean = false
+    @ColumnInfo(defaultValue = "0") val wholesale: Boolean = false,
+    @ColumnInfo(defaultValue = "") val lines: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
