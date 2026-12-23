@@ -1,5 +1,7 @@
 package com.minegociobelleza
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -637,6 +639,7 @@ fun HomeTab(
     var showRateDialog by remember { mutableStateOf(false) }
     var showTempCurrencyDialog by remember { mutableStateOf(false) }
     var showWeeklyDialog by remember { mutableStateOf(false) }
+    var detailDay by remember { mutableStateOf<Pair<String, String>?>(null) }
     var tempCurrencyName by remember { mutableStateOf<String?>(null) }
     var tempCurrencyRate by remember { mutableStateOf<BigDecimal?>(null) }
     var tempCurrencyAmount by remember { mutableStateOf("10") }
@@ -865,7 +868,11 @@ fun HomeTab(
         )
     }
 
-    if (showWeeklyDialog) {
+    detailDay?.let { (key, label) ->
+        DetalleDia(label, sales.filter { it.dateKey == key }) { detailDay = null }
+    }
+
+    if (showWeeklyDialog && detailDay == null) {
         AlertDialog(
             onDismissRequest = { showWeeklyDialog = false },
             title = { Text("Registro semanal") },
@@ -881,6 +888,7 @@ fun HomeTab(
                             Column {
                                 Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 Text("${dayList.size} ${if (dayList.size == 1) "venta" else "ventas"}", fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
+                                if (dayList.isNotEmpty()) TextButton({ detailDay = key to label }) { Text("Detalles", fontSize = 12.sp) }
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(cobrado(dayList), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -916,7 +924,7 @@ fun ToolsTab(
     var mode by remember { mutableIntStateOf(0) } // 0 = Conversor, 1 = Cobro mixto, 2 = Precio
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -1068,6 +1076,37 @@ fun ToolsTab(
                         if (totalCost > BigDecimal.ZERO) {
                             Text("Precio sugerido: $suggestedUsd USD ($suggestedCup CUP)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Text("Ganancia neta: $profit USD", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+                        }
+
+                        HorizontalDivider()
+                        Text("En CUP", fontWeight = FontWeight.Bold)
+                        var costCup by remember { mutableStateOf("") }
+                        var extraCup by remember { mutableStateOf("") }
+                        val totalCup = (MoneyHelper.parse(costCup) ?: BigDecimal.ZERO)
+                            .add(MoneyHelper.parse(extraCup) ?: BigDecimal.ZERO)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = costCup,
+                                onValueChange = { costCup = it },
+                                label = { Text("Costo CUP") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = extraCup,
+                                onValueChange = { extraCup = it },
+                                label = { Text("Gastos CUP") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (totalCup > BigDecimal.ZERO) {
+                            val suggested = if (factor > BigDecimal.ZERO) totalCup.divide(factor, 0, RoundingMode.HALF_UP) else totalCup
+                            val inUsd = if (rate > BigDecimal.ZERO) suggested.divide(rate, 2, RoundingMode.HALF_UP) else BigDecimal.ZERO
+                            Text("Precio sugerido: ${suggested.toPlainString()} CUP (${inUsd.toPlainString()} USD)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text("Ganancia neta: ${suggested.subtract(totalCup).toPlainString()} CUP", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
                         }
                     }
                 }
