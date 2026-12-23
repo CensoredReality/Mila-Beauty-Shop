@@ -125,12 +125,12 @@ fun TarjetasTab() {
         item { Button({ edit = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "") }, Modifier.fillMaxWidth()) { Text("+ Agregar tarjeta") } }
         items(cards.sortedByDescending { it.fav }, key = { it.id }) { t ->
             val color = listOf(Color(0xFF146B5C), Color(0xFF2F4C8F), Color(0xFF7A4A24), Color(0xFF5B3F85))[(t.id % 4).toInt()]
-            Card(onClick = { open = t }, modifier = Modifier.fillMaxWidth().height(120.dp),
+            Card(onClick = { open = t }, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
                 colors = CardDefaults.cardColors(containerColor = color, contentColor = Color.White)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(t.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("•••• •••• •••• ${t.number.takeLast(4)}", fontSize = 18.sp)
+                        Text("•••• •••• ${t.number.takeLast(4)}", fontSize = 16.sp, maxLines = 1)
                         Text("${t.bank} ${t.currency} · Ver QR", fontSize = 13.sp)
                     }
                     TextButton({ save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) }) { Text(if (t.fav) "★" else "☆", fontSize = 22.sp, color = Color.White) }
