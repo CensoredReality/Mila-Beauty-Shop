@@ -12,7 +12,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -150,6 +157,15 @@ fun NotasPanel() {
         var body by remember(start.id) { mutableStateOf(start.body) }
         var pinned by remember(start.id) { mutableStateOf(start.pinned) }
         var confirmDelete by remember(start.id) { mutableStateOf(false) }
+        val focus = remember(start.id) { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        val teclado = LocalSoftwareKeyboardController.current
+        // Al abrir la nota, el cursor va al texto y se muestra el teclado
+        LaunchedEffect(start.id) {
+            delay(400)
+            runCatching { focus.requestFocus(); keyboard?.show() }
+            teclado?.show()
+        }
         val exists = notas.any { it.id == start.id }
 
         fun guardar() {
@@ -165,12 +181,13 @@ fun NotasPanel() {
         // Cerrar con "atrás" también guarda, para no perder lo escrito
         Dialog(onDismissRequest = { guardar() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.fillMaxSize()) {
-                Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
+                Column(Modifier.padding(16.dp).imePadding().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true,
                         modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(body, { body = it }, label = { Text("Nota") }, minLines = 10,
-                        modifier = Modifier.fillMaxWidth())
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                            .onFocusChanged { if (it.isFocused) keyboard?.show() })
                     // Dictado con el reconocimiento de voz del teléfono
                     val dictado = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
                         val dicho = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
