@@ -1,5 +1,7 @@
 package com.minegociobelleza
 
+import org.json.JSONObject
+import org.json.JSONArray
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -144,22 +146,36 @@ fun CatalogoDialog(onClose: () -> Unit) {
     }
 }
 
-private class Linea(val text: String, val usd: BigDecimal, val cup: BigDecimal, val especial: Boolean)
+/** Cesta de la venta en curso: se conserva al cerrar y reabrir el selector */
+object CestaVenta {
+    val cart = mutableStateMapOf<Long, Int>()
+    val especialUsd = mutableStateMapOf<Long, String>()
+    val especialCup = mutableStateMapOf<Long, String>()
+    fun limpiar() {
+        cart.clear()
+        especialUsd.clear()
+        especialCup.clear()
+    }
+}
+
+private class Linea(val name: String, val qty: Int, val text: String, val usd: BigDecimal, val cup: BigDecimal, val especial: Boolean)
 
 /**
- * Selector para una venta. Cada producto lleva cantidad y, si se quiere, un total especial
- * para esas unidades (precio mayorista). Devuelve el texto de las líneas y los totales en USD y CUP.
+ * Selector para una venta. La cesta se guarda aparte (CestaVenta), así que cerrar y volver a abrir
+ * no borra nada. Devuelve el texto de las líneas, los totales, si hubo precios especiales
+ * y el detalle de cada línea en JSON (para el ticket).
  */
 @Composable
-fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit, onUse: (String, String, String, Boolean) -> Unit) {
+fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit,
+                     onUse: (String, String, String, Boolean, String) -> Unit) {
     val context = LocalContext.current
     val products by AppDatabase.get(context).products().observeAll().collectAsState(initial = emptyList())
-    val cart = remember { mutableStateMapOf<Long, Int>() }
-    val especialUsd = remember { mutableStateMapOf<Long, String>() }
-    val especialCup = remember { mutableStateMapOf<Long, String>() }
-    val chosen = products.filter { (cart[it.id] ?: 0) > 0 }
+    val cart = CestaVenta.cart
+    val especialUsd = CestaVenta.especialUsd
+    val especialCup = CestaVenta.especialCup
     var query by remember { mutableStateOf("") }
     var open by remember { mutableStateOf<String?>(null) }
+    val chosen = products.filter { (cart[it.id] ?: 0) > 0 }
 
     fun pos(s: String?): BigDecimal? = s?.let { MoneyHelper.parse(it) }?.takeIf { it.signum() > 0 }
 
@@ -169,7 +185,6 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
     fun unitCup(p: Product): BigDecimal =
         pos(p.priceCup) ?: pos(p.priceUsd)?.multiply(rate) ?: BigDecimal.ZERO
 
-    // Total de la línea: el total especial si existe; si no, precio unitario × cantidad
     fun linea(p: Product): Linea {
         val q = cart[p.id] ?: 0
         val sUsd = if (mayorista) pos(especialUsd[p.id]) else null
@@ -179,28 +194,38 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
             ?: unitUsd(p).multiply(BigDecimal(q))
         val cup = sCup ?: sUsd?.multiply(rate) ?: unitCup(p).multiply(BigDecimal(q))
         val base = if (q > 1) "$q× ${p.name}" else p.name
-        val especial = when {
+        val especial: String? = when {
             sUsd != null -> "${catalogMoney(usd)} USD"
             sCup != null -> "${catalogMoney(cup)} CUP"
             else -> null
         }
-        return Linea(if (especial != null) "$base (total $especial)" else base, usd, cup, especial != null)
+        return Linea(p.name, q, if (especial != null) "$base (total $especial)" else base, usd, cup, especial != null)
     }
 
     val lineas = chosen.map { linea(it) }
     val usdAll = lineas.fold(BigDecimal.ZERO) { a, l -> a + l.usd }
     val cupAll = lineas.fold(BigDecimal.ZERO) { a, l -> a + l.cup }
+    val linesJson = JSONArray().apply {
+        lineas.forEach { l ->
+            put(JSONObject().put("name", l.name).put("qty", l.qty)
+                .put("usd", catalogMoney(l.usd)).put("cup", catalogMoney(l.cup)).put("especial", l.especial))
+        }
+    }.toString()
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.padding(16.dp)) {
                 Text("Elegir productos", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Tu cesta se conserva: puedes cerrar y volver a sumar o quitar productos.", fontSize = 12.sp)
+                OutlinedTextField(query, { query = it }, label = { Text("Buscar producto") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
                 if (products.isEmpty()) Text("El catálogo está vacío. Agrega productos desde Ventas › Catálogo.")
-                OutlinedTextField(query, { query = it }, label = { Text("Buscar producto") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     groups(filtered(products, query)).forEach { (category, list) ->
-                        Text("$category (${list.size})", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.fillMaxWidth().clickable { open = if (open == category) null else category }.padding(top = 12.dp, bottom = 4.dp))
+                        Text("$category (${list.size})", fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxWidth().clickable { open = if (open == category) null else category }
+                                .padding(top = 12.dp, bottom = 4.dp))
                         if (query.isNotBlank() || open == category) list.forEach { p ->
                             val q = cart[p.id] ?: 0
                             Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
@@ -234,7 +259,7 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Total: ${catalogMoney(usdAll)} USD · ${catalogMoney(cupAll)} CUP", fontWeight = FontWeight.Bold)
+                Text("Cesta: ${catalogMoney(usdAll)} USD · ${catalogMoney(cupAll)} CUP", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = {
@@ -242,13 +267,14 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
                             lineas.joinToString(", ") { it.text },
                             if (usdAll.signum() > 0) catalogMoney(usdAll) else "",
                             if (cupAll.signum() > 0) catalogMoney(cupAll) else "",
-                            lineas.any { it.especial }
+                            lineas.any { it.especial },
+                            linesJson
                         )
                     },
                     enabled = chosen.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Usar en la venta") }
-                TextButton(onDismiss, Modifier.fillMaxWidth()) { Text("Cancelar") }
+                TextButton(onDismiss, Modifier.fillMaxWidth()) { Text("Volver a la venta") }
             }
         }
     }
