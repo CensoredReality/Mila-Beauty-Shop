@@ -63,6 +63,13 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+/** Versión 5 -> 6: cada venta guarda el detalle de sus productos (para el ticket) */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `sales` ADD COLUMN `lines` TEXT NOT NULL DEFAULT ''")
+    }
+}
+
 @Entity(tableName = "products")
 data class Product(
     @PrimaryKey val id: Long,
@@ -106,7 +113,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class], version = 5, exportSchema = false)
+@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class], version = 6, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun sales(): SaleDao
     abstract fun products(): ProductDao
@@ -120,7 +127,7 @@ abstract class AppDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "vendi.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
             }
     }
 }
@@ -135,7 +142,7 @@ fun salesToJson(sales: List<LocalSale>): JSONArray {
             put("paidUsd", s.paidUsd); put("paidCup", s.paidCup)
             put("otherCur", s.otherCur); put("otherAmt", s.otherAmt)
             put("viaUsd", s.viaUsd); put("viaCup", s.viaCup); put("viaOther", s.viaOther)
-            put("vueltoCup", s.vueltoCup); put("wholesale", s.wholesale)
+            put("vueltoCup", s.vueltoCup); put("wholesale", s.wholesale); put("lines", s.lines)
         })
     }
     return arr
@@ -150,7 +157,7 @@ fun salesFromJson(arr: JSONArray): List<LocalSale> {
             o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"),
             o.getString("dateKey"), o.optBoolean("isPaid", true), o.optString("paidUsd"), o.optString("paidCup"),
             o.optString("otherCur"), o.optString("otherAmt"), o.optString("viaUsd"), o.optString("viaCup"),
-            o.optString("viaOther"), o.optString("vueltoCup"), o.optBoolean("wholesale", false)))
+            o.optString("viaOther"), o.optString("vueltoCup"), o.optBoolean("wholesale", false), o.optString("lines")))
     }
     return list
 }
