@@ -1,5 +1,7 @@
 package com.minegociobelleza
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
 import androidx.room.ColumnInfo
 import androidx.room.Entity
@@ -211,6 +213,7 @@ fun VentasTab(
                                                         fontSize = 11.sp,
                                                         color = if (sale.isPaid) MaterialTheme.colorScheme.secondary else Color(0xFFB3261E)
                                                     )
+                                                    TransferenciaLabel(sale)
                                                 }
                                                 if (!sale.isPaid) {
                                                     IconButton(onClick = {
@@ -278,6 +281,7 @@ fun VentasTab(
                                     fontSize = 12.sp,
                                     color = if (sale.isPaid) MaterialTheme.colorScheme.secondary else Color(0xFFB3261E)
                                 )
+                                TransferenciaLabel(sale)
                             }
                             if (!sale.isPaid) {
                                 IconButton(
@@ -357,5 +361,62 @@ private fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> 
             }) { Text("Compartir") }
         },
         dismissButton = { TextButton(onClose) { Text("Cerrar") } }
+    )
+}
+
+/** Texto de las transferencias de una venta; vacío si todo fue en efectivo */
+internal fun transferencias(s: LocalSale): String =
+    listOf("USD" to s.viaUsd, "CUP" to s.viaCup, s.otherCur to s.viaOther)
+        .filter { it.second.isNotEmpty() }
+        .joinToString(" · ") { (cur, via) ->
+            if (via == "Transferencia") "$cur por transferencia" else "$cur a tarjeta $via"
+        }
+
+@Composable
+internal fun TransferenciaLabel(s: LocalSale) {
+    val t = transferencias(s)
+    if (t.isNotEmpty()) Text("💳 $t", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+internal fun DetalleDia(label: String, sales: List<LocalSale>, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val cierre = cierreTexto(sales.filter { it.isPaid })
+    fun linea(s: LocalSale): String = listOf(
+        (if (s.wholesale) "[MAYORISTA] " else "") + "${s.client} · ${s.product}",
+        cobrado(listOf(s)),
+        if (s.vueltoCup.isNotEmpty()) "Vuelto: ${s.vueltoCup} CUP" else "",
+        transferencias(s).ifEmpty { "Efectivo" }
+    ).filter { it.isNotEmpty() }.joinToString("\n")
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Detalle · $label") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                sales.sortedBy { it.id }.forEach { s ->
+                    Column {
+                        Text(
+                            java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(s.id)),
+                            fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(linea(s), fontSize = 13.sp)
+                    }
+                    HorizontalDivider()
+                }
+                Text("Resumen del día", fontWeight = FontWeight.Bold)
+                Text("Mayoristas: ${sales.count { it.wholesale }} · Regulares: ${sales.count { !it.wholesale }}", fontSize = 13.sp)
+                Text(cierre, fontSize = 13.sp)
+            }
+        },
+        confirmButton = { TextButton(onClose) { Text("Cerrar") } },
+        dismissButton = {
+            TextButton({
+                val texto = "Ventas $label\n\n" + sales.sortedBy { it.id }.joinToString("\n\n") { linea(it) } + "\n\n" + cierre
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, texto)
+                runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir detalle")) }
+            }) { Text("Compartir") }
+        }
     )
 }
