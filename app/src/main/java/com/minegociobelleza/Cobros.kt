@@ -151,7 +151,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                         }
                     }
                 }
-                if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
+                                OutlinedButton(onClick = { catalogOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Catálogo de productos") }
+if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
                     monto(usdText, "Cantidad en USD") { usdText = it }
                     pago(viaUsd) { viaUsd = it }
                 }
@@ -170,7 +171,6 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
                 }
                 OutlinedTextField(product, { product = it }, label = { Text("Producto (opcional)") }, singleLine = true)
-                OutlinedButton(onClick = { catalogOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Elegir del catálogo") }
                 OutlinedButton(
                     onClick = { sendResumen() },
                     enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
