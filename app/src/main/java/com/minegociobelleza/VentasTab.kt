@@ -1,5 +1,6 @@
 package com.minegociobelleza
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
@@ -76,6 +77,7 @@ fun VentasTab(
 
     var editing by remember { mutableStateOf<LocalSale?>(null) }
     var deleting by remember { mutableStateOf<LocalSale?>(null) }
+    var ultimaBorrada by remember { mutableStateOf<LocalSale?>(null) }
     val prefs = androidx.compose.ui.platform.LocalContext.current
         .getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
 
@@ -85,12 +87,26 @@ fun VentasTab(
             onSave(sales.map { if (it.id == new.id) new else it }); editing = null
         }
     }
+    // Aviso de "Deshacer" durante 5 segundos después de borrar una venta
+    ultimaBorrada?.let { borrada ->
+        LaunchedEffect(borrada.id) {
+            kotlinx.coroutines.delay(5000)
+            ultimaBorrada = null
+        }
+        AlertDialog(
+            onDismissRequest = { ultimaBorrada = null },
+            text = { Text("Venta borrada") },
+            confirmButton = {
+                TextButton({ onSave(sales + borrada); ultimaBorrada = null }) { Text("Deshacer") }
+            }
+        )
+    }
     deleting?.let { sale ->
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("¿Borrar esta venta?") },
             text = { Text("${sale.client} · ${sale.product}\n${cobrado(listOf(sale))}") },
-            confirmButton = { TextButton({ onSave(sales.filterNot { it.id == sale.id }); deleting = null }) { Text("Borrar") } },
+            confirmButton = { TextButton({ onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Borrar") } },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
         )
     }
