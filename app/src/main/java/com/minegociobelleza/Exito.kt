@@ -108,25 +108,6 @@ fun ExitoVenta(onFinish: () -> Unit) {
                 style = Stroke(grosor, cap = StrokeCap.Round)
             )
 
-            // Check con brillo, dibujado en el corte
-            if (check > 0f) {
-                val p1 = Offset(cx - radio * 0.42f, cy + radio * 0.02f)
-                val p2 = Offset(cx - radio * 0.08f, cy + radio * 0.36f)
-                val p3 = Offset(cx + radio * 0.46f, cy - radio * 0.30f)
-                val a1 = minOf(1f, check * 2f)
-                val a2 = clamp01((check - 0.5f) * 2f)
-                val seg1 = Offset(p1.x + (p2.x - p1.x) * a1, p1.y + (p2.y - p1.y) * a1)
-                val seg2 = Offset(p2.x + (p3.x - p2.x) * a2, p2.y + (p3.y - p2.y) * a2)
-                val brillo = 26.dp.toPx()
-                val trazo = 11.dp.toPx()
-                drawLine(color.copy(alpha = 0.55f * destello), p1, seg1, brillo, StrokeCap.Round)
-                drawLine(Color.White, p1, seg1, trazo, StrokeCap.Round)
-                if (a2 > 0f) {
-                    drawLine(color.copy(alpha = 0.55f * destello), p2, seg2, brillo, StrokeCap.Round)
-                    drawLine(Color.White, p2, seg2, trazo, StrokeCap.Round)
-                }
-            }
-
             // Confeti que sale con el corte y cae
             val edad = (t - MS_CORTE) / 1000f
             if (edad > 0f) {
@@ -149,6 +130,21 @@ fun ExitoVenta(onFinish: () -> Unit) {
                 .size(84.dp)
                 .graphicsLayer { scaleX = escalaLogo; scaleY = escalaLogo }
         )
+
+        // El palito derecho de la V se alarga y forma el check de confirmación
+        Canvas(Modifier.fillMaxSize()) {
+            val progreso = clamp01((t - MS_CORTE) / 260f)
+            if (progreso > 0f) {
+                val lado = 84.dp.toPx() * escalaLogo
+                val centroX = size.width / 2f
+                val centroY = size.height / 2f - 40.dp.toPx()
+                val origen = Offset(centroX - lado / 2 + lado * 0.76f, centroY - lado / 2 + lado * 0.30f)
+                val fin = Offset(origen.x + lado * 0.20f * progreso, origen.y - lado * 0.27f * progreso)
+                val grosor = lado * 0.10f
+                drawLine(color.copy(alpha = 0.6f * destello), origen, fin, grosor * 2.6f, StrokeCap.Round)
+                drawLine(Color.White, origen, fin, grosor, StrokeCap.Round)
+            }
+        }
 
         Column(
             Modifier.offset(y = 115.dp),
