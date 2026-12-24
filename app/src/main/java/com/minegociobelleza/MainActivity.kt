@@ -164,7 +164,8 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         if (!prefs.getBoolean("room_migrated", false)) {
             val legacy = legacySales(prefs.getString("sales_json", "[]") ?: "[]")
             if (legacy.isNotEmpty()) db.sales().insertAll(legacy)
-            prefs.edit().putBoolean("room_migrated", true).apply()
+            // Las ventas ya están en la base de datos: se borra la copia antigua
+            prefs.edit().putBoolean("room_migrated", true).remove("sales_json").apply()
         }
     }
 
