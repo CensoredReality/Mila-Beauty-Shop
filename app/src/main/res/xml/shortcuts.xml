@@ -4,8 +4,8 @@
         android:shortcutId="nueva_venta"
         android:enabled="true"
         android:icon="@drawable/ic_logo"
-        android:shortcutShortLabel="Nueva venta"
-        android:shortcutLongLabel="Nueva venta">
+        android:shortcutShortLabel="@string/atajo_nueva_venta"
+        android:shortcutLongLabel="@string/atajo_nueva_venta">
         <intent
             android:action="android.intent.action.MAIN"
             android:targetPackage="com.minegociobelleza"
@@ -17,8 +17,8 @@
         android:shortcutId="cierre"
         android:enabled="true"
         android:icon="@drawable/ic_logo"
-        android:shortcutShortLabel="Cierre de caja"
-        android:shortcutLongLabel="Cierre de caja">
+        android:shortcutShortLabel="@string/atajo_cierre"
+        android:shortcutLongLabel="@string/atajo_cierre">
         <intent
             android:action="android.intent.action.MAIN"
             android:targetPackage="com.minegociobelleza"
@@ -30,8 +30,8 @@
         android:shortcutId="pedidos"
         android:enabled="true"
         android:icon="@drawable/ic_logo"
-        android:shortcutShortLabel="Pedidos pendientes"
-        android:shortcutLongLabel="Pedidos pendientes">
+        android:shortcutShortLabel="@string/atajo_pedidos"
+        android:shortcutLongLabel="@string/atajo_pedidos">
         <intent
             android:action="android.intent.action.MAIN"
             android:targetPackage="com.minegociobelleza"
