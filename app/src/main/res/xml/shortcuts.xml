@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="nueva_venta"
+        android:enabled="true"
+        android:icon="@drawable/ic_logo"
+        android:shortcutShortLabel="Nueva venta"
+        android:shortcutLongLabel="Nueva venta">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.minegociobelleza"
+            android:targetClass="com.minegociobelleza.MainActivity">
+            <extra android:name="accion" android:value="nueva_venta" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="cierre"
+        android:enabled="true"
+        android:icon="@drawable/ic_logo"
+        android:shortcutShortLabel="Cierre de caja"
+        android:shortcutLongLabel="Cierre de caja">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.minegociobelleza"
+            android:targetClass="com.minegociobelleza.MainActivity">
+            <extra android:name="accion" android:value="cierre" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="pedidos"
+        android:enabled="true"
+        android:icon="@drawable/ic_logo"
+        android:shortcutShortLabel="Pedidos pendientes"
+        android:shortcutLongLabel="Pedidos pendientes">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.minegociobelleza"
+            android:targetClass="com.minegociobelleza.MainActivity">
+            <extra android:name="accion" android:value="pedidos" />
+        </intent>
+    </shortcut>
+</shortcuts>
