@@ -143,7 +143,7 @@ fun NotasPanel() {
                             Text((if (n.pinned) "📌 " else "") + n.title.ifBlank { "Sin título" },
                                 fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (n.body.isNotBlank()) Text(n.body, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
-                            Text(fecha.format(Date(n.updated)), fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary)
+                            Text(fecha.format(Date(n.updated)), fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
                         }
                         TextButton({ compartirNota(context, n) }) { Text("Enviar") }
                     }
