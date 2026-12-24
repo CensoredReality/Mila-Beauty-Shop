@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.minegociobelleza
 
 import android.content.Context
@@ -12,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +24,45 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+
+/** Selector de horario con reloj: "Apertura" y "Cierre". Se guarda como "08:00 - 17:00" */
+@Composable
+private fun HorarioCampo(titulo: String, valor: String, onChange: (String) -> Unit) {
+    val partes = valor.split("-").map { it.trim() }
+    var inicio by remember(valor) { mutableStateOf(partes.getOrNull(0)?.takeIf { it.isNotBlank() }) }
+    var fin by remember(valor) { mutableStateOf(partes.getOrNull(1)?.takeIf { it.isNotBlank() }) }
+    var editando by remember { mutableStateOf<Int?>(null) }
+
+    Text(titulo, fontWeight = FontWeight.SemiBold)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ editando = 0 }, Modifier.weight(1f)) { Text("Apertura: ${inicio ?: "--:--"}") }
+        OutlinedButton({ editando = 1 }, Modifier.weight(1f)) { Text("Cierre: ${fin ?: "--:--"}") }
+    }
+    if (valor.isNotBlank()) TextButton({ inicio = null; fin = null; onChange("") }) { Text("Quitar horario", fontSize = 12.sp) }
+
+    editando?.let { cual ->
+        val hora = if (cual == 0) inicio else fin
+        val h0 = hora?.substringBefore(":")?.toIntOrNull() ?: if (cual == 0) 8 else 17
+        val m0 = hora?.substringAfter(":")?.toIntOrNull() ?: 0
+        val state = rememberTimePickerState(initialHour = h0, initialMinute = m0, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { editando = null },
+            title = { Text(if (cual == 0) "Hora de apertura" else "Hora de cierre") },
+            text = { TimePicker(state = state) },
+            confirmButton = {
+                TextButton({
+                    val elegida = "%02d:%02d".format(state.hour, state.minute)
+                    if (cual == 0) inicio = elegida else fin = elegida
+                    val i = if (cual == 0) elegida else inicio
+                    val f = if (cual == 1) elegida else fin
+                    if (i != null && f != null) onChange("$i - $f")
+                    editando = null
+                }) { Text("Aceptar") }
+            },
+            dismissButton = { TextButton({ editando = null }) { Text("Cancelar") } }
+        )
+    }
+}
 
 @Composable
 fun InfoNegocioDialog(onClose: () -> Unit) {
@@ -69,8 +111,13 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(
-                Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Info del negocio", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text("Esta información aparece en los tickets y se puede enviar por WhatsApp.", fontSize = 12.sp)
@@ -88,12 +135,11 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
                 OutlinedTextField(address, { address = it }, label = { Text("Dirección") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(phone, { phone = it }, label = { Text("Teléfono") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(hours, { hours = it }, label = { Text("Horario de atención (lunes a viernes)") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(delivery, { delivery = it }, label = { Text("Horario de mensajería (llevamos la mercancía)") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(weekend, { weekend = it }, label = { Text("Horario de fin de semana") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                HorarioCampo("Horario de atención (lunes a viernes)", hours) { hours = it }
+                HorarioCampo("Horario de mensajería", delivery) { delivery = it }
+                HorarioCampo("Horario de fin de semana", weekend) { weekend = it }
+
                 OutlinedTextField(location, { location = it }, label = { Text("Enlace de ubicación (Google Maps)") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
 
