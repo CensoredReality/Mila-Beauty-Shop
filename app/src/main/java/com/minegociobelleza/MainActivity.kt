@@ -195,6 +195,9 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                     icon = { Icon(Icons.Default.ReceiptLong, null) }, onClick = { goTo(2, "cierre") })
                 NavigationDrawerItem(label = { Text("Pedidos pendientes") }, selected = false,
                     icon = { Icon(Icons.Default.ShoppingCart, null) }, onClick = { goTo(2, "pedidos") })
+                NavigationDrawerItem(label = { Text("Exportar ventas (Excel)") }, selected = false,
+                    icon = { Icon(Icons.Default.Share, null) },
+                    onClick = { drawerScope.launch { drawerState.close() }; exportarVentasCsv(context, sales) })
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 NavigationDrawerItem(label = { Text("Herramientas") }, selected = false,
                     icon = { Icon(Icons.Default.Calculate, null) },
