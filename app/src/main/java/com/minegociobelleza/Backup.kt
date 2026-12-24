@@ -6,7 +6,9 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material3.*
@@ -15,6 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,7 +31,10 @@ import java.util.Locale
 
 private const val PREFS = "belleza_prefs"
 
-private suspend fun exportBackup(context: Context, uri: Uri) = withContext(Dispatchers.IO) {
+/** Copia leída, lista para decidir si unir o reemplazar */
+private class Copia(val data: JSONObject, val total: Int, val nuevas: Int)
+
+private suspend fun exportBackup(context: Context, uri: Uri, clave: String) = withContext(Dispatchers.IO) {
     val data = JSONObject()
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.forEach { (k, v) ->
         if (k != "sales_json") data.put(k, v)
@@ -37,13 +44,18 @@ private suspend fun exportBackup(context: Context, uri: Uri) = withContext(Dispa
     data.put("products", productsToJson(db.products().all()))
     data.put("pedidos", pedidosToJson(db.pedidos().all()))
     data.put("notas", notasToJson(db.notas().all()))
-    val json = JSONObject().put("app", "MiNegocioBelleza").put("data", data)
-    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toString().toByteArray()) }
+    val json = JSONObject().put("app", "MiNegocioBelleza").put("data", data).toString()
+    val texto = if (clave.isNotBlank()) cifrarTexto(json, clave) else json
+    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(texto.toByteArray()) }
 }
 
-private fun leerJson(context: Context, uri: Uri): JSONObject {
-    val text = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
-    val json = JSONObject(text)
+/** Abre el texto de una copia (cifrada o no) y devuelve sus datos */
+private fun abrirCopia(texto: String, clave: String?): JSONObject {
+    val raw = JSONObject(texto)
+    val json = if (raw.optBoolean("cifrado")) {
+        require(!clave.isNullOrEmpty()) { "Falta la contraseña" }
+        JSONObject(descifrarTexto(raw, clave))
+    } else raw
     require(json.getString("app") == "MiNegocioBelleza")
     return json.getJSONObject("data")
 }
@@ -55,14 +67,11 @@ private fun ventasDe(data: JSONObject): List<LocalSale> = when {
     else -> emptyList()
 }
 
-/** Copia leída, lista para decidir si unir o reemplazar */
-private class Copia(val uri: Uri, val data: JSONObject, val total: Int, val nuevas: Int)
-
-private suspend fun leerCopia(context: Context, uri: Uri): Copia = withContext(Dispatchers.IO) {
-    val data = leerJson(context, uri)
+private suspend fun leerCopia(context: Context, texto: String, clave: String?): Copia = withContext(Dispatchers.IO) {
+    val data = abrirCopia(texto, clave)
     val ventas = ventasDe(data)
     val existentes = AppDatabase.get(context).sales().all().map { it.id }.toSet()
-    Copia(uri, data, ventas.size, ventas.count { it.id !in existentes })
+    Copia(data, ventas.size, ventas.count { it.id !in existentes })
 }
 
 /** Une la copia con los datos actuales: añade lo que falta y no cambia lo que ya existe */
@@ -89,8 +98,7 @@ private suspend fun unirCopia(context: Context, data: JSONObject) = withContext(
 }
 
 /** Reemplaza todo: borra los datos actuales y pone los de la copia */
-private suspend fun importBackup(context: Context, uri: Uri) = withContext(Dispatchers.IO) {
-    val data = leerJson(context, uri)
+private suspend fun importBackup(context: Context, data: JSONObject) = withContext(Dispatchers.IO) {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val sales = ventasDe(data)
     val products = if (data.has("products")) productsFromJson(data.getJSONArray("products")) else null
@@ -120,12 +128,55 @@ private suspend fun importBackup(context: Context, uri: Uri) = withContext(Dispa
     AlarmHelper.rescheduleAll(context)
 }
 
+/** Pide una contraseña; con minLen se exige una mínima longitud */
+@Composable
+private fun PasswordDialog(
+    titulo: String,
+    texto: String,
+    confirmar: String,
+    minLen: Int,
+    error: Boolean,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    otraTexto: String? = null,
+    onOtra: (() -> Unit)? = null
+) {
+    var clave by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(titulo) },
+        text = {
+            Column {
+                Text(texto)
+                OutlinedTextField(
+                    clave, { clave = it }, label = { Text("Contraseña") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                )
+                if (error) Text("Contraseña incorrecta", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = { TextButton({ onConfirm(clave) }, enabled = clave.length >= minLen) { Text(confirmar) } },
+        dismissButton = {
+            Row {
+                TextButton(onDismiss) { Text("Cancelar") }
+                if (otraTexto != null && onOtra != null) TextButton(onOtra) { Text(otraTexto) }
+            }
+        }
+    )
+}
+
 @Composable
 fun BackupButton() {
     val context = LocalContext.current
     var show by remember { mutableStateOf(false) }
     var late by remember { mutableStateOf(false) }
     var copia by remember { mutableStateOf<Copia?>(null) }
+    var textoCifrado by remember { mutableStateOf<String?>(null) }
+    var errorClave by remember { mutableStateOf(false) }
+    var pidiendoClave by remember { mutableStateOf(false) }
+    var claveGuardar by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -146,16 +197,25 @@ fun BackupButton() {
 
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
-            runCatching { exportBackup(context, uri) }
+            runCatching { exportBackup(context, uri, claveGuardar) }
                 .onSuccess { prefs.edit().putString("last_backup", System.currentTimeMillis().toString()).apply(); toast("Copia guardada ✓") }
                 .onFailure { toast("No se pudo guardar la copia") }
         }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            runCatching { leerCopia(context, uri) }
-                .onSuccess { copia = it }
-                .onFailure { toast("Ese archivo no es una copia válida") }
+            val texto = withContext(Dispatchers.IO) {
+                context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+            }
+            val cifrada = runCatching { JSONObject(texto).optBoolean("cifrado") }.getOrDefault(false)
+            if (cifrada) {
+                errorClave = false
+                textoCifrado = texto
+            } else {
+                runCatching { leerCopia(context, texto, null) }
+                    .onSuccess { copia = it }
+                    .onFailure { toast("Ese archivo no es una copia válida") }
+            }
         }
     }
 
@@ -171,20 +231,58 @@ fun BackupButton() {
                 Text(buildAnnotatedString {
                     if (late) append("Hace 7 días o más que no guardas una copia.\n\n")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Guardar") }
-                    append(" crea un archivo con todos tus datos, incluidos los números completos de tus tarjetas.\n\n⚠️ No compartas ese archivo en grupos ni con personas que no deban verlo.\n\n")
+                    append(" crea un archivo con todos tus datos. Te recomendamos ponerle una contraseña, porque el archivo incluye los números completos de tus tarjetas.\n\n")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Restaurar") }
-                    append(" te pedirá si quieres unir la copia con tus datos o reemplazarlos.")
+                    append(" te pedirá la contraseña (si la tiene) y después si quieres unir la copia con tus datos o reemplazarlos.")
                 })
             },
             confirmButton = {
                 TextButton({
                     show = false
-                    save.launch("MiNegocio-copia-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.json")
+                    pidiendoClave = true
                 }) { Text("Guardar") }
             },
             dismissButton = {
                 TextButton({ show = false; restore.launch(arrayOf("*/*")) }) { Text("Restaurar") }
             }
+        )
+    }
+
+    if (pidiendoClave) PasswordDialog(
+        titulo = "Contraseña de la copia",
+        texto = "Escribe una contraseña de al menos 6 caracteres. Guárdala en un lugar seguro: sin ella no se puede abrir la copia.",
+        confirmar = "Guardar cifrada",
+        minLen = 6,
+        error = false,
+        onConfirm = {
+            claveGuardar = it
+            pidiendoClave = false
+            save.launch("MiNegocio-copia-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.json")
+        },
+        onDismiss = { pidiendoClave = false },
+        otraTexto = "Sin contraseña",
+        onOtra = {
+            claveGuardar = ""
+            pidiendoClave = false
+            save.launch("MiNegocio-copia-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.json")
+        }
+    )
+
+    textoCifrado?.let { texto ->
+        PasswordDialog(
+            titulo = "Copia cifrada",
+            texto = "Escribe la contraseña con la que se guardó esta copia.",
+            confirmar = "Abrir",
+            minLen = 1,
+            error = errorClave,
+            onConfirm = { clave ->
+                scope.launch {
+                    runCatching { leerCopia(context, texto, clave) }
+                        .onSuccess { copia = it; textoCifrado = null; errorClave = false }
+                        .onFailure { errorClave = true }
+                }
+            },
+            onDismiss = { textoCifrado = null }
         )
     }
 
@@ -221,7 +319,7 @@ fun BackupButton() {
                     TextButton({
                         copia = null
                         scope.launch {
-                            runCatching { importBackup(context, c.uri) }
+                            runCatching { importBackup(context, c.data) }
                                 .onSuccess { toast("Datos reemplazados ✓"); (context as? Activity)?.recreate() }
                                 .onFailure { toast("No se pudo reemplazar") }
                         }
