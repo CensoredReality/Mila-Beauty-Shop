@@ -1,5 +1,8 @@
 package com.minegociobelleza
 
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Visibility
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
@@ -130,7 +133,7 @@ private suspend fun importBackup(context: Context, data: JSONObject) = withConte
     AlarmHelper.rescheduleAll(context)
 }
 
-/** Pide una contraseña; con minLen se exige una mínima longitud */
+/** Pide una contraseña. Con el ojito se puede ver lo escrito; si falla, el campo se pone rojo y vibra */
 @Composable
 private fun PasswordDialog(
     titulo: String,
@@ -138,12 +141,16 @@ private fun PasswordDialog(
     confirmar: String,
     minLen: Int,
     error: Boolean,
+    intento: Int,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
     otraTexto: String? = null,
     onOtra: (() -> Unit)? = null
 ) {
     var clave by remember { mutableStateOf("") }
+    var mostrar by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    LaunchedEffect(intento) { if (intento > 0) vibrarError(context) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(titulo) },
@@ -152,7 +159,16 @@ private fun PasswordDialog(
                 Text(texto)
                 OutlinedTextField(
                     clave, { clave = it }, label = { Text("Contraseña") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    isError = error,
+                    visualTransformation = if (mostrar) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton({ mostrar = !mostrar }) {
+                            Icon(
+                                if (mostrar) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                if (mostrar) "Ocultar contraseña" else "Mostrar contraseña"
+                            )
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -177,6 +193,7 @@ fun BackupButton() {
     var copia by remember { mutableStateOf<Copia?>(null) }
     var textoCifrado by remember { mutableStateOf<String?>(null) }
     var errorClave by remember { mutableStateOf(false) }
+    var intentosClave by remember { mutableStateOf(0) }
     var pidiendoClave by remember { mutableStateOf(false) }
     var claveGuardar by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -256,6 +273,7 @@ fun BackupButton() {
         confirmar = "Guardar cifrada",
         minLen = 6,
         error = false,
+        intento = 0,
         onConfirm = {
             claveGuardar = it
             pidiendoClave = false
@@ -277,11 +295,12 @@ fun BackupButton() {
             confirmar = "Abrir",
             minLen = 1,
             error = errorClave,
+            intento = intentosClave,
             onConfirm = { clave ->
                 scope.launch {
                     runCatching { leerCopia(context, texto, clave) }
                         .onSuccess { copia = it; textoCifrado = null; errorClave = false }
-                        .onFailure { errorClave = true }
+                        .onFailure { errorClave = true; intentosClave++ }
                 }
             },
             onDismiss = { textoCifrado = null }
