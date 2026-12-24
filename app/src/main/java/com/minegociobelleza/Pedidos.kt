@@ -185,7 +185,7 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, onSave: (Pedido)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
                     Text("Activa esta opción para precios por línea. Al elegir productos del catálogo podrás poner un total especial a cada uno.",
-                        fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                        fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
                 }
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente") }, singleLine = true)
                 OutlinedTextField(product, { product = it }, label = { Text("Producto") })
