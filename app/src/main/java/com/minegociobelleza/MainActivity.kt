@@ -176,6 +176,8 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     var showInfo by remember { mutableStateOf(false) }
     var showAjustes by remember { mutableStateOf(false) }
     var showTasa by remember { mutableStateOf(false) }
+    var showMetricas by remember { mutableStateOf(false) }
+    if (showMetricas) MetricasDialog(sales) { showMetricas = false }
     if (showTasa) HistorialTasaDialog { showTasa = false }
     if (showInfo) InfoNegocioDialog { showInfo = false }
     if (showAjustes) AjustesDialog { showAjustes = false }
@@ -203,6 +205,9 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 NavigationDrawerItem(label = { Text("Historial de la tasa") }, selected = false,
                     icon = { Icon(Icons.Default.Info, null) },
                     onClick = { drawerScope.launch { drawerState.close() }; showTasa = true })
+                NavigationDrawerItem(label = { Text("Métricas") }, selected = false,
+                    icon = { Icon(Icons.Default.Star, null) },
+                    onClick = { drawerScope.launch { drawerState.close() }; showMetricas = true })
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 NavigationDrawerItem(label = { Text("Herramientas") }, selected = false,
                     icon = { Icon(Icons.Default.Calculate, null) },
