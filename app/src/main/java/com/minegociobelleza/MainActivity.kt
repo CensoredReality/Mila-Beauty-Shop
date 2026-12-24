@@ -601,5 +601,3 @@ fun HomeTab(
         )
     }
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
