@@ -37,7 +37,7 @@ fun Puerta(content: @Composable () -> Unit) {
     val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
     var welcome by remember {
         mutableStateOf(!prefs.getBoolean("welcomed", false) &&
-            prefs.getString("sales_json", "[]") == "[]" && prefs.getString("biz_name", "").isNullOrEmpty())
+            !prefs.getBoolean("room_migrated", false) && prefs.getString("biz_name", "").isNullOrEmpty())
     }
     if (welcome) {
         Bienvenida { name, rate ->
