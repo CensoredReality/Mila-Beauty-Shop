@@ -1,5 +1,7 @@
 package com.minegociobelleza
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import android.content.Context
@@ -108,6 +110,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     }
 
     val ctx = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     fun datosTicket(): List<String> {
         val pagos = listOfNotNull(
             usd.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} USD · ${pagoTexto(viaUsd)}" },
@@ -183,6 +186,8 @@ if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
         },
         confirmButton = {
             Button(enabled = valid, onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                sonidoLogro()
                 val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
                 val total = usd.add(cup.add(otherCup).subtract(vuelto).divide(rate, 2, RoundingMode.HALF_UP))
                 if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
