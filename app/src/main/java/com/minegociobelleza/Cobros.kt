@@ -178,7 +178,7 @@ if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
                     enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Enviar ticket por WhatsApp") }
-                OutlinedButton(onClick = { compartirTicketPdf(ctx, datosTicket()) }, modifier = Modifier.fillMaxWidth()) { Text("Ticket en PDF") }
+                OutlinedButton(onClick = { compartirTicketImagen(ctx, datosTicket()) }, modifier = Modifier.fillMaxWidth()) { Text("Compartir imagen del ticket") }
             }
         },
         confirmButton = {
