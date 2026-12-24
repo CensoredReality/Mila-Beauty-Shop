@@ -42,39 +42,6 @@ import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.*
 
-object MoneyHelper {
-    fun parse(raw: String): BigDecimal? =
-        runCatching { BigDecimal(raw.trim().replace(",", ".")) }.getOrNull()
-
-    fun roundCup(value: BigDecimal, step: Int): BigDecimal {
-        if (step <= 1) return value.setScale(0, RoundingMode.HALF_UP)
-        val s = BigDecimal(step)
-        return value.divide(s, 0, RoundingMode.HALF_UP).multiply(s)
-    }
-
-    fun usdToCup(usd: BigDecimal, rate: BigDecimal, step: Int): BigDecimal =
-        if (rate <= BigDecimal.ZERO) BigDecimal.ZERO else roundCup(usd.multiply(rate), step)
-
-    fun cupToUsd(cup: BigDecimal, rate: BigDecimal): BigDecimal =
-        if (rate <= BigDecimal.ZERO) BigDecimal.ZERO else cup.divide(rate, 2, RoundingMode.HALF_UP)
-}
-
-data class LocalReminder(
-    val id: Long,
-    val title: String,
-    val category: String,
-    val whenText: String,
-    val isDone: Boolean = false,
-    val triggerAtMillis: Long = 0L
-)
-
-data class CustomCurrency(
-    val id: Long,
-    val name: String,
-    val rateCup: String
-)
-
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
