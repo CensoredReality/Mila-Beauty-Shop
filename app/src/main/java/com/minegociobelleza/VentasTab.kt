@@ -211,7 +211,7 @@ fun VentasTab(
                                                     Text("${sale.client} · ${sale.product}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                                     Text(
                                                         cobrado(listOf(sale)),
-                                                        fontSize = 11.sp,
+                                                        fontSize = 12.sp,
                                                         color = if (sale.isPaid) MaterialTheme.colorScheme.secondary else Color(0xFFB3261E)
                                                     )
                                                     TransferenciaLabel(sale)
@@ -272,7 +272,7 @@ fun VentasTab(
                                 ) {
                                     Text(
                                         "MAYORISTA", color = MaterialTheme.colorScheme.onPrimary,
-                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp, fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -376,7 +376,7 @@ internal fun transferencias(s: LocalSale): String =
 @Composable
 internal fun TransferenciaLabel(s: LocalSale) {
     val t = transferencias(s)
-    if (t.isNotEmpty()) Text("💳 $t", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+    if (t.isNotEmpty()) Text("💳 $t", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
 }
 
 @Composable
@@ -399,7 +399,7 @@ internal fun DetalleDia(label: String, sales: List<LocalSale>, onClose: () -> Un
                     Column {
                         Text(
                             java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(s.id)),
-                            fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary
                         )
                         Text(linea(s), fontSize = 13.sp)
                     }
