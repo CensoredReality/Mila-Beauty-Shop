@@ -158,7 +158,8 @@ object CestaVenta {
     }
 }
 
-private class Linea(val name: String, val qty: Int, val text: String, val usd: BigDecimal, val cup: BigDecimal, val especial: Boolean)
+private class Linea(val name: String, val qty: Int, val text: String, val usd: BigDecimal, val cup: BigDecimal,
+                    val especial: Boolean, val uUsd: BigDecimal, val uCup: BigDecimal)
 
 /**
  * Selector para una venta. La cesta se guarda aparte (CestaVenta), así que cerrar y volver a abrir
@@ -199,7 +200,8 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
             sCup != null -> "${catalogMoney(cup)} CUP"
             else -> null
         }
-        return Linea(p.name, q, if (especial != null) "$base (total $especial)" else base, usd, cup, especial != null)
+        return Linea(p.name, q, if (especial != null) "$base (total $especial)" else base, usd, cup, especial != null,
+            unitUsd(p), unitCup(p))
     }
 
     val lineas = chosen.map { linea(it) }
@@ -208,7 +210,8 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
     val linesJson = JSONArray().apply {
         lineas.forEach { l ->
             put(JSONObject().put("name", l.name).put("qty", l.qty)
-                .put("usd", catalogMoney(l.usd)).put("cup", catalogMoney(l.cup)).put("especial", l.especial))
+                .put("usd", catalogMoney(l.usd)).put("cup", catalogMoney(l.cup)).put("especial", l.especial)
+                .put("uUsd", catalogMoney(l.uUsd)).put("uCup", catalogMoney(l.uCup)))
         }
     }.toString()
 
