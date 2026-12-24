@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,8 +41,7 @@ fun Puerta(content: @Composable () -> Unit) {
     }
     if (welcome) {
         Bienvenida { name, rate ->
-            prefs.edit().putBoolean("welcomed", true).putString("biz_name", name).apply()
-            if (rate.isNotEmpty()) prefs.edit().putString("rate", rate).apply()
+            prefs.edit().putBoolean("welcomed", true).putString("biz_name", name).putString("rate", rate).apply()
             welcome = false
         }
         return
@@ -85,7 +85,7 @@ fun Puerta(content: @Composable () -> Unit) {
     // Bloqueada al arrancar: no se carga nada hasta confirmar
     var loaded by remember { mutableStateOf(!locked) }
     if (!locked) loaded = true
-    if (loaded) content()
+    if (loaded) Box(Modifier.then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)) { content() }
     CapaPrivacidad()
 
     if (locked) Dialog({ activity.moveTaskToBack(true) }, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
@@ -102,19 +102,19 @@ fun Puerta(content: @Composable () -> Unit) {
 @Composable
 private fun Bienvenida(onDone: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
-    var rate by remember { mutableStateOf("") }
+    var rate by remember { mutableStateOf("400") }
     val value = MoneyHelper.parse(rate)
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().padding(28.dp), Arrangement.Center) {
             Text("¡Bienvenido!", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("Anota tus ventas en segundos. Puedes completar esto ahora o después.")
+            Text("Anota tus ventas en segundos. Solo dos datos para empezar.")
             Spacer(Modifier.height(24.dp))
-            OutlinedTextField(name, { name = it }, label = { Text("Nombre de tu negocio (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(rate, { rate = it }, label = { Text("Tasa: 1 USD en CUP (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            OutlinedTextField(name, { name = it }, label = { Text("Nombre de tu negocio") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(rate, { rate = it }, label = { Text("Tasa: 1 USD en CUP") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             Spacer(Modifier.height(24.dp))
             Button({ onDone(name.trim(), rate.trim().replace(",", ".")) }, Modifier.fillMaxWidth(),
-                enabled = rate.isBlank() || (value != null && value > BigDecimal.ZERO)) { Text("Empezar") }
+                enabled = value != null && value > BigDecimal.ZERO) { Text("Empezar") }
         }
     }
 }
