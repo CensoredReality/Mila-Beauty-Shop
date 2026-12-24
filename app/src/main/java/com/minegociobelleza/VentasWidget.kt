@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
 
 /** Widget de inicio: muestra lo cobrado hoy. Al tocarlo abre una nueva venta */
 class VentasWidget : AppWidgetProvider() {
@@ -31,7 +32,7 @@ class VentasWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val hoy = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
             val ventas = runCatching {
-                AppDatabase.get(context).sales().all().filter { it.dateKey == hoy && it.isPaid }
+                runBlocking { AppDatabase.get(context).sales().all() }.filter { it.dateKey == hoy && it.isPaid }
             }.getOrDefault(emptyList())
             val total = if (ventas.isEmpty()) "Sin ventas hoy" else cobrado(ventas)
             val todos = ids ?: manager.getAppWidgetIds(ComponentName(context, VentasWidget::class.java))
