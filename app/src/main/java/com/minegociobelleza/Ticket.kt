@@ -75,7 +75,7 @@ fun ticketLineas(context: Context, cliente: String, productos: String, lineas: L
         if (lineas.isEmpty()) {
             if (productos.isNotBlank()) add("Detalle: $productos")
         } else {
-            lineas.forEach { l ->
+            lineas.forEachIndexed { idx, l ->
                 val valor = listOfNotNull(
                     l.uUsd.takeIf { it.isNotBlank() && it != "0" }?.let { "$it USD" },
                     l.uCup.takeIf { it.isNotBlank() && it != "0" }?.let { "$it CUP" }
@@ -87,6 +87,7 @@ fun ticketLineas(context: Context, cliente: String, productos: String, lineas: L
                     l.cup.takeIf { it != "0" }?.let { "$it CUP" }
                 ).joinToString(" · ")
                 add("   Total: $total" + if (l.especial) "  (precio especial)" else "")
+                if (idx < lineas.lastIndex) add("")
             }
         }
         add(sep)
