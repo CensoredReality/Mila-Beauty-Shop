@@ -17,12 +17,14 @@ fun AjustesDialog(onClose: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
     val secure = (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
     var lock by remember { mutableStateOf(prefs.getBoolean("lock", false)) }
+    var privacy by remember { mutableStateOf(prefs.getBoolean("privacy", false)) }
+    var pedirPrivacidad by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Ajustes y seguridad") },
+        title = { Text("Seguridad y privacidad") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Pedir el bloqueo del teléfono al abrir")
@@ -34,9 +36,50 @@ fun AjustesDialog(onClose: () -> Unit) {
                         enabled = secure
                     )
                 }
-                if (!secure) Text("Primero pon un PIN, patrón o huella en tu teléfono.", fontSize = 12.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Modo privacidad")
+                        Text("Oculta ventas, cierre, tarjetas y notas cuando el cliente mire la pantalla.", fontSize = 12.sp)
+                    }
+                    Switch(
+                        checked = privacy && secure,
+                        onCheckedChange = { on ->
+                            if (on) pedirPrivacidad = true
+                            else {
+                                privacy = false
+                                prefs.edit().putBoolean("privacy", false).apply()
+                                Privacidad.oculto = false
+                            }
+                        },
+                        enabled = secure
+                    )
+                }
+                if (!secure) Text("Para estas opciones, primero pon un PIN, patrón o huella en tu teléfono.", fontSize = 12.sp)
             }
         },
         confirmButton = { TextButton(onClose) { Text("Cerrar") } }
+    )
+
+    if (pedirPrivacidad) AlertDialog(
+        onDismissRequest = { pedirPrivacidad = false },
+        title = { Text("¿Activar modo privacidad?") },
+        text = {
+            Text(
+                "Qué hace: oculta en la pantalla las ventas, el cierre de caja, las tarjetas y las notas, " +
+                "para que el cliente no las vea.\n\n" +
+                "Cómo salir: toca el ojo que aparece arriba al centro y responde SÍ.\n\n" +
+                "Si lo activas, la pantalla se oculta de inmediato."
+            )
+        },
+        confirmButton = {
+            TextButton({
+                privacy = true
+                prefs.edit().putBoolean("privacy", true).apply()
+                Privacidad.oculto = true
+                pedirPrivacidad = false
+                onClose()
+            }) { Text("Activar") }
+        },
+        dismissButton = { TextButton({ pedirPrivacidad = false }) { Text("Volver atrás") } }
     )
 }
