@@ -178,7 +178,6 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     var showTasa by remember { mutableStateOf(false) }
     var showMetricas by remember { mutableStateOf(false) }
     var exitoVisible by remember { mutableStateOf(false) }
-    if (exitoVisible) ExitoVenta { exitoVisible = false }
     if (showMetricas) MetricasDialog(sales) { showMetricas = false }
     if (showTasa) HistorialTasaDialog { showTasa = false }
     if (showInfo) InfoNegocioDialog { showInfo = false }
@@ -293,4 +292,6 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     }
     }
 
+    // La animación de venta exitosa va encima de toda la pantalla
+    if (exitoVisible) ExitoVenta { exitoVisible = false }
 }
