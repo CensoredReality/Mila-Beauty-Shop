@@ -39,7 +39,7 @@ fun AjustesDialog(onClose: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Modo privacidad")
-                        Text("Oculta ventas, cierre, tarjetas y notas cuando el cliente mire la pantalla.", fontSize = 12.sp)
+                        Text("Cubre con un velo las ventas, el cierre, las tarjetas y las notas.", fontSize = 12.sp)
                     }
                     Switch(
                         checked = privacy && secure,
@@ -49,6 +49,7 @@ fun AjustesDialog(onClose: () -> Unit) {
                                 privacy = false
                                 prefs.edit().putBoolean("privacy", false).apply()
                                 Privacidad.oculto = false
+                                Privacidad.velado = false
                             }
                         },
                         enabled = secure
@@ -65,10 +66,11 @@ fun AjustesDialog(onClose: () -> Unit) {
         title = { Text("¿Activar modo privacidad?") },
         text = {
             Text(
-                "Qué hace: oculta en la pantalla las ventas, el cierre de caja, las tarjetas y las notas, " +
+                "Qué hace: cubre con un velo las ventas, el cierre de caja, las tarjetas y las notas, " +
                 "para que el cliente no las vea.\n\n" +
-                "Cómo salir: toca el ojo que aparece arriba al centro y responde SÍ.\n\n" +
-                "Si lo activas, la pantalla se oculta de inmediato."
+                "Usar la app: sigues pudiendo usar todo con normalidad.\n\n" +
+                "Mostrar u ocultar: toca el ojo que aparece arriba al centro.\n\n" +
+                "Para quitar el modo: apágalo aquí."
             )
         },
         confirmButton = {
@@ -76,6 +78,7 @@ fun AjustesDialog(onClose: () -> Unit) {
                 privacy = true
                 prefs.edit().putBoolean("privacy", true).apply()
                 Privacidad.oculto = true
+                Privacidad.velado = true
                 pedirPrivacidad = false
                 onClose()
             }) { Text("Activar") }
