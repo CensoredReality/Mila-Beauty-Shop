@@ -16,13 +16,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-data class TicketLinea(val nombre: String, val cant: Int, val usd: String, val cup: String, val especial: Boolean)
+data class TicketLinea(val nombre: String, val cant: Int, val usd: String, val cup: String, val especial: Boolean,
+                       val uUsd: String = "", val uCup: String = "")
 
 fun parseLineas(json: String): List<TicketLinea> = runCatching {
     val a = JSONArray(json)
     (0 until a.length()).map {
         val o = a.getJSONObject(it)
-        TicketLinea(o.getString("name"), o.getInt("qty"), o.getString("usd"), o.getString("cup"), o.optBoolean("especial"))
+        TicketLinea(o.getString("name"), o.getInt("qty"), o.getString("usd"), o.getString("cup"), o.optBoolean("especial"),
+            o.optString("uUsd"), o.optString("uCup"))
     }
 }.getOrDefault(emptyList())
 
@@ -74,12 +76,17 @@ fun ticketLineas(context: Context, cliente: String, productos: String, lineas: L
             if (productos.isNotBlank()) add("Detalle: $productos")
         } else {
             lineas.forEach { l ->
+                val valor = listOfNotNull(
+                    l.uUsd.takeIf { it.isNotBlank() && it != "0" }?.let { "$it USD" },
+                    l.uCup.takeIf { it.isNotBlank() && it != "0" }?.let { "$it CUP" }
+                ).joinToString(" · ")
+                add(if (valor.isNotEmpty()) "${l.nombre} — valor: $valor" else l.nombre)
                 add("${l.cant} x ${l.nombre}")
-                val precios = listOfNotNull(
+                val total = listOfNotNull(
                     l.usd.takeIf { it != "0" }?.let { "$it USD" },
                     l.cup.takeIf { it != "0" }?.let { "$it CUP" }
                 ).joinToString(" · ")
-                add("   $precios" + if (l.especial) "  (precio especial)" else "")
+                add("   Total: $total" + if (l.especial) "  (precio especial)" else "")
             }
         }
         add(sep)
