@@ -177,6 +177,8 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     var showAjustes by remember { mutableStateOf(false) }
     var showTasa by remember { mutableStateOf(false) }
     var showMetricas by remember { mutableStateOf(false) }
+    var exitoVisible by remember { mutableStateOf(false) }
+    if (exitoVisible) ExitoVenta { exitoVisible = false }
     if (showMetricas) MetricasDialog(sales) { showMetricas = false }
     if (showTasa) HistorialTasaDialog { showTasa = false }
     if (showInfo) InfoNegocioDialog { showInfo = false }
@@ -276,7 +278,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         }
 
         var suggestFor by remember { mutableStateOf<LocalSale?>(null) }
-        if (showSale) NuevaVenta(rate, { showSale = false }) { saveSales(listOf(it) + sales); showSale = false; suggestFor = it }
+        if (showSale) NuevaVenta(rate, { showSale = false }) { saveSales(listOf(it) + sales); showSale = false; suggestFor = it; exitoVisible = true }
         suggestFor?.let { sale -> SugerirProductos(sale) { suggestFor = null } }
 
         if (showExtrasSheet) {
