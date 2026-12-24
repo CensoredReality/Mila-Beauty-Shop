@@ -4,9 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.graphics.pdf.PdfDocument
 import android.util.Base64
 import androidx.core.content.FileProvider
 import org.json.JSONArray
@@ -110,43 +111,37 @@ fun compartirTicketTexto(context: Context, lines: List<String>) {
     runCatching { context.startActivity(Intent.createChooser(send, "Enviar ticket")) }
 }
 
-/** PDF del ticket: logo arriba, texto en medio y mapa de ubicación abajo (si están configurados) */
-fun compartirTicketPdf(context: Context, lines: List<String>) {
+/** Imagen del ticket (PNG): logo arriba y texto. Se comparte como foto */
+fun compartirTicketImagen(context: Context, lines: List<String>) {
     val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
     val logo = prefs.getString("biz_logo", "")?.takeIf { it.isNotBlank() }?.let { base64ABitmap(it) }
-    val mapa = prefs.getString("biz_map", "")?.takeIf { it.isNotBlank() }?.let { base64ABitmap(it) }
+    val ancho = 600
+    val margen = 28f
+    val linea = 30f
     val rows = lines.flatMap { it.chunked(46).ifEmpty { listOf("") } }
 
-    val logoW = logo?.let { minOf(120f, 90f * it.width / it.height) } ?: 0f
-    val logoH = logo?.let { logoW * it.height / it.width } ?: 0f
-    val mapW = if (mapa != null) 260f else 0f
-    val mapH = mapa?.let { minOf(220f, mapW * it.height / it.width) } ?: 0f
-    val altura = (20f + (if (logo != null) logoH + 10f else 0f) + rows.size * 15f +
-        (if (mapa != null) mapH + 20f else 0f) + 30f).toInt()
+    val logoH = logo?.let { minOf(160f, 240f * it.height / it.width) } ?: 0f
+    val logoW = logo?.let { logoH * it.width / it.height } ?: 0f
+    val alto = (margen + (if (logo != null) logoH + 20f else 0f) + rows.size * linea +
+        margen).toInt()
 
-    val pdf = PdfDocument()
-    val paint = Paint().apply { typeface = Typeface.MONOSPACE; textSize = 10f; isAntiAlias = true }
-    val page = pdf.startPage(PdfDocument.PageInfo.Builder(300, altura, 1).create())
-    val canvas = page.canvas
-    var y = 20f
+    val bmp = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    canvas.drawColor(Color.WHITE)
+    val paint = Paint().apply { typeface = Typeface.MONOSPACE; textSize = 20f; isAntiAlias = true; color = Color.BLACK }
+    var y = margen
     if (logo != null) {
         val escalado = Bitmap.createScaledBitmap(logo, logoW.toInt(), logoH.toInt(), true)
-        canvas.drawBitmap(escalado, (300f - logoW) / 2f, y, null)
-        y += logoH + 10f
+        canvas.drawBitmap(escalado, (ancho - logoW) / 2f, y, null)
+        y += logoH + 20f
     }
-    rows.forEach { canvas.drawText(it, 14f, y + 11f, paint); y += 15f }
-    if (mapa != null) {
-        val escalado = Bitmap.createScaledBitmap(mapa, mapW.toInt(), mapH.toInt(), true)
-        canvas.drawBitmap(escalado, 20f, y + 10f, null)
-    }
-    pdf.finishPage(page)
+    rows.forEach { canvas.drawText(it, margen, y + 22f, paint); y += linea }
 
     val dir = File(context.cacheDir, "tickets").apply { mkdirs() }
-    val file = File(dir, "ticket-${System.currentTimeMillis()}.pdf")
-    file.outputStream().use { pdf.writeTo(it) }
-    pdf.close()
+    val file = File(dir, "ticket-${System.currentTimeMillis()}.png")
+    file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     val uri = FileProvider.getUriForFile(context, "com.minegociobelleza.files", file)
-    val send = Intent(Intent.ACTION_SEND).setType("application/pdf")
+    val send = Intent(Intent.ACTION_SEND).setType("image/png")
         .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     runCatching { context.startActivity(Intent.createChooser(send, "Enviar ticket")) }
 }
