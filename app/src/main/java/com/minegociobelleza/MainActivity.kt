@@ -156,7 +156,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         scope.launch { db.sales().replaceAll(newList); VentasWidget.actualizar(context) }
     }
 
-    fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply() }
+    fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply(); registrarTasa(prefs, newRate) }
     fun updateRounding(step: Int) { roundingStep = step; prefs.edit().putInt("rounding", step).apply() }
 
     // "Atrás" vuelve a Inicio antes de salir
@@ -175,6 +175,8 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     }
     var showInfo by remember { mutableStateOf(false) }
     var showAjustes by remember { mutableStateOf(false) }
+    var showTasa by remember { mutableStateOf(false) }
+    if (showTasa) HistorialTasaDialog { showTasa = false }
     if (showInfo) InfoNegocioDialog { showInfo = false }
     if (showAjustes) AjustesDialog { showAjustes = false }
     fun goTo(tab: Int, action: String?) {
@@ -198,6 +200,9 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 NavigationDrawerItem(label = { Text("Exportar ventas (Excel)") }, selected = false,
                     icon = { Icon(Icons.Default.Share, null) },
                     onClick = { drawerScope.launch { drawerState.close() }; exportarVentasCsv(context, sales) })
+                NavigationDrawerItem(label = { Text("Historial de la tasa") }, selected = false,
+                    icon = { Icon(Icons.Default.Info, null) },
+                    onClick = { drawerScope.launch { drawerState.close() }; showTasa = true })
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 NavigationDrawerItem(label = { Text("Herramientas") }, selected = false,
                     icon = { Icon(Icons.Default.Calculate, null) },
