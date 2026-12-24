@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="atajo_nueva_venta">Nueva venta</string>
+    <string name="atajo_cierre">Cierre de caja</string>
+    <string name="atajo_pedidos">Pedidos pendientes</string>
+</resources>
