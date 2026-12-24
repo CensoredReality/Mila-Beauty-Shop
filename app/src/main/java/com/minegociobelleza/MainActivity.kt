@@ -185,7 +185,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     }
 
     fun saveSales(newList: List<LocalSale>) {
-        scope.launch { db.sales().replaceAll(newList) }
+        scope.launch { db.sales().replaceAll(newList); VentasWidget.actualizar(context) }
     }
 
     fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply() }
@@ -197,6 +197,14 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
     var menuAction by remember { mutableStateOf<String?>(null) }
+    // Acceso directo o widget: abre directamente la acción pedida
+    LaunchedEffect(Unit) {
+        when ((context as? android.app.Activity)?.intent?.getStringExtra("accion")) {
+            "nueva_venta" -> showSale = true
+            "cierre" -> { selectedTab = 2; menuAction = "cierre" }
+            "pedidos" -> { selectedTab = 2; menuAction = "pedidos" }
+        }
+    }
     var showInfo by remember { mutableStateOf(false) }
     var showAjustes by remember { mutableStateOf(false) }
     if (showInfo) InfoNegocioDialog { showInfo = false }
