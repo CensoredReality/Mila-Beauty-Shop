@@ -376,6 +376,7 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsTab(
     rate: BigDecimal,
