@@ -162,6 +162,7 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
                     runCatching { context.startActivity(Intent.createChooser(send, "Enviar info del negocio")) }
                 }, Modifier.fillMaxWidth()) { Text("Enviar por WhatsApp") }
                 TextButton(onClose, Modifier.fillMaxWidth()) { Text("Cerrar sin guardar") }
+                Spacer(Modifier.height(120.dp))
             }
         }
     }
