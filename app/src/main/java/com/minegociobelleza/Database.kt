@@ -40,6 +40,30 @@ abstract class SaleDao {
         clear()
         insertAll(list)
     }
+
+    @Transaction
+    open suspend fun applyChanges(previous: List<LocalSale>, updated: List<LocalSale>) {
+        val merged = mergeSalesChanges(previous, updated, all())
+        clear()
+        insertAll(merged)
+    }
+}
+
+internal fun mergeSalesChanges(
+    previous: List<LocalSale>,
+    updated: List<LocalSale>,
+    current: List<LocalSale>
+): List<LocalSale> {
+    val previousById = previous.associateBy { it.id }
+    val updatedById = updated.associateBy { it.id }
+    val merged = current
+        .filter { it.id !in previousById || it.id in updatedById }
+        .associateByTo(linkedMapOf()) { it.id }
+
+    updated.forEach { sale ->
+        if (previousById[sale.id] != sale) merged[sale.id] = sale
+    }
+    return merged.values.toList()
 }
 
 /** Versión 2 -> 3: marca las ventas mayoristas. Las anteriores quedan como regulares */

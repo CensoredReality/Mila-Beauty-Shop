@@ -143,7 +143,12 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                                     fontSize = 13.sp
                                 )
                                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                                    TextButton({ scope.launch { db.pedidos().delete(p.id) } }) { Text("Borrar") }
+                                    TextButton({
+                                        scope.launch {
+                                            db.pedidos().delete(p.id)
+                                            VentasWidget.actualizar(context)
+                                        }
+                                    }) { Text("Borrar") }
                                     Button({ onCobrar(p) }) { Text("Cobrar") }
                                 }
                             }
@@ -155,7 +160,10 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
     }
 
     if (nuevo) PedidoForm(rate, onDismiss = { nuevo = false }) { pedido ->
-        scope.launch { db.pedidos().save(pedido) }
+        scope.launch {
+            db.pedidos().save(pedido)
+            VentasWidget.actualizar(context)
+        }
         nuevo = false
     }
 }

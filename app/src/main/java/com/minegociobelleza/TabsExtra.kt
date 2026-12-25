@@ -176,21 +176,24 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                             val id = System.currentTimeMillis()
                             val cleanTitle = title.trim()
                             val triggerAt = selectedCal.timeInMillis
-                            AlarmHelper.schedule(context, id, cleanTitle, category, triggerAt)
-                            onSave(
-                                listOf(
-                                    LocalReminder(
-                                        id = id,
-                                        title = cleanTitle,
-                                        category = category,
-                                        whenText = whenLabel,
-                                        isDone = false,
-                                        triggerAtMillis = triggerAt
-                                    )
-                                ) + reminders
-                            )
-                            title = ""
-                            Toast.makeText(context, "Alarma programada para $whenLabel", Toast.LENGTH_SHORT).show()
+                            if (AlarmHelper.schedule(context, id, cleanTitle, category, triggerAt)) {
+                                onSave(
+                                    listOf(
+                                        LocalReminder(
+                                            id = id,
+                                            title = cleanTitle,
+                                            category = category,
+                                            whenText = whenLabel,
+                                            isDone = false,
+                                            triggerAtMillis = triggerAt
+                                        )
+                                    ) + reminders
+                                )
+                                title = ""
+                                Toast.makeText(context, "Alarma programada para $whenLabel", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Elige una fecha y hora futuras.", Toast.LENGTH_LONG).show()
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth()

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -140,10 +141,15 @@ fun TarjetasTab() {
     }
 
     open?.let { t ->
-        Dialog({ open = null }, DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog({ open = null }, DialogProperties(
+            usePlatformDefaultWidth = false,
+            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+        )) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect { window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = 1f } } }
-            Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).padding(20.dp),
+            Column(Modifier.fillMaxSize()
+                .then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)
+                .background(Color.White).verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val bmp = remember(t.qr) { runCatching { Base64.decode(t.qr, Base64.NO_WRAP).let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }.getOrNull() }
                 if (bmp != null) Image(bmp, "Código QR", Modifier.fillMaxWidth().heightIn(max = 420.dp))

@@ -30,18 +30,22 @@ private fun usdOf(s: LocalSale) = if (s.paidUsd.isEmpty() && s.paidCup.isEmpty()
 
 /** Lo que entró de verdad en cada moneda */
 fun cobrado(list: List<LocalSale>): String {
-    val usd = list.fold(BigDecimal.ZERO) { a, s -> a.add(usdOf(s)) }
-    val cup = list.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.paidCup)).subtract(num(s.vueltoCup)) }
-    val others = list.filter { it.otherAmt.isNotEmpty() }.groupBy { it.otherCur }.map { (cur, l) ->
+    val paid = list.filter { it.isPaid }
+    val usd = paid.fold(BigDecimal.ZERO) { a, s -> a.add(usdOf(s)) }
+    val cup = paid.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.paidCup)).subtract(num(s.vueltoCup)) }
+    val others = paid.filter { it.otherAmt.isNotEmpty() }.groupBy { it.otherCur }.map { (cur, l) ->
         " + ${plain(l.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.otherAmt)) })} $cur"
     }.joinToString("")
     val sign = if (cup.signum() < 0) "−" else "+"
     return "${plain(usd)} USD $sign ${plain(cup.abs())} CUP$others"
 }
 
+fun detalleCobro(sale: LocalSale): String =
+    if (sale.isPaid) cobrado(listOf(sale)) else "Pendiente · ${plain(num(sale.amountUsd))} USD"
+
 /** Total en USD, con la tasa que había al hacer cada venta */
 fun equivalente(list: List<LocalSale>): String =
-    "≈ ${plain(list.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.amountUsd)) })} USD en total"
+    "≈ ${plain(list.filter { it.isPaid }.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.amountUsd)) })} USD en total"
 
 @Composable
 fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = null, onSave: (LocalSale) -> Unit) {
@@ -128,8 +132,13 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     if (catalogOpen) SelectorCatalogo(rate, wholesale, { catalogOpen = false }) { names, usdAmt, cupAmt, _, lj ->
         product = names
         lineasJson = lj
-        if (usdAmt.isNotEmpty()) usdText = usdAmt
-        if (cupAmt.isNotEmpty()) cupText = cupAmt
+        if (mode == "Mixto") {
+            usdText = ""
+            cupText = ""
+        } else {
+            if (usdAmt.isNotEmpty()) usdText = usdAmt
+            if (cupAmt.isNotEmpty()) cupText = cupAmt
+        }
         catalogOpen = false
     }
 
@@ -140,8 +149,17 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     listOf("USD", "CUP", "Mixto", "Otra").forEach { m ->
-                        FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m) })
+                        FilterChip(selected = mode == m, onClick = {
+                            if (m == "Mixto" && mode != "Mixto") {
+                                usdText = ""
+                                cupText = ""
+                            }
+                            mode = m
+                        }, label = { Text(m) })
                     }
+                }
+                if (mode == "Mixto") {
+                    Text("En modo mixto, introduce cuánto se paga en cada moneda; los precios del catálogo no se copian automáticamente.")
                 }
                 if (otra) {
                     OutlinedTextField(cur, { cur = it.uppercase().take(8) }, label = { Text("Moneda (EUR, MLC...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())

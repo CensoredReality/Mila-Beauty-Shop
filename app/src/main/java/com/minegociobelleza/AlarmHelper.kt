@@ -34,8 +34,8 @@ object AlarmHelper {
         }
     }
 
-    fun schedule(context: Context, id: Long, title: String, category: String, triggerAtMillis: Long) {
-        if (triggerAtMillis <= System.currentTimeMillis()) return
+    fun schedule(context: Context, id: Long, title: String, category: String, triggerAtMillis: Long): Boolean {
+        if (triggerAtMillis <= System.currentTimeMillis()) return false
         ensureChannel(context)
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
@@ -58,6 +58,7 @@ object AlarmHelper {
         } catch (_: SecurityException) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
         }
+        return true
     }
 
     fun cancel(context: Context, id: Long) {

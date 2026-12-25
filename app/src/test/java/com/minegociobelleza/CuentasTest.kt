@@ -53,6 +53,13 @@ class CuentasTest {
         assertEquals("7.5 USD + 0 CUP", t)
     }
 
+    @Test fun venta_pendiente_no_se_cuenta_como_cobro() {
+        val pendiente = venta(usd = "7.5").copy(isPaid = false)
+        assertEquals("0 USD + 0 CUP", cobrado(listOf(pendiente)))
+        assertEquals("Pendiente · 7.5 USD", detalleCobro(pendiente))
+        assertEquals("≈ 0 USD en total", equivalente(listOf(pendiente)))
+    }
+
     @Test fun vuelto_en_cup_se_resta_del_total_cup() {
         // Pagó 20 USD y 4000 CUP; le devolvieron 4000 CUP
         val t = cobrado(listOf(venta(usdPagado = "20", cupPagado = "4000", vuelto = "4000")))
@@ -85,5 +92,17 @@ class CuentasTest {
     @Test fun cierre_sin_ventas_no_falla() {
         val texto = cierreTexto(emptyList())
         assertTrue(texto, texto.contains("Ventas: 0"))
+    }
+
+    @Test fun mutaciones_concurrentes_preservan_cambios_en_ventas_distintas() {
+        val primera = venta(id = 1, usdPagado = "5")
+        val segunda = venta(id = 2, usdPagado = "8")
+        val base = listOf(primera, segunda)
+        val unaActualizada = base.map { if (it.id == 1L) it.copy(isPaid = false) else it }
+        val dosActualizada = mergeSalesChanges(base, unaActualizada, listOf(primera.copy(isPaid = false), segunda))
+        val final = mergeSalesChanges(base, base.map { if (it.id == 2L) it.copy(isPaid = false) else it }, dosActualizada)
+
+        assertEquals(false, final.single { it.id == 1L }.isPaid)
+        assertEquals(false, final.single { it.id == 2L }.isPaid)
     }
 }

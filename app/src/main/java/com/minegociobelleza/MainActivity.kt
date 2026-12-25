@@ -198,7 +198,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     }
 
     fun saveSales(newList: List<LocalSale>) {
-        scope.launch { db.sales().replaceAll(newList); VentasWidget.actualizar(context) }
+        scope.launch { db.sales().applyChanges(sales, newList); VentasWidget.actualizar(context) }
     }
 
     fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply(); registrarTasa(prefs, newRate) }

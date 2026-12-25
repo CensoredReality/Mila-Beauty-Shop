@@ -105,7 +105,7 @@ fun VentasTab(
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("¿Borrar esta venta?") },
-            text = { Text("${sale.client} · ${sale.product}\n${cobrado(listOf(sale))}") },
+            text = { Text("${sale.client} · ${sale.product}\n${detalleCobro(sale)}") },
             confirmButton = { TextButton({ onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Borrar") } },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
         )
@@ -138,6 +138,7 @@ fun VentasTab(
             pscope.launch {
                 db.sales().insertAll(listOf(sale))
                 db.pedidos().delete(pedido.id)
+                VentasWidget.actualizar(pctx)
             }
             cobrando = null
         }
@@ -226,7 +227,7 @@ fun VentasTab(
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text("${sale.client} · ${sale.product}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                                     Text(
-                                                        cobrado(listOf(sale)),
+                                                        detalleCobro(sale),
                                                         fontSize = 12.sp,
                                                         color = if (sale.isPaid) MaterialTheme.colorScheme.secondary else Color(0xFFB3261E)
                                                     )
@@ -294,7 +295,7 @@ fun VentasTab(
                                 }
                                 Text("${sale.client} · ${sale.product}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                 Text(
-                                    "${cobrado(listOf(sale))} · ${sale.dateKey}",
+                                    "${detalleCobro(sale)} · ${sale.dateKey}",
                                     fontSize = 12.sp,
                                     color = if (sale.isPaid) MaterialTheme.colorScheme.secondary else Color(0xFFB3261E)
                                 )
