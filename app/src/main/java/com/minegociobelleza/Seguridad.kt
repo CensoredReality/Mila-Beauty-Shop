@@ -3,7 +3,9 @@ package com.minegociobelleza
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.SystemClock
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +26,19 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import java.math.BigDecimal
+
+/** Bloquea o permite capturas y grabación de pantalla en toda la app */
+fun aplicarBloqueoCapturas(context: Context, bloquear: Boolean) {
+    var c = context
+    while (c is ContextWrapper) {
+        if (c is Activity) {
+            if (bloquear) c.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            else c.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            return
+        }
+        c = c.baseContext
+    }
+}
 
 /** Se mantiene mientras la app siga abierta */
 private object Candado {
@@ -64,18 +79,19 @@ fun Puerta(splashActivo: Boolean = false, content: @Composable () -> Unit) {
         if (intent != null) unlock.launch(intent)
     }
 
-    // Se vuelve a bloquear si pasas más de un minuto fuera
+    // Se vuelve a bloquear si pasas fuera el tiempo elegido en Ajustes (un minuto si no se eligió)
     val activity = context as ComponentActivity
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && !activity.isChangingConfigurations) {
                 Candado.leftAt = SystemClock.elapsedRealtime()
             }
-            if (event == Lifecycle.Event.ON_START && Candado.leftAt > 0 &&
-                SystemClock.elapsedRealtime() - Candado.leftAt > 60_000 && mustLock()
-            ) {
-                Candado.open = false
-                locked = true
+            if (event == Lifecycle.Event.ON_START && Candado.leftAt > 0 && mustLock()) {
+                val espera = prefs.getInt("lock_timeout", 60) * 1000L
+                if (SystemClock.elapsedRealtime() - Candado.leftAt > espera) {
+                    Candado.open = false
+                    locked = true
+                }
             }
         }
         activity.lifecycle.addObserver(observer)

@@ -1,6 +1,7 @@
 package com.minegociobelleza
 
-import android.util.Base64
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import org.json.JSONObject
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -11,8 +12,11 @@ import javax.crypto.spec.SecretKeySpec
 
 /** Cifrado AES-256 con una clave derivada de la contraseña (PBKDF2). Sin la contraseña no se puede abrir */
 
-private fun b64(x: ByteArray): String = Base64.encodeToString(x, Base64.NO_WRAP)
-private fun unb64(x: String): ByteArray = Base64.decode(x, Base64.NO_WRAP)
+@OptIn(ExperimentalEncodingApi::class)
+private fun b64(x: ByteArray): String = Base64.encode(x)
+
+@OptIn(ExperimentalEncodingApi::class)
+private fun unb64(x: String): ByteArray = Base64.decode(x)
 
 private fun clave(password: String, salt: ByteArray): SecretKeySpec {
     val spec = PBEKeySpec(password.toCharArray(), salt, 120_000, 256)

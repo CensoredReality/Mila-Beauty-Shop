@@ -100,9 +100,10 @@ fun SplashVendi(
     // Sonido de la entrada: dura lo mismo que la animación (2,10 s).
     // El audio está guardado en partes de texto; aquí se arma y se reproduce.
     // Se corta al saltar la pantalla o al terminar, porque este bloque se libera.
+    // Si los sonidos están apagados en Ajustes, no se reproduce.
     val contexto = LocalContext.current
     DisposableEffect(Unit) {
-        val sonido = runCatching {
+        val sonido = if (!Sonidos.activo(contexto, Sonidos.CLAVE_ENTRADA)) null else runCatching {
             val texto = StringBuilder()
             for (id in PARTES_SONIDO) {
                 texto.append(contexto.resources.openRawResource(id).bufferedReader().use { it.readText() })
@@ -169,7 +170,7 @@ fun SplashVendi(
         // Paso 1: destello de luz concéntrico que sale del centro
         if (t < 0.85f) {
             for (i in 0..2) {
-                val q = svOutCubic(svTramo(0f, 0.85f, t) * 1.15f - i * 0.2f)
+                val q = svOutCubic(svTramo(0f, 0.85f, t) * 1.15f - i * 20f / 100f)
                 if (q > 0f && q < 1f) {
                     val radio = (54f + 130f * q) * u
                     val alfa = sin(PI * q).toFloat() * 0.28f * (1f - 0.3f * i)

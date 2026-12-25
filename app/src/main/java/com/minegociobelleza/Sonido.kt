@@ -8,6 +8,22 @@ import android.os.Vibrator
 import android.os.VibrationAttributes
 import android.os.VibratorManager
 
+/**
+ * Interruptores de sonido. El interruptor general manda sobre todos los sonidos.
+ * Para un sonido nuevo: agrega su clave aquí y su fila en Ajustes.
+ */
+object Sonidos {
+    const val CLAVE_GENERAL = "sonidos"
+    const val CLAVE_ENTRADA = "sonido_entrada"
+    const val CLAVE_VENTA = "sonido_venta"
+
+    /** Un sonido suena solo si el interruptor general y el suyo propio están encendidos */
+    fun activo(context: Context, clave: String): Boolean {
+        val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+        return prefs.getBoolean(CLAVE_GENERAL, true) && prefs.getBoolean(clave, true)
+    }
+}
+
 /** Vibración corta de confirmación al guardar una venta */
 fun vibrarOk(context: Context) = vibrar(context, longArrayOf(0, 60))
 
@@ -40,6 +56,7 @@ private fun vibrar(context: Context, patron: LongArray) {
 
 /** Sonido de impresora térmica al guardar una venta (archivo res/raw/ticket.mp3), a volumen moderado */
 fun sonidoLogro(context: Context) {
+    if (!Sonidos.activo(context, Sonidos.CLAVE_VENTA)) return
     runCatching {
         val reproductor = MediaPlayer.create(context, R.raw.ticket) ?: return@runCatching
         reproductor.setVolume(0.5f, 0.5f)
