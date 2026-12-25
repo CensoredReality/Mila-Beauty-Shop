@@ -9,7 +9,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -104,7 +103,7 @@ class MainActivity : ComponentActivity() {
                                 translationY = desplazamientoMenu.value.dp.toPx()
                             }
                     ) {
-                        Puerta {
+                        Puerta(splashActivo = mostrarSplash) {
                             BellezaMainApp(
                                 darkMode = darkMode,
                                 onToggleDarkMode = {
