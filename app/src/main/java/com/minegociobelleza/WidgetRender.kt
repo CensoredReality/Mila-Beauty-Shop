@@ -24,9 +24,6 @@ class DatosWidget(
     val letrasSemana: List<String>
 )
 
-private const val ANCHO = 720
-private const val ALTO = 300
-
 private fun texto(size: Float, color: Int, bold: Boolean = false, alinear: Paint.Align = Paint.Align.LEFT) =
     Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = size
@@ -54,23 +51,40 @@ private fun logoMini(c: Canvas, x: Float, y: Float, s: Float) {
     c.drawLine(b[0], b[1], d[0], d[1], v)
 }
 
-/** Dibuja el widget completo: cristal, aro de reparto USD/CUP, cifras y gráfica de la semana */
-fun dibujarWidget(d: DatosWidget): Bitmap {
-    val bmp = Bitmap.createBitmap(ANCHO, ALTO, Bitmap.Config.ARGB_8888)
+/** Dibuja el widget al tamaño real de la celda (wPx x hPx). El diseño se escala sin deformarse */
+fun dibujarWidget(d: DatosWidget, wPx: Int, hPx: Int): Bitmap {
+    val bmp = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
-    val w = ANCHO.toFloat()
-    val h = ALTO.toFloat()
-    val marco = RectF(0f, 0f, w, h)
+    val w = wPx.toFloat()
+    val h = hPx.toFloat()
+    // Diseño base de 720 x 300, escalado para llenar el widget y centrado
+    val s = minOf(w / 720f, h / 300f)
+    val ox = (w - 720f * s) / 2f
+    val oy = (h - 300f * s) / 2f
+    val radio = 48f * s
 
-    // Cuerpo de cristal: degradado verde + brillo superior
-    c.drawRoundRect(marco, 48f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    // Cuerpo de cristal: degradado verde + brillo superior (a tamaño completo)
+    c.drawRoundRect(RectF(0f, 0f, w, h), radio, radio, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = LinearGradient(0f, 0f, w, h,
             intArrayOf(0xFF176F60.toInt(), 0xFF0B2F28.toInt(), 0xFF071D19.toInt()), null, Shader.TileMode.CLAMP)
     })
-    c.drawRoundRect(marco, 48f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    c.drawRoundRect(RectF(0f, 0f, w, h), radio, radio, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = LinearGradient(0f, 0f, 0f, h * 0.55f,
             intArrayOf(0x33FFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
     })
+
+    c.save()
+    c.translate(ox, oy)
+    c.scale(s, s)
+    dibujarContenido(c, d)
+    c.restore()
+    return bmp
+}
+
+/** Contenido del widget en coordenadas del diseño base (720 x 300) */
+private fun dibujarContenido(c: Canvas, d: DatosWidget) {
+    val w = 720f
+    val h = 300f
 
     // Etiqueta superior y fecha
     c.drawRoundRect(RectF(40f, 34f, 250f, 84f), 25f, 25f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2AFFFFFF })
@@ -125,5 +139,4 @@ fun dibujarWidget(d: DatosWidget): Bitmap {
         c.drawText(d.letrasSemana.getOrElse(i) { "" }, x + ancho / 2, base + 24f,
             texto(18f, 0xAAFFFFFF.toInt(), false, Paint.Align.CENTER))
     }
-    return bmp
 }
