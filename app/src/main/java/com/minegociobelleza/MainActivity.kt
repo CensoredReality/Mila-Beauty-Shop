@@ -201,7 +201,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         scope.launch { db.sales().replaceAll(newList); VentasWidget.actualizar(context) }
     }
 
-    fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply(); registrarTasa(prefs, newRate) }
+    fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply(); registrarTasa(prefs, newRate); sonidoConfirmacion(context) }
     fun updateRounding(step: Int) { roundingStep = step; prefs.edit().putInt("rounding", step).apply() }
 
     // "Atrás" vuelve a Inicio antes de salir
@@ -315,7 +315,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
             when (selectedTab) {
                 0 -> HomeTab(rate, rateText, roundingStep, reminders.count { !it.isDone }, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
                 1 -> ToolsTab(rate, roundingStep, ::updateRounding)
-                2 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
+                2 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null }, onCobrado = { exitoVisible = true })
                 3 -> RemindersTab(reminders, ::saveReminders)
                 4 -> TarjetasTab()
             }
