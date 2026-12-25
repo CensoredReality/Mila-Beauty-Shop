@@ -50,6 +50,12 @@ import java.util.*
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Las capturas y grabaciones quedan bloqueadas salvo que se apaguen en Ajustes
+        aplicarBloqueoCapturas(
+            this,
+            getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+                .getBoolean("bloquear_capturas", true)
+        )
         setContent {
             val prefs = remember { getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
             var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
@@ -255,7 +261,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 NavigationDrawerItem(label = { Text("Info del negocio") }, selected = false,
                     icon = { Icon(Icons.Default.Store, null) },
                     onClick = { drawerScope.launch { drawerState.close() }; showInfo = true })
-                NavigationDrawerItem(label = { Text("Ajustes y seguridad") }, selected = false,
+                NavigationDrawerItem(label = { Text("Ajustes") }, selected = false,
                     icon = { Icon(Icons.Default.Settings, null) },
                     onClick = { drawerScope.launch { drawerState.close() }; showAjustes = true })
                 NavigationDrawerItem(label = { Text(if (darkMode) "Modo claro" else "Modo oscuro") }, selected = false,
