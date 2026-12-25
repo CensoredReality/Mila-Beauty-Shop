@@ -116,7 +116,6 @@ class MainActivity : ComponentActivity() {
                     }
                     if (mostrarSplash) {
                         SplashVendi(
-                            onFaseFinal = { revelarMenu = true },
                             onTerminar = {
                                 mostrarSplash = false
                                 revelarMenu = true
