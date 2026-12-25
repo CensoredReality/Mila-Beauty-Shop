@@ -84,6 +84,7 @@ fun SugerirProductos(sale: LocalSale, onDone: () -> Unit) {
                         db.products().save(p)
                         siguiente()
                     }
+                    sonidoConfirmacion(context)
                 },
                 enabled = hasPrice
             ) { Text("Agregar") }
