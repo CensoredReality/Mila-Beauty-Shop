@@ -40,6 +40,12 @@ private const val MS_CORTE = 1150f
 private fun clamp01(x: Float) = x.coerceIn(0f, 1f)
 private fun easeOut(x: Float) = 1f - (1f - clamp01(x)).pow(3)
 
+/** Empieza suave, acelera y termina suave: el anillo no da tirones al arrancar */
+private fun easeInOut(x: Float): Float {
+    val c = clamp01(x)
+    return if (c < 0.5f) 4f * c * c * c else 1f - (-2f * c + 2f).pow(3) / 2f
+}
+
 private class Particula(val angulo: Float, val velocidad: Float, val color: Color, val radio: Float)
 
 private fun generarParticulas(): List<Particula> {
@@ -73,7 +79,7 @@ fun ExitoVenta(onFinish: () -> Unit) {
     }
 
     val t = tiempo.value
-    val anillo = easeOut(t / MS_MOTOR)
+    val anillo = easeInOut(t / MS_MOTOR)
     val destello = exp(-((t - 1200f) / 120f).pow(2))
     val alargue = clamp01((t - MS_CORTE) / 260f)
     val textoAlpha = clamp01((t - 1450f) / 140f)
