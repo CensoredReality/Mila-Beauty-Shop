@@ -18,7 +18,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -171,8 +170,11 @@ fun NotasPanel() {
         fun guardar() {
             if (title.isNotBlank() || body.isNotBlank()) {
                 val changed = title != start.title || body != start.body || pinned != start.pinned
-                if (changed || !exists) scope.launch {
-                    db.notas().save(Nota(start.id, title.trim(), body, pinned, System.currentTimeMillis()))
+                if (changed || !exists) {
+                    scope.launch {
+                        db.notas().save(Nota(start.id, title.trim(), body, pinned, System.currentTimeMillis()))
+                    }
+                    sonidoConfirmacion(context)
                 }
             }
             editing = null
