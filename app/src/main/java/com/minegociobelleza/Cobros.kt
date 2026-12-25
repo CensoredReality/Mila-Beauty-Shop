@@ -119,7 +119,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         )
         return ticketLineas(
             ctx, client, product, parseLineas(lineasJson), pagos,
-            if (vuelto.signum() > 0) "${catalogMoney(vuelto)} CUP" else "",
+            "",
             if (usd.signum() > 0) catalogMoney(usd) else "",
             if (cup.signum() > 0) catalogMoney(cup) else ""
         )
@@ -166,7 +166,6 @@ if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
                 if (otra && !valid) Text("Completa todos los datos para guardar.")
                 if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.")
                 if (mode != "CUP") {
-                    monto(change, "Vuelto en CUP (opcional)") { change = it }
                     if (!changeOk) Text("El vuelto es mayor que el pago.")
                 }
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
