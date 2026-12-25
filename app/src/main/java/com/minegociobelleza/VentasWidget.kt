@@ -6,13 +6,17 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.widget.RemoteViews
+import kotlinx.coroutines.runBlocking
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.runBlocking
 
-/** Widget de inicio: muestra lo cobrado hoy. Al tocarlo abre una nueva venta */
+/** Widget de inicio: dibujado a medida con lo cobrado hoy, la semana y tres accesos rápidos */
 class VentasWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -23,33 +27,96 @@ class VentasWidget : AppWidgetProvider() {
     }
 
     companion object {
-        /** Se llama cuando cambian las ventas, para que el widget se actualice */
+        /** Se llama cuando cambian las ventas o los pedidos */
         fun actualizar(context: Context) {
             Thread { pintar(context, null) }.start()
         }
 
         private fun pintar(context: Context, ids: IntArray?) {
             val manager = AppWidgetManager.getInstance(context)
-            val hoy = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-            val ventas = runCatching {
-                runBlocking { AppDatabase.get(context).sales().all() }.filter { it.dateKey == hoy && it.isPaid }
-            }.getOrDefault(emptyList())
-            val total = if (ventas.isEmpty()) "Sin ventas hoy" else cobrado(ventas)
             val todos = ids ?: manager.getAppWidgetIds(ComponentName(context, VentasWidget::class.java))
-            todos.forEach { manager.updateAppWidget(it, vista(context, total, ventas.size)) }
+            if (todos.isEmpty()) return
+            val bmp = dibujarWidget(recopilar(context))
+            todos.forEach { manager.updateAppWidget(it, vista(context, bmp)) }
         }
 
-        private fun vista(context: Context, total: String, cantidad: Int): RemoteViews {
-            val v = RemoteViews(context.packageName, R.layout.widget_ventas)
-            v.setTextViewText(R.id.w_total, total)
-            v.setTextViewText(R.id.w_ventas, "$cantidad ${if (cantidad == 1) "venta" else "ventas"} hoy")
-            val intent = Intent(context, MainActivity::class.java)
-                .putExtra("accion", "nueva_venta")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            val pi = PendingIntent.getActivity(
-                context, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        private fun recopilar(context: Context): DatosWidget {
+            val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+            val tasa = MoneyHelper.parse(prefs.getString("rate", "") ?: "") ?: BigDecimal.ZERO
+            val db = AppDatabase.get(context)
+            val todas = runCatching { runBlocking { db.sales().all() } }.getOrDefault(emptyList())
+            val pedidos = runCatching { runBlocking { db.pedidos().all() }.size }.getOrDefault(0)
+            val pagadas = todas.filter { it.isPaid }
+
+            // USD y CUP (neto de vuelto) de una venta; las antiguas solo tienen el total en USD
+            fun usdDe(s: LocalSale): BigDecimal {
+                val antigua = s.paidUsd.isEmpty() && s.paidCup.isEmpty() && s.otherAmt.isEmpty()
+                return if (antigua) MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO
+                else MoneyHelper.parse(s.paidUsd) ?: BigDecimal.ZERO
+            }
+            fun cupDe(s: LocalSale): BigDecimal {
+                val antigua = s.paidUsd.isEmpty() && s.paidCup.isEmpty() && s.otherAmt.isEmpty()
+                if (antigua) return BigDecimal.ZERO
+                return (MoneyHelper.parse(s.paidCup) ?: BigDecimal.ZERO)
+                    .subtract(MoneyHelper.parse(s.vueltoCup) ?: BigDecimal.ZERO)
+            }
+            fun aUsd(cup: BigDecimal): BigDecimal =
+                if (tasa.signum() > 0) cup.divide(tasa, 4, RoundingMode.HALF_UP) else BigDecimal.ZERO
+
+            val fmtKey = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val hoy = fmtKey.format(Date())
+            val hoyV = pagadas.filter { it.dateKey == hoy }
+            val usdHoy = hoyV.fold(BigDecimal.ZERO) { a, s -> a.add(usdDe(s)) }
+            val cupHoy = hoyV.fold(BigDecimal.ZERO) { a, s -> a.add(cupDe(s)) }
+            val totalHoy = usdHoy.add(aUsd(cupHoy))
+            val parteUsd = if (totalHoy.signum() > 0) usdHoy.divide(totalHoy, 4, RoundingMode.HALF_UP).toFloat() else 0f
+
+            // Últimos 7 días (en USD equivalentes)
+            val cal = Calendar.getInstance()
+            val dias = (6 downTo 0).map { diff ->
+                Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -diff) }
+            }
+            val claves = dias.map { fmtKey.format(it.time) }
+            val semana = claves.map { k ->
+                pagadas.filter { it.dateKey == k }
+                    .fold(BigDecimal.ZERO) { a, s -> a.add(usdDe(s)).add(aUsd(cupDe(s))) }.toFloat()
+            }
+            val letras = dias.map {
+                SimpleDateFormat("EEE", Locale("es")).format(it.time).take(1).uppercase()
+            }
+
+            val fecha = SimpleDateFormat("EEE d MMM", Locale("es")).format(cal.time).replace(".", "")
+            val ultima = hoyV.maxByOrNull { it.id }?.let { SimpleDateFormat("HH:mm", Locale.US).format(Date(it.id)) } ?: "—"
+
+            return DatosWidget(
+                hayVentas = hoyV.isNotEmpty(),
+                fecha = fecha,
+                textoUsd = "${catalogMoney(usdHoy)} USD",
+                textoCup = if (cupHoy.signum() > 0) "+ ${catalogMoney(cupHoy)} CUP" else "",
+                ventas = hoyV.size,
+                ultima = ultima,
+                pedidos = pedidos,
+                parteUsd = parteUsd,
+                semana = semana,
+                letrasSemana = letras
             )
-            v.setOnClickPendingIntent(R.id.w_root, pi)
+        }
+
+        private fun vista(context: Context, bmp: Bitmap): RemoteViews {
+            val v = RemoteViews(context.packageName, R.layout.widget_ventas)
+            v.setImageViewBitmap(R.id.w_imagen, bmp)
+            fun acceso(codigo: Int, accion: String): PendingIntent {
+                val intent = Intent(context, MainActivity::class.java)
+                    .putExtra("accion", accion)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                return PendingIntent.getActivity(
+                    context, codigo, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            }
+            v.setOnClickPendingIntent(R.id.w_btn_venta, acceso(11, "nueva_venta"))
+            v.setOnClickPendingIntent(R.id.w_btn_cierre, acceso(12, "cierre"))
+            v.setOnClickPendingIntent(R.id.w_btn_pedidos, acceso(13, "pedidos"))
+            v.setOnClickPendingIntent(R.id.w_imagen, acceso(14, ""))
             return v
         }
     }
