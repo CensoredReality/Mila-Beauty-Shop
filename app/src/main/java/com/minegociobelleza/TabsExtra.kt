@@ -189,6 +189,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                                     )
                                 ) + reminders
                             )
+                            sonidoConfirmacion(context)
                             title = ""
                             Toast.makeText(context, "Alarma programada para $whenLabel", Toast.LENGTH_SHORT).show()
                         }
