@@ -48,6 +48,11 @@ fun AjustesDialog(onClose: () -> Unit) {
     var sonidos by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_GENERAL, true)) }
     var sonidoEntrada by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_ENTRADA, true)) }
     var sonidoVenta by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VENTA, true)) }
+    var sonidoProducto by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_PRODUCTO, true)) }
+    var sonidoConfirmacion by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_CONFIRMACION, true)) }
+    var sonidoPagado by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_PAGADO, true)) }
+    var sonidoBorrado by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_BORRADO, true)) }
+    var sonidoAviso by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_AVISO, true)) }
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -75,6 +80,36 @@ fun AjustesDialog(onClose: () -> Unit) {
                 ) { on ->
                     sonidoVenta = on
                     prefs.edit().putBoolean(Sonidos.CLAVE_VENTA, on).apply()
+                }
+                FilaSwitch(
+                    "Producto agregado", "Pop al sumar o quitar en la cesta.", sonidoProducto, sonidos
+                ) { on ->
+                    sonidoProducto = on
+                    prefs.edit().putBoolean(Sonidos.CLAVE_PRODUCTO, on).apply()
+                }
+                FilaSwitch(
+                    "Confirmación", "Campanita al guardar datos.", sonidoConfirmacion, sonidos
+                ) { on ->
+                    sonidoConfirmacion = on
+                    prefs.edit().putBoolean(Sonidos.CLAVE_CONFIRMACION, on).apply()
+                }
+                FilaSwitch(
+                    "Pagado", "Ding al marcar una venta como pagada.", sonidoPagado, sonidos
+                ) { on ->
+                    sonidoPagado = on
+                    prefs.edit().putBoolean(Sonidos.CLAVE_PAGADO, on).apply()
+                }
+                FilaSwitch(
+                    "Borrado", "Soplo al borrar una venta o producto.", sonidoBorrado, sonidos
+                ) { on ->
+                    sonidoBorrado = on
+                    prefs.edit().putBoolean(Sonidos.CLAVE_BORRADO, on).apply()
+                }
+                FilaSwitch(
+                    "Aviso", "Beep corto de error.", sonidoAviso, sonidos
+                ) { on ->
+                    sonidoAviso = on
+                    prefs.edit().putBoolean(Sonidos.CLAVE_AVISO, on).apply()
                 }
 
                 HorizontalDivider()
