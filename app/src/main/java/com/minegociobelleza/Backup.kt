@@ -62,7 +62,7 @@ private suspend fun exportBackup(context: Context, uri: Uri, clave: String) = wi
 }
 
 /** Abre el texto de una copia (cifrada o no) y devuelve sus datos */
-private fun abrirCopia(texto: String, clave: String?): JSONObject {
+internal fun abrirCopia(texto: String, clave: String?): JSONObject {
     val raw = JSONObject(texto)
     val json = if (raw.optBoolean("cifrado")) {
         require(!clave.isNullOrEmpty()) { "Falta la contraseña" }
@@ -73,7 +73,7 @@ private fun abrirCopia(texto: String, clave: String?): JSONObject {
 }
 
 /** Ventas de la copia, sirva el formato nuevo o el antiguo */
-private fun ventasDe(data: JSONObject): List<LocalSale> = when {
+internal fun ventasDe(data: JSONObject): List<LocalSale> = when {
     data.has("sales") -> salesFromJson(data.getJSONArray("sales"))
     data.has("sales_json") -> legacySales(data.getString("sales_json"))
     else -> emptyList()
@@ -107,6 +107,7 @@ private suspend fun unirCopia(context: Context, data: JSONObject) = withContext(
         val ids = db.notas().all().map { it.id }.toSet()
         db.notas().insertAll(nuevos.filter { it.id !in ids })
     }
+    VentasWidget.actualizar(context)
 }
 
 /** Reemplaza todo: borra los datos actuales y pone los de la copia */
@@ -138,6 +139,7 @@ private suspend fun importBackup(context: Context, data: JSONObject) = withConte
     editor.putBoolean("room_migrated", true)
     check(editor.commit())
     AlarmHelper.rescheduleAll(context)
+    VentasWidget.actualizar(context)
 }
 
 /** Pide una contraseña. Con el ojito se puede ver lo escrito; si falla, el campo se pone rojo y vibra */
@@ -248,17 +250,25 @@ fun BackupButton() {
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            val texto = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
-            }
-            val cifrada = runCatching { JSONObject(texto).optBoolean("cifrado") }.getOrDefault(false)
-            if (cifrada) {
-                errorClave = false
-                textoCifrado = texto
+            // Si el archivo no se puede leer, se avisa igual que si no fuera una copia
+            val texto = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                        ?: error("No se pudo abrir el archivo")
+                }
+            }.getOrNull()
+            if (texto == null) {
+                toast("Ese archivo no es una copia válida")
             } else {
-                runCatching { leerCopia(context, texto, null) }
-                    .onSuccess { copia = it }
-                    .onFailure { toast("Ese archivo no es una copia válida") }
+                val cifrada = runCatching { JSONObject(texto).optBoolean("cifrado") }.getOrDefault(false)
+                if (cifrada) {
+                    errorClave = false
+                    textoCifrado = texto
+                } else {
+                    runCatching { leerCopia(context, texto, null) }
+                        .onSuccess { copia = it }
+                        .onFailure { toast("Ese archivo no es una copia válida") }
+                }
             }
         }
     }
