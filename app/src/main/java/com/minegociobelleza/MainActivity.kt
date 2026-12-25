@@ -1,5 +1,8 @@
 package com.minegociobelleza
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
@@ -27,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -74,15 +78,50 @@ class MainActivity : ComponentActivity() {
                 outlineVariant = Color(0xFF2A3A37)
             )
 
+            // La entrada animada sale solo al abrir la app en frío y completa.
+            // Si se abre desde un atajo o el widget, va directo a la acción pedida.
+            var mostrarSplash by rememberSaveable {
+                mutableStateOf(savedInstanceState == null && intent?.getStringExtra("accion") == null)
+            }
+            var revelarMenu by remember { mutableStateOf(false) }
+            val alphaMenu = remember { Animatable(0f) }
+            val desplazamientoMenu = remember { Animatable(28f) }
+            LaunchedEffect(revelarMenu) {
+                if (revelarMenu) {
+                    launch { alphaMenu.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
+                    desplazamientoMenu.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
+                }
+            }
+
             MaterialTheme(colorScheme = if (darkMode) darkColors else lightColors) {
-                Puerta {
-                    BellezaMainApp(
-                        darkMode = darkMode,
-                        onToggleDarkMode = {
-                            darkMode = !darkMode
-                            prefs.edit().putBoolean("dark_mode", darkMode).apply()
+                Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                alpha = alphaMenu.value
+                                translationY = desplazamientoMenu.value.dp.toPx()
+                            }
+                    ) {
+                        Puerta {
+                            BellezaMainApp(
+                                darkMode = darkMode,
+                                onToggleDarkMode = {
+                                    darkMode = !darkMode
+                                    prefs.edit().putBoolean("dark_mode", darkMode).apply()
+                                }
+                            )
                         }
-                    )
+                    }
+                    if (mostrarSplash) {
+                        SplashVendi(
+                            onFaseFinal = { revelarMenu = true },
+                            onTerminar = {
+                                mostrarSplash = false
+                                revelarMenu = true
+                            }
+                        )
+                    }
                 }
             }
         }
