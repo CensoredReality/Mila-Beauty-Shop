@@ -352,6 +352,7 @@ private fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> 
     val context = androidx.compose.ui.platform.LocalContext.current
     val days = (sales.map { it.dateKey } + todayKey).distinct().sortedDescending()
     var index by remember { mutableIntStateOf(days.indexOf(todayKey)) }
+    var verDetalle by remember { mutableStateOf(false) }
     val day = days[index.coerceIn(0, days.lastIndex)]
     val label = day.split("-").reversed().joinToString("/")
     // Las ventas antiguas sin cobrar no son dinero en caja
@@ -377,8 +378,14 @@ private fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> 
                 runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir cierre")) }
             }) { Text("Compartir") }
         },
-        dismissButton = { TextButton(onClose) { Text("Cerrar") } }
+        dismissButton = {
+            Row {
+                TextButton(onClose) { Text("Cerrar") }
+                TextButton({ verDetalle = true }) { Text("Detalles") }
+            }
+        }
     )
+    if (verDetalle) DetalleCierre(sales.filter { it.dateKey == day && it.isPaid }, label) { verDetalle = false }
 }
 
 /** Texto de las transferencias de una venta; vacío si todo fue en efectivo */
