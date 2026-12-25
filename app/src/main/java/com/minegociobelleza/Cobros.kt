@@ -186,6 +186,7 @@ if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
         confirmButton = {
             Button(enabled = valid, onClick = {
                 vibrarOk(ctx)
+                if (existing != null) sonidoConfirmacion(ctx)
                 val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
                 val total = usd.add(cup.add(otherCup).subtract(vuelto).divide(rate, 2, RoundingMode.HALF_UP))
                 if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
