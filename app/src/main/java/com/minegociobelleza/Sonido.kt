@@ -1,7 +1,9 @@
 package com.minegociobelleza
 
 import android.content.Context
+import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -16,6 +18,11 @@ object Sonidos {
     const val CLAVE_GENERAL = "sonidos"
     const val CLAVE_ENTRADA = "sonido_entrada"
     const val CLAVE_VENTA = "sonido_venta"
+    const val CLAVE_PRODUCTO = "sonido_producto"
+    const val CLAVE_CONFIRMACION = "sonido_confirmacion"
+    const val CLAVE_PAGADO = "sonido_pagado"
+    const val CLAVE_BORRADO = "sonido_borrado"
+    const val CLAVE_AVISO = "sonido_aviso"
 
     /** Un sonido suena solo si el interruptor general y el suyo propio están encendidos */
     fun activo(context: Context, clave: String): Boolean {
@@ -63,4 +70,44 @@ fun sonidoLogro(context: Context) {
         reproductor.setOnCompletionListener { it.release() }
         reproductor.start()
     }
+}
+
+/** Toca un tono del sistema a volumen moderado (sin archivos) */
+private fun tono(context: Context, tipo: Int, duracionMs: Int = 120, volumen: Int = 50) {
+    runCatching {
+        val generador = ToneGenerator(AudioManager.STREAM_MUSIC, volumen)
+        generador.startTone(tipo, duracionMs)
+        // Se libera un poco después para que el tono termine de sonar
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ generador.release() }, (duracionMs + 80).toLong())
+    }
+}
+
+/** Pop corto al agregar o quitar un producto de la cesta */
+fun sonidoPop(context: Context) {
+    if (!Sonidos.activo(context, Sonidos.CLAVE_PRODUCTO)) return
+    tono(context, ToneGenerator.TONE_PROP_BEEP, 80, 45)
+}
+
+/** Campanita suave al guardar datos (tasa, tarjeta, nota, recordatorio, producto, info del negocio, ajustes) */
+fun sonidoConfirmacion(context: Context) {
+    if (!Sonidos.activo(context, Sonidos.CLAVE_CONFIRMACION)) return
+    tono(context, ToneGenerator.TONE_PROP_ACK, 140, 45)
+}
+
+/** Ding ascendente al marcar una venta como pagada */
+fun sonidoPagado(context: Context) {
+    if (!Sonidos.activo(context, Sonidos.CLAVE_PAGADO)) return
+    tono(context, ToneGenerator.TONE_PROP_PROMPT, 160, 50)
+}
+
+/** Soplo que baja al borrar una venta o producto */
+fun sonidoBorrado(context: Context) {
+    if (!Sonidos.activo(context, Sonidos.CLAVE_BORRADO)) return
+    tono(context, ToneGenerator.TONE_PROP_NACK, 150, 45)
+}
+
+/** Aviso corto de error (copia inválida, PIN incorrecto, campos incompletos) */
+fun sonidoAviso(context: Context) {
+    if (!Sonidos.activo(context, Sonidos.CLAVE_AVISO)) return
+    tono(context, ToneGenerator.TONE_PROP_NACK, 100, 55)
 }
