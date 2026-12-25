@@ -1,5 +1,7 @@
 package com.minegociobelleza
 
+import android.media.MediaPlayer
+import android.util.Base64
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -7,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -36,6 +40,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
@@ -43,6 +48,14 @@ import kotlin.math.sin
 
 /** Duración total de la entrada, en milisegundos. */
 private const val SPLASH_MS = 2100
+
+/** Partes de texto que juntas forman el sonido de la entrada (2,10 s). */
+private val PARTES_SONIDO = intArrayOf(
+    R.raw.splash_audio_00a, R.raw.splash_audio_00b,
+    R.raw.splash_audio_01, R.raw.splash_audio_02, R.raw.splash_audio_03,
+    R.raw.splash_audio_04, R.raw.splash_audio_05, R.raw.splash_audio_06,
+    R.raw.splash_audio_07, R.raw.splash_audio_08, R.raw.splash_audio_09
+)
 
 /** Segundo en que empieza a revelarse el menú de abajo y desaparece el splash. */
 private const val SPLASH_FINAL = 1.80f
@@ -83,6 +96,30 @@ fun SplashVendi(
     var salir by remember { mutableStateOf(false) }
     val medidor = rememberTextMeasurer()
     val duracionS = duracionMs / 1000f
+
+    // Sonido de la entrada: dura lo mismo que la animación (2,10 s).
+    // El audio está guardado en partes de texto; aquí se arma y se reproduce.
+    // Se corta al saltar la pantalla o al terminar, porque este bloque se libera.
+    val contexto = LocalContext.current
+    DisposableEffect(Unit) {
+        val sonido = runCatching {
+            val texto = StringBuilder()
+            for (id in PARTES_SONIDO) {
+                texto.append(contexto.resources.openRawResource(id).bufferedReader().use { it.readText() })
+            }
+            val archivo = File(contexto.cacheDir, "splash_vendi.ogg")
+            archivo.writeBytes(Base64.decode(texto.toString(), Base64.DEFAULT))
+            MediaPlayer().apply {
+                setDataSource(archivo.absolutePath)
+                prepare()
+                start()
+            }
+        }.getOrNull()
+        onDispose {
+            runCatching { sonido?.stop() }
+            runCatching { sonido?.release() }
+        }
+    }
 
     LaunchedEffect(Unit) {
         launch {
