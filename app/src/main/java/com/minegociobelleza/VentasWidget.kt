@@ -43,8 +43,10 @@ class VentasWidget : AppWidgetProvider() {
                 val opciones = manager.getAppWidgetOptions(id)
                 val anchoDp = opciones.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
                 val altoDp = opciones.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
-                val wPx = (anchoDp * densidad).toInt().coerceAtLeast(300)
-                val hPx = ((altoDp - 56) * densidad).toInt().coerceAtLeast(160)
+                // El bitmap debe medir igual que el espacio de la imagen: al alto total se le
+                // quita el relleno (16dp), el margen (6dp) y la fila de botones (44dp + 6dp)
+                val wPx = ((anchoDp - 16) * densidad).toInt().coerceAtLeast(120)
+                val hPx = ((altoDp - 72) * densidad).toInt().coerceAtLeast(72)
                 val bmp = dibujarWidget(datos, wPx, hPx)
                 manager.updateAppWidget(id, vista(context, bmp, id))
             }
