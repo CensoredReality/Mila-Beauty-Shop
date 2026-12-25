@@ -124,6 +124,7 @@ fun CatalogoDialog(onClose: () -> Unit) {
                         val clean = p.copy(category = p.category.trim(), name = p.name.trim(),
                             priceUsd = p.priceUsd.trim(), priceCup = p.priceCup.trim())
                         scope.launch { db.products().save(clean) }
+                        sonidoConfirmacion(context)
                         editing = null
                     },
                     enabled = p.name.isNotBlank() && p.hasPrice()
@@ -249,11 +250,11 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
                                             }
                                         }
                                     }
-                                    IconButton(onClick = { if (q > 0) cart[p.id] = q - 1 }, enabled = q > 0) {
+                                    IconButton(onClick = { if (q > 0) { cart[p.id] = q - 1; sonidoPop(context) } }, enabled = q > 0) {
                                         Icon(Icons.Default.Remove, "Quitar uno de ${p.name}")
                                     }
                                     Text("$q", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
-                                    IconButton(onClick = { cart[p.id] = q + 1 }) {
+                                    IconButton(onClick = { cart[p.id] = q + 1; sonidoPop(context) }) {
                                         Icon(Icons.Default.Add, "Agregar uno de ${p.name}")
                                     }
                                 }
