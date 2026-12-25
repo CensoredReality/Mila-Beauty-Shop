@@ -82,10 +82,12 @@ fun Puerta(splashActivo: Boolean = false, content: @Composable () -> Unit) {
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
 
-    // Bloqueada al arrancar: no se carga nada hasta confirmar
+    // Bloqueada al arrancar: no se carga nada hasta confirmar.
+    // Mientras corre la entrada animada tampoco se carga el menú: si se carga
+    // a la vez, la animación se traba al inicio y el sonido se adelanta.
     var loaded by remember { mutableStateOf(!locked) }
     if (!locked) loaded = true
-    if (loaded) Box(Modifier.then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)) { content() }
+    if (loaded && !splashActivo) Box(Modifier.then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)) { content() }
     CapaPrivacidad()
 
     // Mientras corre la entrada animada no se muestra el bloqueo,
