@@ -32,7 +32,7 @@ private object Candado {
 }
 
 @Composable
-fun Puerta(content: @Composable () -> Unit) {
+fun Puerta(splashActivo: Boolean = false, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
     var welcome by remember {
@@ -88,7 +88,9 @@ fun Puerta(content: @Composable () -> Unit) {
     if (loaded) Box(Modifier.then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)) { content() }
     CapaPrivacidad()
 
-    if (locked) Dialog({ activity.moveTaskToBack(true) }, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+    // Mientras corre la entrada animada no se muestra el bloqueo,
+    // para que la animación se vea completa antes de pedir la clave.
+    if (locked && !splashActivo) Dialog({ activity.moveTaskToBack(true) }, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
                 Text("Mi Negocio está protegido", fontSize = 20.sp, fontWeight = FontWeight.Bold)
