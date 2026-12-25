@@ -7,9 +7,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -33,6 +39,10 @@ private fun leerHistorial(prefs: SharedPreferences): List<Pair<String, String>> 
     obj.keys().asSequence().map { it to obj.getString(it) }.sortedByDescending { it.first }.toList()
 }.getOrDefault(emptyList())
 
+private val ROJO = Color(0xFFD32F2F)   // la tasa sube
+private val VERDE = Color(0xFF2E7D32)  // la tasa baja
+private val AZUL = Color(0xFF1565C0)   // la tasa se mantiene
+
 @Composable
 fun HistorialTasaDialog(onClose: () -> Unit) {
     val prefs = LocalContext.current.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
@@ -50,20 +60,23 @@ fun HistorialTasaDialog(onClose: () -> Unit) {
                 }
                 lista.forEachIndexed { i, (fecha, tasa) ->
                     val anterior = lista.getOrNull(i + 1)?.second
-                    val cambio = when {
-                        anterior == null -> ""
-                        else -> {
-                            val nueva = MoneyHelper.parse(tasa)
-                            val vieja = MoneyHelper.parse(anterior)
-                            when {
-                                nueva == null || vieja == null -> ""
-                                nueva > vieja -> "  ▲"
-                                nueva < vieja -> "  ▼"
-                                else -> "  ="
-                            }
+                    val nueva = MoneyHelper.parse(tasa)
+                    val vieja = anterior?.let { MoneyHelper.parse(it) }
+                    // 1 = subió (rojo), -1 = bajó (verde), 2 = igual (azul), 0 = sin comparación
+                    val tipo = when {
+                        vieja == null || nueva == null -> 0
+                        nueva > vieja -> 1
+                        nueva < vieja -> -1
+                        else -> 2
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${fecha.split("-").reversed().joinToString("/")}:  $tasa CUP")
+                        when (tipo) {
+                            1 -> Text("  ▲", color = Color(0xFFE53935), fontWeight = FontWeight.Bold)
+                            -1 -> Text("  ▼", color = Color(0xFF43A047), fontWeight = FontWeight.Bold)
+                            2 -> Text("  =", color = Color(0xFF1E88E5), fontWeight = FontWeight.Bold)
                         }
                     }
-                    Text("${fecha.split("-").reversed().joinToString("/")}:  $tasa CUP$cambio")
                 }
             }
         },
