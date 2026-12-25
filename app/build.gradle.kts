@@ -71,4 +71,6 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
+    // JSON real para las pruebas: el de Android no funciona fuera del teléfono
+    testImplementation("org.json:json:20231013")
 }
