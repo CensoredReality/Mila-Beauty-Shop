@@ -58,9 +58,9 @@ fun dibujarWidget(d: DatosWidget, wPx: Int, hPx: Int): Bitmap {
     val w = wPx.toFloat()
     val h = hPx.toFloat()
     // Diseño base de 720 x 300, escalado para llenar el widget y centrado
-    val s = minOf(w / 720f, h / 300f)
+    val s = minOf(w / 720f, h / 500f)
     val ox = (w - 720f * s) / 2f
-    val oy = (h - 300f * s) / 2f
+    val oy = (h - 500f * s) / 2f
     val radio = 48f * s
 
     // Cuerpo de cristal: degradado verde + brillo superior (a tamaño completo)
@@ -81,62 +81,60 @@ fun dibujarWidget(d: DatosWidget, wPx: Int, hPx: Int): Bitmap {
     return bmp
 }
 
-/** Contenido del widget en coordenadas del diseño base (720 x 300) */
+/** Contenido del widget en coordenadas del diseño base (720 x 500) */
 private fun dibujarContenido(c: Canvas, d: DatosWidget) {
-    val w = 720f
-    val h = 300f
+    // Franja superior: etiqueta, logo y fecha (nada se cruza con el aro)
+    c.drawRoundRect(RectF(40f, 30f, 270f, 88f), 29f, 29f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2AFFFFFF })
+    c.drawCircle(68f, 59f, 9f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF7EF0D4.toInt() })
+    c.drawText("Vendí · Hoy", 88f, 72f, texto(32f, Color.WHITE, true))
+    logoMini(c, 616f, 26f, 64f)
+    c.drawText(d.fecha, 600f, 118f, texto(26f, 0xCCFFFFFF.toInt(), false, Paint.Align.RIGHT))
 
-    // Etiqueta superior y fecha
-    c.drawRoundRect(RectF(40f, 34f, 250f, 84f), 25f, 25f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x2AFFFFFF })
-    c.drawCircle(66f, 59f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF7EF0D4.toInt() })
-    c.drawText("Vendí · Hoy", 84f, 70f, texto(28f, Color.WHITE, true))
-    c.drawText(d.fecha, 628f, 66f, texto(22f, 0xCCFFFFFF.toInt(), false, Paint.Align.RIGHT))
-    logoMini(c, 652f, 26f, 48f)
-
-    // Aro de reparto: turquesa = USD, amarillo = CUP
-    val cx = 600f
-    val cy = 150f
-    val r = 82f
+    // Aro de reparto: turquesa = USD, amarillo = CUP (a la derecha, debajo de la fecha)
+    val cx = 560f
+    val cy = 240f
+    val r = 92f
     val aro = RectF(cx - r, cy - r, cx + r, cy + r)
-    c.drawArc(aro, -90f, 360f, false, trazo(16f, 0x2EFFFFFF))
+    c.drawArc(aro, -90f, 360f, false, trazo(22f, 0x2EFFFFFF))
     if (d.hayVentas) {
         val sweepUsd = 360f * d.parteUsd
-        c.drawArc(aro, -90f, 360f, false, trazo(30f, 0x557EF0D4).apply {
-            maskFilter = BlurMaskFilter(18f, BlurMaskFilter.Blur.NORMAL)
+        c.drawArc(aro, -90f, 360f, false, trazo(36f, 0x557EF0D4).apply {
+            maskFilter = BlurMaskFilter(20f, BlurMaskFilter.Blur.NORMAL)
         })
-        c.drawArc(aro, -90f, sweepUsd, false, trazo(16f, 0xFF7EF0D4.toInt()))
-        c.drawArc(aro, -90f + sweepUsd, 360f - sweepUsd, false, trazo(16f, 0xFFFFC857.toInt()))
-        c.drawText(d.ventas.toString(), cx, cy + 4f, texto(46f, Color.WHITE, true, Paint.Align.CENTER))
-        c.drawText("ventas", cx, cy + 34f, texto(20f, 0xBBFFFFFF.toInt(), false, Paint.Align.CENTER))
+        c.drawArc(aro, -90f, sweepUsd, false, trazo(22f, 0xFF7EF0D4.toInt()))
+        c.drawArc(aro, -90f + sweepUsd, 360f - sweepUsd, false, trazo(22f, 0xFFFFC857.toInt()))
+        c.drawText(d.ventas.toString(), cx, cy + 12f, texto(62f, Color.WHITE, true, Paint.Align.CENTER))
+        c.drawText("ventas", cx, cy + 46f, texto(26f, 0xBBFFFFFF.toInt(), false, Paint.Align.CENTER))
     } else {
-        c.drawArc(aro, -90f, 70f, false, trazo(16f, 0x667EF0D4))
-        c.drawText("0", cx, cy + 4f, texto(46f, 0x88FFFFFF.toInt(), true, Paint.Align.CENTER))
+        c.drawArc(aro, -90f, 70f, false, trazo(22f, 0x667EF0D4))
+        c.drawText("0", cx, cy + 12f, texto(62f, 0x88FFFFFF.toInt(), true, Paint.Align.CENTER))
     }
 
-    // Cifras principales
+    // Cifras principales (a la izquierda del aro)
     if (d.hayVentas) {
-        c.drawText(d.textoUsd, 40f, 160f, texto(66f, Color.WHITE, true))
-        if (d.textoCup.isNotEmpty()) c.drawText(d.textoCup, 40f, 200f, texto(30f, 0xFFFFC857.toInt()))
-        c.drawText("Última venta ${d.ultima} · ${d.pedidos} pedidos", 40f, 242f, texto(24f, 0xBBFFFFFF.toInt()))
+        c.drawText(d.textoUsd, 40f, 210f, texto(68f, Color.WHITE, true))
+        if (d.textoCup.isNotEmpty()) c.drawText(d.textoCup, 40f, 262f, texto(36f, 0xFFFFC857.toInt()))
+        c.drawText("Última venta ${d.ultima}", 40f, 306f, texto(26f, 0xBBFFFFFF.toInt()))
+        c.drawText("${d.pedidos} pedidos pendientes", 40f, 342f, texto(26f, 0xBBFFFFFF.toInt()))
     } else {
-        c.drawText("Sin ventas aún", 40f, 160f, texto(56f, Color.WHITE, true))
-        c.drawText("Toca + Venta para empezar", 40f, 205f, texto(26f, 0xBBFFFFFF.toInt()))
-        if (d.pedidos > 0) c.drawText("${d.pedidos} pedidos pendientes", 40f, 242f, texto(24f, 0xFFFFC857.toInt()))
+        c.drawText("Sin ventas aún", 40f, 210f, texto(62f, Color.WHITE, true))
+        c.drawText("Toca + Venta para empezar", 40f, 262f, texto(28f, 0xBBFFFFFF.toInt()))
+        if (d.pedidos > 0) c.drawText("${d.pedidos} pedidos pendientes", 40f, 306f, texto(26f, 0xFFFFC857.toInt()))
     }
 
-    // Gráfica de los últimos 7 días
-    val base = 262f
+    // Gráfica de los últimos 7 días, a todo el ancho
+    val base = 420f
     val maximo = d.semana.maxOrNull() ?: 0f
-    val ancho = 26f
-    val separacion = 12f
-    val inicio = 690f - (7 * ancho + 6 * separacion)
+    val ancho = 60f
+    val separacion = 22f
+    val inicio = (720f - (7 * ancho + 6 * separacion)) / 2f
     d.semana.forEachIndexed { i, v ->
-        val alto = if (maximo > 0f) maxOf(4f, 50f * v / maximo) else 4f
+        val alto = if (maximo > 0f) maxOf(6f, 90f * v / maximo) else 6f
         val x = inicio + i * (ancho + separacion)
         val hoy = i == d.semana.lastIndex
-        c.drawRoundRect(RectF(x, base - alto, x + ancho, base), 8f, 8f,
+        c.drawRoundRect(RectF(x, base - alto, x + ancho, base), 12f, 12f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (hoy) 0xFF7EF0D4.toInt() else 0x557EF0D4 })
-        c.drawText(d.letrasSemana.getOrElse(i) { "" }, x + ancho / 2, base + 24f,
-            texto(18f, 0xAAFFFFFF.toInt(), false, Paint.Align.CENTER))
+        c.drawText(d.letrasSemana.getOrElse(i) { "" }, x + ancho / 2, base + 36f,
+            texto(24f, 0xAAFFFFFF.toInt(), false, Paint.Align.CENTER))
     }
 }
