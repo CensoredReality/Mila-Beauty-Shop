@@ -61,17 +61,6 @@ fun dibujarWidget(d: DatosWidget, wPx: Int, hPx: Int): Bitmap {
     val s = minOf(w / 720f, h / 500f)
     val ox = (w - 720f * s) / 2f
     val oy = (h - 500f * s) / 2f
-    val radio = 48f * s
-
-    // Cuerpo de cristal: degradado verde + brillo superior (a tamaño completo)
-    c.drawRoundRect(RectF(0f, 0f, w, h), radio, radio, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = LinearGradient(0f, 0f, w, h,
-            intArrayOf(0xFF176F60.toInt(), 0xFF0B2F28.toInt(), 0xFF071D19.toInt()), null, Shader.TileMode.CLAMP)
-    })
-    c.drawRoundRect(RectF(0f, 0f, w, h), radio, radio, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = LinearGradient(0f, 0f, 0f, h * 0.55f,
-            intArrayOf(0x33FFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP)
-    })
 
     c.save()
     c.translate(ox, oy)
