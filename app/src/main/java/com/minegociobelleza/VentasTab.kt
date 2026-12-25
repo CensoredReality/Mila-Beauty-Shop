@@ -62,7 +62,8 @@ fun VentasTab(
     onSave: (List<LocalSale>) -> Unit,
     onNew: () -> Unit,
     action: String? = null,
-    onActionDone: () -> Unit = {}
+    onActionDone: () -> Unit = {},
+    onCobrado: () -> Unit = {}
 ) {
     val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val todayLabel = remember { SimpleDateFormat("dd/MM/yyyy", Locale("es", "CU")).format(Date()) }
@@ -78,8 +79,8 @@ fun VentasTab(
     var editing by remember { mutableStateOf<LocalSale?>(null) }
     var deleting by remember { mutableStateOf<LocalSale?>(null) }
     var ultimaBorrada by remember { mutableStateOf<LocalSale?>(null) }
-    val prefs = androidx.compose.ui.platform.LocalContext.current
-        .getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = ctx.getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
 
     editing?.let { old ->
         val rate = MoneyHelper.parse(prefs.getString("rate", "400") ?: "400") ?: BigDecimal("400")
@@ -106,7 +107,7 @@ fun VentasTab(
             onDismissRequest = { deleting = null },
             title = { Text("¿Borrar esta venta?") },
             text = { Text("${sale.client} · ${sale.product}\n${cobrado(listOf(sale))}") },
-            confirmButton = { TextButton({ onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Borrar") } },
+            confirmButton = { TextButton({ sonidoBorrado(ctx); onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Borrar") } },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
         )
     }
@@ -139,6 +140,7 @@ fun VentasTab(
                 db.sales().insertAll(listOf(sale))
                 db.pedidos().delete(pedido.id)
             }
+            onCobrado()
             cobrando = null
         }
     }
@@ -234,6 +236,7 @@ fun VentasTab(
                                                 }
                                                 if (!sale.isPaid) {
                                                     IconButton(onClick = {
+                                                        sonidoPagado(ctx)
                                                         onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it })
                                                     }) {
                                                         Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.primary)
@@ -303,6 +306,7 @@ fun VentasTab(
                             if (!sale.isPaid) {
                                 IconButton(
                                     onClick = {
+                                        sonidoPagado(ctx)
                                         onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it })
                                     }
                                 ) {
