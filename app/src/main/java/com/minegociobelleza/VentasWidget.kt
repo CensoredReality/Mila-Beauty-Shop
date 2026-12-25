@@ -36,8 +36,18 @@ class VentasWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val todos = ids ?: manager.getAppWidgetIds(ComponentName(context, VentasWidget::class.java))
             if (todos.isEmpty()) return
-            val bmp = dibujarWidget(recopilar(context))
-            todos.forEach { manager.updateAppWidget(it, vista(context, bmp)) }
+            val datos = recopilar(context)
+            val densidad = context.resources.displayMetrics.density
+            todos.forEach { id ->
+                // Tamaño real de la celda en este teléfono (en dp), menos el espacio de los botones
+                val opciones = manager.getAppWidgetOptions(id)
+                val anchoDp = opciones.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+                val altoDp = opciones.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
+                val wPx = (anchoDp * densidad).toInt().coerceAtLeast(300)
+                val hPx = ((altoDp - 56) * densidad).toInt().coerceAtLeast(160)
+                val bmp = dibujarWidget(datos, wPx, hPx)
+                manager.updateAppWidget(id, vista(context, bmp, id))
+            }
         }
 
         private fun recopilar(context: Context): DatosWidget {
@@ -102,10 +112,11 @@ class VentasWidget : AppWidgetProvider() {
             )
         }
 
-        private fun vista(context: Context, bmp: Bitmap): RemoteViews {
+        private fun vista(context: Context, bmp: Bitmap, id: Int): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_ventas)
             v.setImageViewBitmap(R.id.w_imagen, bmp)
-            fun acceso(codigo: Int, accion: String): PendingIntent {
+            fun acceso(numero: Int, accion: String): PendingIntent {
+                val codigo = id * 10 + numero
                 val intent = Intent(context, MainActivity::class.java)
                     .putExtra("accion", accion)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -113,10 +124,10 @@ class VentasWidget : AppWidgetProvider() {
                     context, codigo, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
             }
-            v.setOnClickPendingIntent(R.id.w_btn_venta, acceso(11, "nueva_venta"))
-            v.setOnClickPendingIntent(R.id.w_btn_cierre, acceso(12, "cierre"))
-            v.setOnClickPendingIntent(R.id.w_btn_pedidos, acceso(13, "pedidos"))
-            v.setOnClickPendingIntent(R.id.w_imagen, acceso(14, ""))
+            v.setOnClickPendingIntent(R.id.w_btn_venta, acceso(1, "nueva_venta"))
+            v.setOnClickPendingIntent(R.id.w_btn_cierre, acceso(2, "cierre"))
+            v.setOnClickPendingIntent(R.id.w_btn_pedidos, acceso(3, "pedidos"))
+            v.setOnClickPendingIntent(R.id.w_imagen, acceso(4, ""))
             return v
         }
     }
