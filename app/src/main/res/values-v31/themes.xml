@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 o más: la pantalla de arranque del sistema usa el mismo verde -->
+    <style name="Theme.Vendi" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#0B1915</item>
+        <item name="android:windowSplashScreenBackground">#0B1915</item>
+    </style>
+</resources>
