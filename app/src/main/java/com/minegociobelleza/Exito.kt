@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -12,15 +11,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,7 +33,7 @@ import kotlin.random.Random
 /** Duración exacta del sonido de impresora (ticket.mp3 = 1,593 s). La animación usa el mismo tiempo */
 private const val DURACION_MS = 1593
 
-/** Momentos del sonido: motor 0-900 ms, corte 1150-1450 ms (ver análisis del audio) */
+/** Momentos del sonido: motor 0-900 ms, corte 1150 ms en adelante */
 private const val MS_MOTOR = 900f
 private const val MS_CORTE = 1150f
 
@@ -56,8 +56,8 @@ private fun generarParticulas(): List<Particula> {
 }
 
 /**
- * Animación de venta exitosa. Todo se calcula desde un único tiempo (0 a 1593 ms),
- * que es exactamente la duración del sonido. Así suenan y se ven juntos.
+ * Animación de venta exitosa. El logo se dibuja completo en código (fondo, palito, V y el palito
+ * que se alarga), así todas las piezas usan la misma medida y no se separan en ningún teléfono.
  */
 @Composable
 fun ExitoVenta(onFinish: () -> Unit) {
@@ -75,7 +75,7 @@ fun ExitoVenta(onFinish: () -> Unit) {
     val t = tiempo.value
     val anillo = easeOut(t / MS_MOTOR)
     val destello = exp(-((t - 1200f) / 120f).pow(2))
-    val check = clamp01((t - MS_CORTE) / 300f)
+    val alargue = clamp01((t - MS_CORTE) / 260f)
     val textoAlpha = clamp01((t - 1450f) / 140f)
     val escalaLogo = 0.88f + 0.12f * easeOut(t / 400f) + 0.07f * destello
 
@@ -89,7 +89,7 @@ fun ExitoVenta(onFinish: () -> Unit) {
             val radio = 88.dp.toPx()
             val grosor = 12.dp.toPx()
 
-            // Halo de luz detrás del anillo, que palpita con el corte
+            // Halo de luz que palpita con el corte
             val halo = radio * 2.1f
             drawCircle(
                 brush = Brush.radialGradient(
@@ -108,41 +108,54 @@ fun ExitoVenta(onFinish: () -> Unit) {
                 style = Stroke(grosor, cap = StrokeCap.Round)
             )
 
+            // Logo dibujado completo, medido desde un mismo lado (lado = 1)
+            val lado = 84.dp.toPx() * escalaLogo
+            fun p(x: Float, y: Float) = Offset(cx - lado / 2 + lado * x, cy - lado / 2 + lado * y)
+
+            // Fondo redondeado del logo
+            drawRoundRect(
+                color = Color(0xFF146B5C),
+                topLeft = Offset(cx - lado / 2, cy - lado / 2),
+                size = Size(lado, lado),
+                cornerRadius = CornerRadius(lado * 0.22f)
+            )
+            // Palito amarillo de arriba
+            drawLine(Color(0xFFFFC857), p(0.48f, 0.31f), p(0.70f, 0.15f), lado * 0.06f, StrokeCap.Round)
+
+            // La V y su palito derecho forman una sola línea continua.
+            // El palito se alarga en la misma dirección que el brazo de la V
+            val punta = Offset(0.77f, 0.36f)
+            val dx = 0.16f * alargue
+            val dy = -0.28f * alargue
+            val trazo = Path().apply {
+                moveTo(p(0.24f, 0.36f).x, p(0.24f, 0.36f).y)
+                lineTo(p(0.50f, 0.82f).x, p(0.50f, 0.82f).y)
+                lineTo(p(punta.x, punta.y).x, p(punta.x, punta.y).y)
+                val fin = p(punta.x + dx, punta.y + dy)
+                lineTo(fin.x, fin.y)
+            }
+            // Brillo detrás del trazo (sube con el corte)
+            drawPath(
+                trazo, color.copy(alpha = 0.55f * destello),
+                style = Stroke(lado * 0.20f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            drawPath(
+                trazo, Color.White,
+                style = Stroke(lado * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+
             // Confeti que sale con el corte y cae
             val edad = (t - MS_CORTE) / 1000f
             if (edad > 0f) {
-                particulas.forEach { p ->
+                particulas.forEach { pa ->
                     val alpha = (1f - edad / 0.45f).coerceIn(0f, 1f)
                     if (alpha > 0f) {
-                        val d = p.velocidad * edad * density
-                        val x = cx + cos(p.angulo) * d
-                        val y = cy + sin(p.angulo) * d + 220.dp.toPx() * edad * edad
-                        drawCircle(p.color.copy(alpha = alpha), p.radio * density, Offset(x, y))
+                        val d = pa.velocidad * edad * density
+                        val x = cx + cos(pa.angulo) * d
+                        val y = cy + sin(pa.angulo) * d + 220.dp.toPx() * edad * edad
+                        drawCircle(pa.color.copy(alpha = alpha), pa.radio * density, Offset(x, y))
                     }
                 }
-            }
-        }
-
-        Image(
-            painterResource(R.drawable.ic_logo), null,
-            Modifier
-                .offset(y = (-40).dp)
-                .size(84.dp)
-                .graphicsLayer { scaleX = escalaLogo; scaleY = escalaLogo }
-        )
-
-        // El palito derecho de la V se alarga y forma el check de confirmación
-        Canvas(Modifier.fillMaxSize()) {
-            val progreso = clamp01((t - MS_CORTE) / 260f)
-            if (progreso > 0f) {
-                val lado = 84.dp.toPx() * escalaLogo
-                val centroX = size.width / 2f
-                val centroY = size.height / 2f - 40.dp.toPx()
-                val origen = Offset(centroX - lado / 2 + lado * 0.76f, centroY - lado / 2 + lado * 0.30f)
-                val fin = Offset(origen.x + lado * 0.20f * progreso, origen.y - lado * 0.27f * progreso)
-                val grosor = lado * 0.10f
-                drawLine(color.copy(alpha = 0.6f * destello), origen, fin, grosor * 2.6f, StrokeCap.Round)
-                drawLine(Color.White, origen, fin, grosor, StrokeCap.Round)
             }
         }
 
