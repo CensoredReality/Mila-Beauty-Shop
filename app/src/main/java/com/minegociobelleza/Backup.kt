@@ -1,5 +1,11 @@
 package com.minegociobelleza
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.unit.dp
+import java.io.File
+import androidx.core.content.FileProvider
+import android.content.Intent
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Visibility
@@ -52,6 +58,7 @@ private suspend fun exportBackup(context: Context, uri: Uri, clave: String) = wi
     val json = JSONObject().put("app", "MiNegocioBelleza").put("data", data).toString()
     val texto = if (clave.isNotBlank()) cifrarTexto(json, clave) else json
     context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(texto.toByteArray()) }
+    texto
 }
 
 /** Abre el texto de una copia (cifrada o no) y devuelve sus datos */
@@ -185,6 +192,20 @@ private fun PasswordDialog(
     )
 }
 
+/** Comparte la copia tal como quedó guardada (cifrada si tiene contraseña) */
+private fun compartirCopia(context: Context, texto: String) {
+    val dir = File(context.cacheDir, "exportar").apply { mkdirs() }
+    val nombre = SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date())
+    val file = File(dir, "copia-$nombre.json")
+    file.writeText(texto, Charsets.UTF_8)
+    val uri = FileProvider.getUriForFile(context, "com.minegociobelleza.files", file)
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("application/json")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    runCatching { context.startActivity(Intent.createChooser(send, "Compartir copia")) }
+}
+
 @Composable
 fun BackupButton() {
     val context = LocalContext.current
@@ -195,6 +216,7 @@ fun BackupButton() {
     var errorClave by remember { mutableStateOf(false) }
     var intentosClave by remember { mutableStateOf(0) }
     var pidiendoClave by remember { mutableStateOf(false) }
+    var textoParaCompartir by remember { mutableStateOf<String?>(null) }
     var claveGuardar by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -217,7 +239,10 @@ fun BackupButton() {
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             runCatching { exportBackup(context, uri, claveGuardar) }
-                .onSuccess { prefs.edit().putString("last_backup", System.currentTimeMillis().toString()).apply(); toast("Copia guardada ✓") }
+                .onSuccess {
+                    prefs.edit().putString("last_backup", System.currentTimeMillis().toString()).apply()
+                    textoParaCompartir = it
+                }
                 .onFailure { toast("No se pudo guardar la copia") }
         }
     }
@@ -304,6 +329,28 @@ fun BackupButton() {
                 }
             },
             onDismiss = { textoCifrado = null }
+        )
+    }
+
+    textoParaCompartir?.let { texto ->
+        AlertDialog(
+            onDismissRequest = { textoParaCompartir = null },
+            title = { Text("Copia guardada ✓") },
+            text = {
+                Column {
+                    Text("Tu copia de seguridad se guardó. ¿Deseas compartirla?")
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "⚠ No la compartas en grupos. Contiene todos tus datos; si no tiene contraseña, " +
+                            "cualquiera que la abra podrá ver tu información.",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton({ compartirCopia(context, texto); textoParaCompartir = null }) { Text("Compartir") }
+            },
+            dismissButton = { TextButton({ textoParaCompartir = null }) { Text("Cerrar") } }
         )
     }
 
