@@ -10,7 +10,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -123,17 +126,37 @@ private fun Bienvenida(onDone: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var rate by remember { mutableStateOf("400") }
     val value = MoneyHelper.parse(rate)
+    val rateValida = value != null && value > BigDecimal.ZERO
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().padding(28.dp), Arrangement.Center) {
-            Text("¡Bienvenido!", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("Anota tus ventas en segundos. Solo dos datos para empezar.")
-            Spacer(Modifier.height(24.dp))
-            OutlinedTextField(name, { name = it }, label = { Text("Nombre de tu negocio") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(rate, { rate = it }, label = { Text("Tasa: 1 USD en CUP") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Spacer(Modifier.height(24.dp))
-            Button({ onDone(name.trim(), rate.trim().replace(",", ".")) }, Modifier.fillMaxWidth(),
-                enabled = value != null && value > BigDecimal.ZERO) { Text("Empezar") }
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(28.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("¡Bienvenido!", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("Anota tus ventas en segundos. Solo dos datos para empezar.", color = MaterialTheme.colorScheme.onBackground)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    name, { name = it }, label = { Text("Nombre de tu negocio") }, singleLine = true,
+                    shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()
+                )
+                AmountField(
+                    value = rate,
+                    onValueChange = { rate = it },
+                    label = "Tasa: 1 USD en CUP",
+                    error = if (rate.isNotBlank() && !rateValida) "Escribe una tasa mayor que cero" else null
+                )
+                Spacer(Modifier.height(8.dp))
+                PrimaryActionButton(
+                    text = "Empezar",
+                    onClick = { onDone(name.trim(), rate.trim().replace(",", ".")) },
+                    enabled = rateValida,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }

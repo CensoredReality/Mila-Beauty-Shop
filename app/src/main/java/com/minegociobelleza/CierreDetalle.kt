@@ -2,10 +2,14 @@ package com.minegociobelleza
 
 import android.content.Intent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -85,20 +89,25 @@ internal fun detalleCierreTexto(sales: List<LocalSale>, label: String): String {
 internal fun DetalleCierre(sales: List<LocalSale>, label: String, onClose: () -> Unit) {
     val context = LocalContext.current
     val texto = detalleCierreTexto(sales, label)
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Detalle del cierre") },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).privacidadBlur()) {
-                Text(texto)
-            }
-        },
-        confirmButton = {
-            TextButton({
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto)
-                runCatching { context.startActivity(Intent.createChooser(send, "Compartir detalle")) }
-            }) { Text("Compartir") }
-        },
-        dismissButton = { TextButton(onClose) { Text("Cerrar") } }
-    )
+    VendiFullScreen(
+        title = "Detalle del cierre",
+        onClose = onClose,
+        bottomBar = {
+            OutlinedButton(
+                onClick = {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto)
+                    runCatching { context.startActivity(Intent.createChooser(send, "Compartir detalle")) }
+                },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            ) { Text("Compartir") }
+        }
+    ) {
+        Text(
+            texto,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.privacidadBlur(),
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+        )
+    }
 }

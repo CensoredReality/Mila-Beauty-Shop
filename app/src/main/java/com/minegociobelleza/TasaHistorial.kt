@@ -11,6 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -38,47 +40,55 @@ private fun leerHistorial(prefs: SharedPreferences): List<Pair<String, String>> 
     obj.keys().asSequence().map { it to obj.getString(it) }.sortedByDescending { it.first }.toList()
 }.getOrDefault(emptyList())
 
-private val ROJO = Color(0xFFD32F2F)   // la tasa sube
-private val VERDE = Color(0xFF2E7D32)  // la tasa baja
-private val AZUL = Color(0xFF1565C0)   // la tasa se mantiene
-
 @Composable
 fun HistorialTasaDialog(onClose: () -> Unit) {
     val prefs = LocalContext.current.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
     val lista = remember { leerHistorial(prefs) }
     val actual = prefs.getString("rate", "400") ?: "400"
 
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Historial de la tasa") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tasa actual: 1 USD = $actual CUP", fontWeight = FontWeight.Bold)
-                if (lista.isEmpty()) {
-                    Text("Aún no hay cambios guardados. Se registra una tasa cada vez que la cambias.")
-                }
-                lista.forEachIndexed { i, (fecha, tasa) ->
-                    val anterior = lista.getOrNull(i + 1)?.second
-                    val nueva = MoneyHelper.parse(tasa)
-                    val vieja = anterior?.let { MoneyHelper.parse(it) }
-                    // 1 = subió (rojo), -1 = bajó (verde), 2 = igual (azul), 0 = sin comparación
-                    val tipo = when {
-                        vieja == null || nueva == null -> 0
-                        nueva > vieja -> 1
-                        nueva < vieja -> -1
-                        else -> 2
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${fecha.split("-").reversed().joinToString("/")}:  $tasa CUP")
-                        when (tipo) {
-                            1 -> Text("  ▲", color = Color(0xFFE53935), fontWeight = FontWeight.Bold)
-                            -1 -> Text("  ▼", color = Color(0xFF43A047), fontWeight = FontWeight.Bold)
-                            2 -> Text("  =", color = Color(0xFF1E88E5), fontWeight = FontWeight.Bold)
-                        }
-                    }
+    VendiFullScreen(title = "Historial de la tasa", onClose = onClose) {
+        Text(
+            "Tasa actual: 1 USD = $actual CUP",
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+        )
+        if (lista.isEmpty()) {
+            Text(
+                "Aún no hay cambios guardados. Se registra una tasa cada vez que la cambias.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        lista.forEachIndexed { i, (fecha, tasa) ->
+            val anterior = lista.getOrNull(i + 1)?.second
+            val nueva = MoneyHelper.parse(tasa)
+            val vieja = anterior?.let { MoneyHelper.parse(it) }
+            // 1 = subió, -1 = bajó, 2 = igual, 0 = sin comparación
+            val tipo = when {
+                vieja == null || nueva == null -> 0
+                nueva > vieja -> 1
+                nueva < vieja -> -1
+                else -> 2
+            }
+            val colorFlecha = when (tipo) {
+                1 -> MaterialTheme.colorScheme.error
+                -1 -> MaterialTheme.vendi.success
+                2 -> MaterialTheme.colorScheme.secondary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "${fecha.split("-").reversed().joinToString("/")}:  $tasa CUP",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                )
+                when (tipo) {
+                    1 -> Text("  ▲", color = colorFlecha, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = "Subió" })
+                    -1 -> Text("  ▼", color = colorFlecha, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = "Bajó" })
+                    2 -> Text("  =", color = colorFlecha, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { contentDescription = "Igual" })
                 }
             }
-        },
-        confirmButton = { TextButton(onClose) { Text("Cerrar") } }
-    )
+        }
+    }
 }
