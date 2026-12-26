@@ -51,7 +51,29 @@ internal fun detalleCierreTexto(sales: List<LocalSale>, label: String): String {
         out.append("🕒 $hora · $cliente")
         if (s.wholesale) out.append(" · MAYORISTA")
         out.append("\n")
-        if (s.product.isNotBlank()) out.append("🛍 ${s.product}\n")
+        val lineas = parseLineas(s.lines)
+        if (lineas.isNotEmpty()) {
+            lineas.forEach { l ->
+                val unit = listOfNotNull(
+                    l.uUsd.takeIf { it.isNotBlank() && it != "0" }?.let { "$it USD" },
+                    l.uCup.takeIf { it.isNotBlank() && it != "0" }?.let { "$it CUP" }
+                ).joinToString(" · ")
+                val total = listOfNotNull(
+                    l.usd.takeIf { it != "0" }?.let { "$it USD" },
+                    l.cup.takeIf { it != "0" }?.let { "$it CUP" }
+                ).joinToString(" · ")
+                out.append("🛍 ${l.cant} × ${l.nombre}")
+                if (unit.isNotEmpty()) out.append(" · Precio: $unit")
+                out.append("\n")
+                if (total.isNotEmpty()) {
+                    out.append("   Total: $total")
+                    if (l.especial) out.append(" (precio especial)")
+                    out.append("\n")
+                }
+            }
+        } else if (s.product.isNotBlank()) {
+            out.append("🛍 ${s.product} · Precio: ${s.amountUsd} USD\n")
+        }
         out.append("💰 Total: ${s.amountUsd} USD\n")
         val antigua = s.paidUsd.isEmpty() && s.paidCup.isEmpty() && s.otherAmt.isEmpty()
         if (antigua) {
