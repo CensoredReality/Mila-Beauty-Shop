@@ -316,20 +316,26 @@ fun ToolsTab(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        if (total > BigDecimal.ZERO) {
-                            val msg = if (diffUsd >= BigDecimal.ZERO) {
-                                "Vuelto: $diffUsd USD ($diffCup CUP)"
-                            } else {
-                                "Falta: ${diffUsd.abs()} USD ($diffCup CUP)"
-                            }
-                            Text(
-                                msg,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (diffUsd >= BigDecimal.ZERO) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
-                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                            )
+                        // El balance queda siempre en el mismo lugar: el contenido de abajo no salta
+                        val hayTotal = total > BigDecimal.ZERO
+                        val esVuelto = diffUsd >= BigDecimal.ZERO
+                        val msg = when {
+                            !hayTotal -> "Falta / Vuelto: —"
+                            esVuelto -> "Vuelto: $diffUsd USD ($diffCup CUP)"
+                            else -> "Falta: ${diffUsd.abs()} USD ($diffCup CUP)"
                         }
+                        Text(
+                            msg,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = when {
+                                !hayTotal -> MaterialTheme.colorScheme.onSurfaceVariant
+                                esVuelto -> MaterialTheme.vendi.success
+                                else -> MaterialTheme.colorScheme.error
+                            },
+                            maxLines = 1,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                        )
                     }
                     2 -> {
                         var costUsd by remember { mutableStateOf("") }

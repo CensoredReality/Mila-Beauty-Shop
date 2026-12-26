@@ -9,6 +9,10 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.withTransaction
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -235,7 +239,13 @@ fun VentasTab(
                                         tint = MaterialTheme.colorScheme.secondary
                                     )
                                 }
-                                AnimatedVisibility(visible = isExpanded) {
+                                AnimatedVisibility(
+                                    visible = isExpanded,
+                                    enter = expandVertically(tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)) +
+                                        fadeIn(tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)),
+                                    exit = shrinkVertically(tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing)) +
+                                        fadeOut(tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing))
+                                ) {
                                     Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
                                         HorizontalDivider(modifier = Modifier.padding(bottom = 6.dp))
                                         daySales.forEach { sale ->
@@ -390,33 +400,37 @@ private fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> 
     // Las ventas antiguas sin cobrar no son dinero en caja
     val text = cierreTexto(sales.filter { it.dateKey == day && it.isPaid })
 
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Cierre de caja") },
-        text = {
-            Column(Modifier.privacidadBlur()) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    TextButton({ index++ }, enabled = index < days.lastIndex) { Text("‹") }
-                    Text(label, fontWeight = FontWeight.Bold)
-                    TextButton({ index-- }, enabled = index > 0) { Text("›") }
-                }
-                Text(text)
-            }
-        },
-        confirmButton = {
-            TextButton({
-                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(android.content.Intent.EXTRA_TEXT, "Cierre de caja $label\n\n$text")
-                runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir cierre")) }
-            }) { Text("Compartir") }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClose) { Text("Cerrar") }
-                TextButton({ verDetalle = true }) { Text("Detalles") }
+    VendiFullScreen(
+        title = "Cierre de caja",
+        onClose = onClose,
+        bottomBar = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_TEXT, "Cierre de caja $label\n\n$text")
+                        runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir cierre")) }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                ) { Text("Compartir") }
+                PrimaryActionButton("Detalles", { verDetalle = true }, Modifier.weight(1f))
             }
         }
-    )
+    ) {
+        Column(Modifier.fillMaxWidth().privacidadBlur(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                TextButton({ index++ }, enabled = index < days.lastIndex) { Text("‹") }
+                Text(label, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                TextButton({ index-- }, enabled = index > 0) { Text("›") }
+            }
+            Text(
+                text,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+            )
+        }
+    }
     if (verDetalle) DetalleCierre(sales.filter { it.dateKey == day && it.isPaid }, label) { verDetalle = false }
 }
 
@@ -445,34 +459,36 @@ internal fun DetalleDia(label: String, sales: List<LocalSale>, onClose: () -> Un
         transferencias(s).ifEmpty { "Efectivo" }
     ).filter { it.isNotEmpty() }.joinToString("\n")
 
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Detalle · $label") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).privacidadBlur(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                sales.sortedBy { it.id }.forEach { s ->
-                    Column {
-                        Text(
-                            java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(s.id)),
-                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(linea(s), fontSize = 13.sp, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
-                    }
-                    HorizontalDivider()
-                }
-                Text("Resumen del día", fontWeight = FontWeight.Bold)
-                Text("Mayoristas: ${sales.count { it.wholesale }} · Regulares: ${sales.count { !it.wholesale }}", fontSize = 13.sp)
-                Text(cierre, fontSize = 13.sp)
-            }
-        },
-        confirmButton = { TextButton(onClose) { Text("Cerrar") } },
-        dismissButton = {
-            TextButton({
-                val texto = "Ventas $label\n\n" + sales.sortedBy { it.id }.joinToString("\n\n") { linea(it) } + "\n\n" + cierre
-                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
-                    .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, texto)
-                runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir detalle")) }
-            }) { Text("Compartir") }
+    VendiFullScreen(
+        title = "Detalle · $label",
+        onClose = onClose,
+        bottomBar = {
+            OutlinedButton(
+                onClick = {
+                    val texto = "Ventas $label\n\n" + sales.sortedBy { it.id }.joinToString("\n\n") { linea(it) } + "\n\n" + cierre
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, texto)
+                    runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir detalle")) }
+                },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            ) { Text("Compartir") }
         }
-    )
+    ) {
+        Column(Modifier.fillMaxWidth().privacidadBlur(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            sales.sortedBy { it.id }.forEach { s ->
+                Column {
+                    Text(
+                        java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(s.id)),
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(linea(s), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            Text("Resumen del día", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text("Mayoristas: ${sales.count { it.wholesale }} · Regulares: ${sales.count { !it.wholesale }}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(cierre, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+        }
+    }
 }
