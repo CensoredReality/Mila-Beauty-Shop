@@ -28,7 +28,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -136,11 +139,22 @@ fun TarjetasTab() {
                             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
                         Text("${t.bank} ${t.currency} · Ver QR", fontSize = 13.sp)
                     }
+                    val (favSrc, favMod) = pressFeedback("fav" to t.id)
                     TextButton(
                         onClick = { save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) },
-                        modifier = Modifier.size(48.dp),
+                        interactionSource = favSrc,
+                        modifier = Modifier.size(48.dp).then(favMod),
                         contentPadding = PaddingValues(0.dp)
-                    ) { Text(if (t.fav) "★" else "☆", fontSize = 22.sp, color = Color.White) }
+                    ) {
+                        Text(
+                            if (t.fav) "★" else "☆",
+                            fontSize = 22.sp,
+                            color = Color.White,
+                            modifier = Modifier.semantics {
+                                contentDescription = if (t.fav) "Quitar de favoritas" else "Marcar como favorita"
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -182,32 +196,75 @@ fun TarjetasTab() {
             if (u != null) readQr(c, u)?.let { t = t.copy(qr = it) }
                 ?: Toast.makeText(c, "No se pudo leer la imagen", Toast.LENGTH_SHORT).show()
         }
-        AlertDialog(
-            onDismissRequest = { edit = null },
-            title = { Text(if (exists) "Editar tarjeta" else "Nueva tarjeta") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(t.name, { t = t.copy(name = it) }, label = { Text("Nombre") })
-                    OutlinedTextField(t.bank, { t = t.copy(bank = it) }, label = { Text("Banco") })
-                    OutlinedTextField(t.currency, { t = t.copy(currency = it) }, label = { Text("Moneda") })
-                    OutlinedTextField(t.number, { t = t.copy(number = it.filter { c -> c.isDigit() }.take(16)) },
-                        label = { Text("Número de tarjeta") }, singleLine = true,
-                        supportingText = { Text("${t.number.length}/16 dígitos") },
-                        visualTransformation = CardDigits,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    OutlinedTextField(t.phone, { t = t.copy(phone = it.filter { c -> c.isDigit() || c == '+' }) },
-                        label = { Text("Teléfono a confirmar") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                    OutlinedButton({ pick.launch("image/*") }) { Text(if (t.qr.isEmpty()) "Elegir imagen del QR" else "QR cargado ✓ (cambiar)") }
-                    if (exists) TextButton({ if (confirm) { save(cards.filter { it.id != t.id }); edit = null } else confirm = true }) {
-                        Text(if (confirm) "Toca otra vez para borrar" else "Borrar tarjeta") }
+        val valida = t.name.isNotBlank()
+        VendiSheet(
+            title = if (exists) "Editar tarjeta" else "Nueva tarjeta",
+            onDismiss = { edit = null },
+            primaryAction = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { edit = null }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                    PrimaryActionButton(
+                        text = "Guardar",
+                        enabled = valida,
+                        modifier = Modifier.weight(1.5f),
+                        onClick = {
+                            save(if (exists) cards.map { if (it.id == t.id) t else it } else cards + t)
+                            edit = null
+                        }
+                    )
                 }
-            },
-            confirmButton = { TextButton({
-                save(if (exists) cards.map { if (it.id == t.id) t else it } else cards + t); edit = null
-            }, enabled = t.name.isNotBlank()) { Text("Guardar") } },
-            dismissButton = { TextButton({ edit = null }) { Text("Cancelar") } }
-        )
+            }
+        ) {
+            AmountField(
+                value = t.name,
+                onValueChange = { t = t.copy(name = it) },
+                label = "Nombre",
+                keyboardType = KeyboardType.Text,
+                error = if (t.name.isBlank()) "El nombre es obligatorio" else null
+            )
+            AmountField(
+                value = t.bank,
+                onValueChange = { t = t.copy(bank = it) },
+                label = "Banco",
+                keyboardType = KeyboardType.Text
+            )
+            AmountField(
+                value = t.currency,
+                onValueChange = { t = t.copy(currency = it) },
+                label = "Moneda",
+                keyboardType = KeyboardType.Text
+            )
+            OutlinedTextField(
+                t.number,
+                { t = t.copy(number = it.filter { c -> c.isDigit() }.take(16)) },
+                label = { Text("Número de tarjeta") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                supportingText = { Text("${t.number.length}/16 dígitos") },
+                visualTransformation = CardDigits,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                t.phone,
+                { t = t.copy(phone = it.filter { c -> c.isDigit() || c == '+' }) },
+                label = { Text("Teléfono a confirmar") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedButton({ pick.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (t.qr.isEmpty()) "Elegir imagen del QR" else "QR cargado ✓ (cambiar)")
+            }
+            if (exists) TextButton({
+                if (confirm) { save(cards.filter { it.id != t.id }); edit = null } else confirm = true
+            }) { Text(if (confirm) "Toca otra vez para borrar" else "Borrar tarjeta", color = MaterialTheme.colorScheme.error) }
+        }
     }
 }
 
@@ -232,17 +289,30 @@ fun MonthlyCard(sales: List<LocalSale>, rate: BigDecimal, step: Int, modifier: M
             }
         }
     }
-    if (show) AlertDialog(
-        onDismissRequest = { show = false },
-        title = { Text("Registro mensual") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (list.isEmpty()) Text("Sin ventas este mes.")
-                list.groupBy { it.dateKey }.toSortedMap(reverseOrder()).forEach { (day, l) ->
-                    Text("${day.takeLast(2)}/${day.substring(5, 7)}: ${cobrado(l)}")
-                }
+    if (show) VendiFullScreen(title = "Registro mensual", onClose = { show = false }) {
+        if (list.isEmpty()) Text("Sin ventas este mes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        list.groupBy { it.dateKey }.toSortedMap(reverseOrder()).forEach { (day, l) ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "${day.takeLast(2)}/${day.substring(5, 7)}",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                AmountText(cobrado(l), fontSize = 13, maxLines = 1, textAlign = TextAlign.End)
             }
-        },
-        confirmButton = { TextButton({ show = false }) { Text("Cerrar") } }
-    )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        Text(
+            "Total del mes: ${cobrado(list)}",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.secondary,
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+        )
+    }
 }
