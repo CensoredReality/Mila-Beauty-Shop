@@ -1,42 +1,20 @@
 package com.minegociobelleza
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.collectAsState
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.os.Bundle
-import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import org.json.JSONArray
-import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
@@ -47,7 +25,6 @@ fun HomeTab(
     rate: BigDecimal,
     rateText: String,
     roundingStep: Int,
-    pendingCount: Int,
     sales: List<LocalSale>,
     onUpdateRate: (String) -> Unit,
     onNavigate: (Int) -> Unit
@@ -84,28 +61,37 @@ fun HomeTab(
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Cabecera(now, sales.filter { it.dateKey == todayKey }) }
         item {
-            Card(
+            VendiCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 onClick = { showRateDialog = true }
             ) {
-                Row(modifier = Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("Tasa actual (toca para editar)", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
-                        Text("1 USD = ${rate.stripTrailingZeros().toPlainString()} CUP", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    }
-                    Icon(Icons.Default.Edit, "Editar", tint = MaterialTheme.colorScheme.primary)
-                }
-            }
-            if (tempCurrencyName == null || tempCurrencyRate == null) {
-                TextButton(
-                    onClick = { showTempCurrencyDialog = true },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                    modifier = Modifier.padding(top = 2.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("+ Otra moneda", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                    Column(Modifier.weight(1f)) {
+                        Text("Tasa actual (toca para editar)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AmountText(
+                            "1 USD = ${rate.stripTrailingZeros().toPlainString()} CUP",
+                            fontSize = 22,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+                    Icon(Icons.Default.Edit, "Editar", tint = MaterialTheme.colorScheme.tertiary)
+                }
+                if (tempCurrencyName == null || tempCurrencyRate == null) {
+                    HorizontalDivider(
+                        Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    TextButton(
+                        onClick = { showTempCurrencyDialog = true },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        modifier = Modifier.align(Alignment.Start)
+                    ) {
+                        Text("+ Otra moneda", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -119,13 +105,8 @@ fun HomeTab(
                 } else {
                     "${MoneyHelper.cupToUsd(amt, cRate)} $cName"
                 }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                VendiCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -135,7 +116,7 @@ fun HomeTab(
                                 "Temporal: 1 $cName = ${cRate.stripTrailingZeros().toPlainString()} CUP",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.tertiary
                             )
                             IconButton(
                                 onClick = {
@@ -153,16 +134,14 @@ fun HomeTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            OutlinedTextField(
+                            AmountInput(
                                 value = tempCurrencyAmount,
                                 onValueChange = { tempCurrencyAmount = it },
-                                label = { Text(if (tempToCup) cName else "CUP") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
+                                label = if (tempToCup) cName else "CUP",
                                 modifier = Modifier.weight(1f)
                             )
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(res, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                AmountText(res, fontSize = 17, maxLines = 1)
                                 TextButton(
                                     onClick = { tempToCup = !tempToCup },
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
@@ -176,40 +155,46 @@ fun HomeTab(
             }
         }
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Conversión rápida", fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(value = quickUsd, onValueChange = { quickUsd = it }, label = { Text("Monto en USD") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
+            VendiCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Conversión rápida", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    AmountInput(value = quickUsd, onValueChange = { quickUsd = it }, label = "Monto en USD", modifier = Modifier.fillMaxWidth())
                     val usdVal = MoneyHelper.parse(quickUsd) ?: BigDecimal.ZERO
-                    Text("${usdVal.setScale(2, RoundingMode.HALF_UP)} USD = ${MoneyHelper.usdToCup(usdVal, rate, roundingStep)} CUP", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    AmountText(
+                        "${usdVal.setScale(2, RoundingMode.HALF_UP)} USD = ${MoneyHelper.usdToCup(usdVal, rate, roundingStep)} CUP",
+                        fontSize = 19
+                    )
                 }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Card(onClick = { showWeeklyDialog = true }, modifier = Modifier.weight(1f)) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text("Semana (7 días)", fontSize = 12.sp)
-                        Text(cobrado(weekSales), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(equivalente(weekSales), fontSize = 12.sp)
-                        Text("$weekCount ${if (weekCount == 1) "venta" else "ventas"}", fontSize = 12.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                VendiCard(modifier = Modifier.fillMaxWidth(), onClick = { showWeeklyDialog = true }, shape = RoundedCornerShape(16.dp)) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Semana (7 días)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$weekCount ${if (weekCount == 1) "venta" else "ventas"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            AmountText(cobrado(weekSales), fontSize = 15, maxLines = 1, textAlign = TextAlign.End)
+                            Text(equivalente(weekSales), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
                     }
                 }
-                MonthlyCard(sales, rate, roundingStep, Modifier.weight(1f))
+                MonthlyCard(sales, rate, roundingStep, Modifier.fillMaxWidth())
             }
         }
-        item { Accesos(pendingCount, onNavigate) }
+        item { Accesos(onNavigate) }
         item {
             Spacer(Modifier.height(8.dp))
             Text(
                 "Creado por J.A.P.M",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.secondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -222,12 +207,11 @@ fun HomeTab(
             onDismissRequest = { showRateDialog = false },
             title = { Text("Editar tasa USD → CUP") },
             text = {
-                OutlinedTextField(
+                AmountInput(
                     value = input,
                     onValueChange = { input = it },
-                    label = { Text("1 USD en CUP") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true
+                    label = "1 USD en CUP",
+                    modifier = Modifier.fillMaxWidth()
                 )
             },
             confirmButton = {
@@ -253,18 +237,18 @@ fun HomeTab(
             title = { Text("Otra moneda (temporal)") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    AmountInput(
                         value = nameInput,
                         onValueChange = { nameInput = it.uppercase().take(8) },
-                        label = { Text("Nombre (ej: EUR, MLC)") },
-                        singleLine = true
+                        label = "Nombre (ej: EUR, MLC)",
+                        keyboardType = KeyboardType.Text,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    AmountInput(
                         value = rateInput,
                         onValueChange = { rateInput = it },
-                        label = { Text("Valor en CUP") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true
+                        label = "Valor en CUP",
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
@@ -304,11 +288,11 @@ fun HomeTab(
                         ) {
                             Column {
                                 Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${dayList.size} ${if (dayList.size == 1) "venta" else "ventas"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                                Text("${dayList.size} ${if (dayList.size == 1) "venta" else "ventas"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (dayList.isNotEmpty()) TextButton({ detailDay = key to label }) { Text("Detalles", fontSize = 12.sp) }
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(cobrado(dayList), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                AmountText(cobrado(dayList), fontSize = 12, maxLines = 1, textAlign = TextAlign.End)
                             }
                         }
                         if (key != weekDays.last().first) {
@@ -320,7 +304,8 @@ fun HomeTab(
                         "Total 7 días: ${cobrado(weekSales)}\n${equivalente(weekSales)}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                     )
                 }
             },
