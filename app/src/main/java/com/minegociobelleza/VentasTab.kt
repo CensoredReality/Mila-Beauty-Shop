@@ -26,6 +26,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -54,6 +58,21 @@ data class LocalSale(
     @ColumnInfo(defaultValue = "0") val wholesale: Boolean = false,
     @ColumnInfo(defaultValue = "") val lines: String = ""
 )
+
+
+/**
+ * Feedback de pulsación: el elemento se encoge ligeramente y baja un poco de opacidad
+ * mientras se mantiene presionado. Devuelve el interactionSource (para pasarlo al
+ * componente) y el Modifier con la animación.
+ */
+@Composable
+private fun pressFeedback(key: Any? = null): Pair<MutableInteractionSource, Modifier> {
+    val interactionSource = remember(key) { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "pressScale")
+    val alpha by animateFloatAsState(if (pressed) 0.85f else 1f, label = "pressAlpha")
+    return interactionSource to Modifier.graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -163,8 +182,12 @@ fun VentasTab(
                 Text(equivalente(today), fontSize = 12.sp)
             }
         }
-        Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("+ Nueva venta") }
-        OutlinedButton(onClick = { pedidos = true }, modifier = Modifier.fillMaxWidth()) { Text("Pedidos pendientes") }
+        val (btnNuevaVentaSrc, btnNuevaVentaMod) = pressFeedback("nuevaVenta")
+        Button(onClick = onNew, interactionSource = btnNuevaVentaSrc,
+            modifier = Modifier.fillMaxWidth().then(btnNuevaVentaMod)) { Text("+ Nueva venta") }
+        val (btnPedidosSrc, btnPedidosMod) = pressFeedback("pedidos")
+        OutlinedButton(onClick = { pedidos = true }, interactionSource = btnPedidosSrc,
+            modifier = Modifier.fillMaxWidth().then(btnPedidosMod)) { Text("Pedidos pendientes") }
 
         if (sales.isNotEmpty()) {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -233,17 +256,20 @@ fun VentasTab(
                                                     )
                                                     TransferenciaLabel(sale)
                                                 }
+                                                val (ipPaid1Src, ipPaid1Mod) = pressFeedback(sale.id)
                                                 if (!sale.isPaid) {
                                                     IconButton(onClick = {
                                                         onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it })
-                                                    }) {
+                                                    }, interactionSource = ipPaid1Src, modifier = ipPaid1Mod) {
                                                         Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.primary)
                                                     }
                                                 }
-                                                IconButton(onClick = { editing = sale }) {
+                                                val (ipEdit1Src, ipEdit1Mod) = pressFeedback(sale.id + 1)
+                                                IconButton(onClick = { editing = sale }, interactionSource = ipEdit1Src, modifier = ipEdit1Mod) {
                                                     Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.primary)
                                                 }
-                                                IconButton(onClick = { deleting = sale }) {
+                                                val (ipDel1Src, ipDel1Mod) = pressFeedback(sale.id + 2)
+                                                IconButton(onClick = { deleting = sale }, interactionSource = ipDel1Src, modifier = ipDel1Mod) {
                                                     Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
                                                 }
                                             }
@@ -301,19 +327,23 @@ fun VentasTab(
                                 )
                                 TransferenciaLabel(sale)
                             }
+                            val (ipPaid2Src, ipPaid2Mod) = pressFeedback(sale.id)
                             if (!sale.isPaid) {
                                 IconButton(
                                     onClick = {
                                         onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it })
-                                    }
+                                    },
+                                    interactionSource = ipPaid2Src, modifier = ipPaid2Mod
                                 ) {
                                     Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
-                            IconButton(onClick = { editing = sale }) {
+                            val (ipEdit2Src, ipEdit2Mod) = pressFeedback(sale.id + 1)
+                            IconButton(onClick = { editing = sale }, interactionSource = ipEdit2Src, modifier = ipEdit2Mod) {
                                 Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.primary)
                             }
-                            IconButton(onClick = { deleting = sale }) {
+                            val (ipDel2Src, ipDel2Mod) = pressFeedback(sale.id + 2)
+                            IconButton(onClick = { deleting = sale }, interactionSource = ipDel2Src, modifier = ipDel2Mod) {
                                 Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
                             }
                         }
