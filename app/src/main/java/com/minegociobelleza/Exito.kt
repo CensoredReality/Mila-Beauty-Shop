@@ -1,10 +1,13 @@
 package com.minegociobelleza
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,10 +23,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.pow
@@ -68,14 +76,25 @@ private fun generarParticulas(): List<Particula> {
 @Composable
 fun ExitoVenta(onFinish: () -> Unit) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val tiempo = remember { Animatable(0f) }
+    val scrim = remember { Animatable(0f) }
     val particulas = remember { generarParticulas() }
     val color = MaterialTheme.colorScheme.primary
+    var cerrando by remember { mutableStateOf(false) }
+    fun cerrar() {
+        if (cerrando) return
+        cerrando = true
+        onFinish()
+    }
 
     LaunchedEffect(Unit) {
         sonidoLogro(context)
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        // El velo oscuro entra poco a poco, no de golpe
+        launch { scrim.animateTo(1f, tween(VendiMotion.ENTER_MS, easing = FastOutSlowInEasing)) }
         tiempo.animateTo(DURACION_MS.toFloat(), tween(DURACION_MS, easing = LinearEasing))
-        onFinish()
+        cerrar()
     }
 
     val t = tiempo.value
@@ -86,7 +105,17 @@ fun ExitoVenta(onFinish: () -> Unit) {
     val escalaLogo = 0.88f + 0.12f * easeOut(t / 400f) + 0.07f * destello
 
     Box(
-        Modifier.fillMaxSize().background(Color(0xE6000000)),
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.90f * scrim.value))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                // Se puede descartar tocando la pantalla, pero no en los primeros 650 ms
+                if (tiempo.value >= 650f) cerrar()
+            }
+            .semantics { contentDescription = "Venta guardada" },
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxSize()) {

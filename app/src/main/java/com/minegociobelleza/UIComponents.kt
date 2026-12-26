@@ -3,29 +3,39 @@ package com.minegociobelleza
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 
 /** Tarjeta base de Vendí: 24dp por defecto, borde fino y color de superficie */
 @Composable
@@ -44,6 +54,139 @@ fun VendiCard(
     } else {
         Card(modifier = modifier, shape = shape, colors = colors, border = border) {
             Column(content = content)
+        }
+    }
+}
+
+/**
+ * Hoja inferior estándar de Vendí: cabecera fija (título + X), contenido con scroll
+ * y acción principal anclada abajo. El teclado no tapa los campos (imePadding).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VendiSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    primaryAction: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = null,
+        modifier = modifier
+    ) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    title,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Cerrar",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content
+            )
+            if (primaryAction != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp)
+                ) { primaryAction() }
+            }
+        }
+    }
+}
+
+/**
+ * Vista a pantalla completa para registros y auditorías largas
+ * (cierre de caja, resumen semanal, métricas...). Cabecera fija con título y X.
+ */
+@Composable
+fun VendiFullScreen(
+    title: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    headerActions: (@Composable RowScope.() -> Unit)? = null,
+    bottomBar: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().imePadding()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        title,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    headerActions?.invoke(this)
+                    IconButton(onClick = onClose) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Cerrar",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content
+                )
+                if (bottomBar != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp)
+                    ) { bottomBar() }
+                }
+            }
         }
     }
 }
@@ -106,7 +249,7 @@ fun PrimaryActionButton(
     }
 }
 
-/** Cápsula de pestañas con un solo estado activo, sin marca ✓ redundante */
+/** Cápsula de pestañas con indicador deslizante; un solo estado activo */
 @Composable
 fun SegmentedPillBar(
     options: List<String>,
@@ -114,33 +257,64 @@ fun SegmentedPillBar(
     modifier: Modifier = Modifier,
     onSelect: (Int) -> Unit
 ) {
-    Row(
+    if (options.isEmpty()) return
+    val animatedIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
+        label = "segmentedIndex"
+    )
+    val indicatorColor by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.primary,
+        animationSpec = tween(VendiMotion.THEME_MS, easing = VendiMotion.easing),
+        label = "segmentedIndicator"
+    )
+    Box(
         modifier = modifier
+            .fillMaxWidth()
             .clip(RoundedCornerShape(999.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(4.dp)
     ) {
-        options.forEachIndexed { i, label ->
-            val selected = i == selectedIndex
+        // Indicador deslizante: ocupa una porción igual y se traslada según la pestaña activa
+        Box(Modifier.matchParentSize()) {
             Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth(1f / options.size)
+                    .fillMaxHeight()
+                    .graphicsLayer { translationX = animatedIndex * size.width }
                     .clip(RoundedCornerShape(999.dp))
-                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                    .clickable { onSelect(i) }
-                    .padding(vertical = 8.dp, horizontal = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    label,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    .background(indicatorColor)
+            )
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            options.forEachIndexed { i, label ->
+                val selected = i == selectedIndex
+                val textColor by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
+                    label = "segmentedText"
                 )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onSelect(i) }
+                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        label,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = textColor
+                    )
+                }
             }
         }
     }
@@ -159,7 +333,8 @@ fun AmountInput(
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     trailingIcon: (@Composable () -> Unit)? = null,
-    keyboardType: KeyboardType = KeyboardType.Decimal
+    keyboardType: KeyboardType = KeyboardType.Decimal,
+    isError: Boolean = false
 ) {
     val colors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -169,7 +344,9 @@ fun AmountInput(
         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
         disabledBorderColor = MaterialTheme.colorScheme.outlineVariant,
         focusedLabelColor = MaterialTheme.colorScheme.secondary,
-        cursorColor = MaterialTheme.colorScheme.secondary
+        cursorColor = MaterialTheme.colorScheme.secondary,
+        errorBorderColor = MaterialTheme.colorScheme.error,
+        errorLabelColor = MaterialTheme.colorScheme.error
     )
     OutlinedTextField(
         value = value,
@@ -181,12 +358,49 @@ fun AmountInput(
         minLines = minLines,
         maxLines = maxLines,
         trailingIcon = trailingIcon,
+        isError = isError,
         shape = RoundedCornerShape(16.dp),
         colors = colors,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         textStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
         modifier = modifier
     )
+}
+
+/**
+ * Campo con altura estable: reserva siempre una línea para el mensaje de validación,
+ * así el contenido de abajo no salta al escribir.
+ */
+@Composable
+fun AmountField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String = "",
+    error: String? = null,
+    modifier: Modifier = Modifier,
+    readOnly: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Decimal,
+    trailingIcon: (@Composable () -> Unit)? = null
+) {
+    Column(modifier) {
+        AmountInput(
+            value = value,
+            onValueChange = onValueChange,
+            label = label,
+            readOnly = readOnly,
+            trailingIcon = trailingIcon,
+            keyboardType = keyboardType,
+            isError = error != null,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = error ?: " ",
+            fontSize = 12.sp,
+            maxLines = 1,
+            color = if (error != null) MaterialTheme.colorScheme.error else Color.Transparent,
+            modifier = Modifier.padding(start = 10.dp, top = 2.dp)
+        )
+    }
 }
 
 /** Texto de monto con cifras tabulares y color de acento legible en ambos temas */
