@@ -204,10 +204,26 @@ object CestaVenta {
     val cart = mutableStateMapOf<Long, Int>()
     val especialUsd = mutableStateMapOf<Long, String>()
     val especialCup = mutableStateMapOf<Long, String>()
+
     fun limpiar() {
         cart.clear()
         especialUsd.clear()
         especialCup.clear()
+    }
+
+    fun cargar(lineas: List<TicketLinea>, products: List<Product>) {
+        limpiar()
+        lineas.forEach { linea ->
+            val product = products.firstOrNull {
+                it.name.trim().equals(linea.nombre.trim(), ignoreCase = true)
+            } ?: return@forEach
+            if (linea.cant <= 0) return@forEach
+            cart[product.id] = (cart[product.id] ?: 0) + linea.cant
+            if (linea.especial) {
+                if (linea.usd.isNotBlank() && linea.usd != "0") especialUsd[product.id] = linea.usd
+                if (linea.cup.isNotBlank() && linea.cup != "0") especialCup[product.id] = linea.cup
+            }
+        }
     }
 }
 
