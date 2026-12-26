@@ -7,7 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -127,7 +126,7 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                 Button(onClick = { nuevo = true }, modifier = Modifier.fillMaxWidth()) { Text("+ Nuevo pedido") }
                 Spacer(Modifier.height(8.dp))
                 if (pedidos.isEmpty()) Text("No hay pedidos pendientes.")
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).privacidadBlur()) {
                     pedidos.forEach { p ->
                         Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Column(Modifier.padding(12.dp)) {
@@ -190,7 +189,7 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, onSave: (Pedido)
         onDismissRequest = onDismiss,
         title = { Text("Nuevo pedido") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).privacidadBlur(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
                     Text("Activa esta opción para precios por línea. Al elegir productos del catálogo podrás poner un total especial a cada uno.",
