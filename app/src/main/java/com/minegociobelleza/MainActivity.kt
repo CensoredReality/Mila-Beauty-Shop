@@ -1,5 +1,6 @@
 package com.minegociobelleza
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -179,9 +180,6 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply(); registrarTasa(prefs, newRate) }
     fun updateRounding(step: Int) { roundingStep = step; prefs.edit().putInt("rounding", step).apply() }
 
-    // "Atrás" vuelve a Inicio antes de salir
-    androidx.activity.compose.BackHandler(enabled = selectedTab != 0) { selectedTab = 0 }
-
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
     var menuAction by remember { mutableStateOf<String?>(null) }
@@ -206,6 +204,19 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         selectedTab = tab
         menuAction = action
         drawerScope.launch { drawerState.close() }
+    }
+
+    // "Atrás": primero cierra subpantallas; si no hay, vuelve a Inicio antes de salir
+    androidx.activity.compose.BackHandler(enabled = selectedTab != 0 || showSale || showExtrasSheet) {
+        when {
+            showSale -> showSale = false
+            showExtrasSheet -> showExtrasSheet = false
+            showInfo -> showInfo = false
+            showAjustes -> showAjustes = false
+            showTasa -> showTasa = false
+            showMetricas -> showMetricas = false
+            else -> selectedTab = 0
+        }
     }
 
     ModalNavigationDrawer(
@@ -287,12 +298,18 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            when (selectedTab) {
-                0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
-                1 -> ToolsTab(rate, roundingStep, ::updateRounding)
-                2 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
-                3 -> RemindersTab(reminders, ::saveReminders)
-                4 -> TarjetasTab()
+            Crossfade(
+                targetState = selectedTab,
+                animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
+                label = "tabContent"
+            ) { tab ->
+                when (tab) {
+                    0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
+                    1 -> ToolsTab(rate, roundingStep, ::updateRounding)
+                    2 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
+                    3 -> RemindersTab(reminders, ::saveReminders)
+                    4 -> TarjetasTab()
+                }
             }
         }
 
