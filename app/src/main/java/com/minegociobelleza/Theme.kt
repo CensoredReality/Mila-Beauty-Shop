@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 // Colores de marca de Vendí
 val MarcaVerde = Color(0xFF145A43)
@@ -112,13 +113,13 @@ val VendiTypography = Typography(
     labelSmall = BaseTypography.labelSmall.num()
 )
 
-/** 24dp tarjetas principales · 16dp inputs y botones · 999dp chips */
+/** 24dp tarjetas y diálogos · 16dp inputs y botones · 12dp/8dp detalles */
 val VendiShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(999.dp)
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 @Composable
