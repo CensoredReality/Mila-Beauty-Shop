@@ -111,14 +111,17 @@ fun Pedido.toDraft(rate: BigDecimal): LocalSale {
     )
 }
 
-private fun pedidoTexto(p: Pedido): String = listOfNotNull(
-    (if (p.wholesale) "MAYORISTA · " else "") + p.client.ifBlank { "Cliente" },
-    p.product.takeIf { it.isNotBlank() },
-    listOfNotNull(
+private fun pedidoTexto(p: Pedido): String = buildString {
+    appendLine((if (p.wholesale) "MAYORISTA · " else "") + p.client.ifBlank { "Cliente" })
+    if (p.product.isNotBlank()) appendLine("Producto: ${p.product}")
+    val montos = listOfNotNull(
         p.usd.takeIf { it.isNotBlank() }?.let { "$it USD" },
         p.cup.takeIf { it.isNotBlank() }?.let { "$it CUP" }
-    ).joinToString(" + ").takeIf { it.isNotBlank() }
-).joinToString("\n")
+    ).joinToString(" + ")
+    if (montos.isNotBlank()) appendLine("Monto: $montos")
+    if (p.createdKey.isNotBlank()) appendLine("Fecha: ${p.createdKey}")
+    append("Estado: Pendiente")
+}.trim()
 
 private fun pedidosCompartirTexto(list: List<Pedido>): String =
     "Pedidos pendientes\n\n" + list.joinToString("\n\n") { pedidoTexto(it) }
@@ -168,6 +171,13 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                                     fontSize = 13.sp
                                 )
                                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                    IconButton(onClick = {
+                                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                            .putExtra(android.content.Intent.EXTRA_TEXT, pedidoTexto(p))
+                                        runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir pedido")) }
+                                    }) {
+                                        Icon(Icons.Default.Share, contentDescription = "Compartir ${p.client}")
+                                    }
                                     IconButton(onClick = { editing = p }) {
                                         Icon(Icons.Default.Edit, contentDescription = "Editar ${p.client}")
                                     }
@@ -188,6 +198,7 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
     }
 
     if (nuevo) PedidoForm(rate, onDismiss = { nuevo = false }) { pedido ->
+        CestaVenta.limpiar()
         scope.launch {
             db.pedidos().save(pedido)
             VentasWidget.actualizar(context)
@@ -198,6 +209,7 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
 
     editing?.let { old ->
         PedidoForm(rate, onDismiss = { editing = null }, existing = old) { pedido ->
+            CestaVenta.limpiar()
             scope.launch {
                 db.pedidos().save(pedido)
                 VentasWidget.actualizar(context)
@@ -226,8 +238,8 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
 
 @Composable
 private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido? = null, onSave: (Pedido) -> Unit) {
-    // Limpia la cesta para que no se mezclen productos del pedido anterior
-    remember { CestaVenta.limpiar() }
+    LaunchedEffect(Unit) { CestaVenta.limpiar() }
+    DisposableEffect(Unit) { onDispose { CestaVenta.limpiar() } }
     var client by remember { mutableStateOf(existing?.client ?: "") }
     var product by remember { mutableStateOf(existing?.product ?: "") }
     var usd by remember { mutableStateOf(existing?.usd ?: "") }
