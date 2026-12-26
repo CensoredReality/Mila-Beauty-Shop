@@ -45,7 +45,7 @@ import java.util.*
 @Composable
 fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int = 10) {
     val context = LocalContext.current
-    var tool by remember { mutableIntStateOf(0) } // 0 = Calculadora, 1 = Peso, 2 = Notas, 3 = Contador
+    var tool by remember { mutableIntStateOf(0) }
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -96,12 +96,28 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), horizontalAlignment = Alignment.End) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (operand != null && pendingOp != null) {
                             Text("${operand!!.stripTrailingZeros().toPlainString()} $pendingOp", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(display, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cb.setPrimaryClip(ClipData.newPlainText("calc", display))
+                                    Toast.makeText(context, "Copiado ✓", Toast.LENGTH_SHORT).show()
+                                },
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("Copiar", fontSize = 12.sp) }
+                            Text(display, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f).padding(start = 8.dp))
+                        }
                     }
                 }
 
@@ -139,15 +155,6 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { pressDigit("0") }, modifier = Modifier.weight(2f)) { Text("0") }
                     OutlinedButton(onClick = { pressDigit(".") }, modifier = Modifier.weight(1f)) { Text(".") }
-                    Spacer(Modifier.width(16.dp))
-                    FilledTonalButton(
-                        onClick = {
-                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cb.setPrimaryClip(ClipData.newPlainText("calc", display))
-                            Toast.makeText(context, "Copiado ✓", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Copiar", fontSize = 12.sp) }
                 }
             }
             1 -> {
@@ -234,7 +241,7 @@ fun ToolsTab(
     roundingStep: Int,
     onUpdateRounding: (Int) -> Unit
 ) {
-    var mode by remember { mutableIntStateOf(0) } // 0 = Conversor, 1 = Cobro mixto, 2 = Precio
+    var mode by remember { mutableIntStateOf(0) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -317,7 +324,6 @@ fun ToolsTab(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        // El balance queda siempre en el mismo lugar: el contenido de abajo no salta
                         val hayTotal = total > BigDecimal.ZERO
                         val esVuelto = diffUsd >= BigDecimal.ZERO
                         val msg = when {
