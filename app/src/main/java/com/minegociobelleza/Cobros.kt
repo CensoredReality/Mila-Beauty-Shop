@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
@@ -80,8 +81,6 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var viaUsd by remember { mutableStateOf(existing?.viaUsd ?: "") }
     var viaCup by remember { mutableStateOf(existing?.viaCup ?: "") }
     var viaOther by remember { mutableStateOf(existing?.viaOther ?: "") }
-    var change by remember { mutableStateOf(existing?.vueltoCup ?: "") }
-    val vuelto = if (mode == "CUP") BigDecimal.ZERO else num(change).max(BigDecimal.ZERO)
     val cards = remember {
         runCatching {
             val a = org.json.JSONArray(prefs.getString("cards_json", "[]"))
@@ -91,10 +90,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     val usd = if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) num(usdText) else BigDecimal.ZERO
     val cup = if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) num(cupText) else BigDecimal.ZERO
     val other = if (otra) num(curText) else BigDecimal.ZERO
-    // El vuelto no puede llegar a lo que entregó el cliente
-    val paidInCup = usd.multiply(rate).add(cup).add(if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO)
-    val changeOk = vuelto.signum() == 0 || vuelto < paidInCup
-    val valid = changeOk && when (mode) {
+    val valid = when (mode) {
         "USD" -> usd.signum() > 0
         "CUP" -> cup.signum() > 0
         "Mixto" -> usd.signum() > 0 && cup.signum() > 0
@@ -153,7 +149,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "Nueva venta" else "Editar venta") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     listOf("USD", "CUP", "Mixto", "Otra").forEach { m ->
                         FilterChip(selected = mode == m, onClick = {
@@ -191,9 +187,6 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 }
                 if (otra && !valid) Text("Completa todos los datos para guardar.")
                 if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.")
-                if (mode != "CUP") {
-                    if (!changeOk) Text("El vuelto es mayor que el pago.")
-                }
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
@@ -232,10 +225,10 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
             Button(enabled = valid, onClick = {
                 vibrarOk(ctx)
                 val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
-                val total = usd.add(cup.add(otherCup).subtract(vuelto).divide(rate, 2, RoundingMode.HALF_UP))
+                val total = usd.add(cup.add(otherCup).divide(rate, 2, RoundingMode.HALF_UP))
                 if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
                 // Si no cambian las cantidades, se respeta el equivalente del día de la venta
-                val same = existing != null && plain(vuelto) == plain(num(existing.vueltoCup)) && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
+                val same = existing != null && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
                     plain(other) == plain(num(oldOther))
                 onSave(LocalSale(
                     id = existing?.id ?: System.currentTimeMillis(),
@@ -253,7 +246,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     viaUsd = if (usd.signum() > 0) viaUsd else "",
                     viaCup = if (cup.signum() > 0) viaCup else "",
                     viaOther = if (otra) viaOther else "",
-                    vueltoCup = if (vuelto.signum() > 0) plain(vuelto) else ""
+                    vueltoCup = ""
                 ))
             }) { Text("Guardar") }
         },
