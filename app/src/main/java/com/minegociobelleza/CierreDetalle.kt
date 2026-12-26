@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
@@ -60,6 +61,10 @@ internal fun detalleCierreTexto(sales: List<LocalSale>, label: String): String {
                 out.append("   CUP ${s.paidCup} · ${pagoTexto(s.viaCup)}\n")
                 totalCup = totalCup.add(monto(s.paidCup))
             }
+            if (s.vueltoCup.isNotBlank()) {
+                out.append("   Vuelto: ${s.vueltoCup} CUP\n")
+                totalCup = totalCup.subtract(monto(s.vueltoCup))
+            }
             if (s.otherAmt.isNotBlank()) {
                 out.append("   ${s.otherCur} ${s.otherAmt} · ${pagoTexto(s.viaOther)}\n")
                 otras[s.otherCur] = (otras[s.otherCur] ?: BigDecimal.ZERO).add(monto(s.otherAmt))
@@ -85,7 +90,7 @@ internal fun DetalleCierre(sales: List<LocalSale>, label: String, onClose: () ->
         onDismissRequest = onClose,
         title = { Text("Detalle del cierre") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)) {
                 Text(texto)
             }
         },
