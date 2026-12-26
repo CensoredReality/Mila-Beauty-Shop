@@ -51,13 +51,13 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Más herramientas", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = tool == 0, onClick = { tool = 0 }, label = { Text("Calc", fontSize = 12.sp) })
-            FilterChip(selected = tool == 1, onClick = { tool = 1 }, label = { Text("Peso", fontSize = 12.sp) })
-            FilterChip(selected = tool == 2, onClick = { tool = 2 }, label = { Text("Notas", fontSize = 12.sp) })
-            FilterChip(selected = tool == 3, onClick = { tool = 3 }, label = { Text("Cont.", fontSize = 12.sp) })
-        }
+        Text("Más herramientas", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+        SegmentedPillBar(
+            options = listOf("Calc", "Peso", "Notas", "Cont."),
+            selectedIndex = tool,
+            modifier = Modifier.fillMaxWidth(),
+            onSelect = { tool = it }
+        )
 
         when (tool) {
             0 -> {
@@ -92,16 +92,16 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
                     resetNext = true
                 }
 
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                VendiCard(
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.End) {
+                    Column(modifier = Modifier.padding(14.dp), horizontalAlignment = Alignment.End) {
                         if (operand != null && pendingOp != null) {
-                            Text("${operand!!.stripTrailingZeros().toPlainString()} $pendingOp", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                            Text("${operand!!.stripTrailingZeros().toPlainString()} $pendingOp", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(display, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(display, fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
                     }
                 }
 
@@ -165,12 +165,10 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
                 val grams = valIn.multiply(toGrams[fromUnit] ?: BigDecimal.ONE)
                 val converted = grams.divide(toGrams[toUnit] ?: BigDecimal.ONE, 2, RoundingMode.HALF_UP)
 
-                OutlinedTextField(
+                AmountInput(
                     value = weightInput,
                     onValueChange = { weightInput = it },
-                    label = { Text("Peso en $fromUnit") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
+                    label = "Peso en $fromUnit",
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -183,7 +181,7 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("${converted.stripTrailingZeros().toPlainString()} $toUnit", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    AmountText("${converted.stripTrailingZeros().toPlainString()} $toUnit", fontSize = 22, maxLines = 1)
                     FilledTonalButton(onClick = {
                         val tmp = fromUnit
                         fromUnit = toUnit
@@ -191,7 +189,7 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
                     }) { Text("⇄ Invertir") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("A:", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                    Text("A:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     units.forEach { u ->
                         FilterChip(selected = toUnit == u, onClick = { toUnit = u }, label = { Text(u) })
                     }
@@ -204,9 +202,8 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
                     count = v.coerceAtLeast(0)
                     prefs.edit().putInt("quick_counter", count).apply()
                 }
-                Card(
+                VendiCard(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -214,8 +211,8 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Conteo rápido (piezas / cajas)", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
-                        Text("$count", fontSize = 42.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("Conteo rápido (piezas / cajas)", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AmountText("$count", fontSize = 42)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedButton(onClick = { updateCount(count - 1) }) { Text("-1", fontSize = 16.sp) }
                             Button(onClick = { updateCount(count + 1) }) { Text("+1", fontSize = 16.sp) }
@@ -242,23 +239,15 @@ fun ToolsTab(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            listOf("Conversor", "Cobro mixto", "Precio").forEachIndexed { i, label ->
-                SegmentedButton(
-                    selected = mode == i,
-                    onClick = { mode = i },
-                    shape = SegmentedButtonDefaults.itemShape(i, 3)
-                ) { Text(label, fontSize = 12.sp) }
-            }
-        }
-
-        Card(
+        SegmentedPillBar(
+            options = listOf("Conversor", "Cobro mixto", "Precio"),
+            selectedIndex = mode,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            onSelect = { mode = it }
+        )
+
+        VendiCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (mode) {
                     0 -> {
                         var input by remember { mutableStateOf("") }
@@ -270,13 +259,11 @@ fun ToolsTab(
                             "${MoneyHelper.cupToUsd(valIn, rate)} USD"
                         }
 
-                        Text(if (usdToCup) "De USD a CUP" else "De CUP a USD", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
-                        OutlinedTextField(
+                        Text(if (usdToCup) "De USD a CUP" else "De CUP a USD", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AmountInput(
                             value = input,
                             onValueChange = { input = it },
-                            label = { Text(if (usdToCup) "Cantidad en USD" else "Cantidad en CUP") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
+                            label = if (usdToCup) "Cantidad en USD" else "Cantidad en CUP",
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(
@@ -284,10 +271,10 @@ fun ToolsTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(result, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            FilledTonalButton(onClick = { usdToCup = !usdToCup }) { Text("⇄ Invertir") }
+                            AmountText(result, fontSize = 24, maxLines = 1, modifier = Modifier.weight(1f))
+                            FilledTonalButton(onClick = { usdToCup = !usdToCup }, shape = RoundedCornerShape(16.dp)) { Text("⇄ Invertir") }
                         }
-                        Text("Redondeo CUP:", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                        Text("Redondeo CUP:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(1 to "Exacto", 5 to "5", 10 to "10", 50 to "50").forEach { (step, label) ->
                                 FilterChip(
@@ -309,29 +296,23 @@ fun ToolsTab(
                         val diffUsd = pUsd.add(paidCupInUsd).subtract(total).setScale(2, RoundingMode.HALF_UP)
                         val diffCup = MoneyHelper.usdToCup(diffUsd.abs(), rate, roundingStep)
 
-                        OutlinedTextField(
+                        AmountInput(
                             value = totalUsd,
                             onValueChange = { totalUsd = it },
-                            label = { Text("Total a cobrar (USD)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
+                            label = "Total a cobrar (USD)",
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            AmountInput(
                                 value = paidUsd,
                                 onValueChange = { paidUsd = it },
-                                label = { Text("Paga USD") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
+                                label = "Paga USD",
                                 modifier = Modifier.weight(1f)
                             )
-                            OutlinedTextField(
+                            AmountInput(
                                 value = paidCup,
                                 onValueChange = { paidCup = it },
-                                label = { Text("Paga CUP") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
+                                label = "Paga CUP",
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -345,7 +326,8 @@ fun ToolsTab(
                                 msg,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (diffUsd >= BigDecimal.ZERO) MaterialTheme.colorScheme.primary else Color(0xFFB3261E)
+                                color = if (diffUsd >= BigDecimal.ZERO) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
+                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                             )
                         }
                     }
@@ -363,34 +345,28 @@ fun ToolsTab(
                         val profit = suggestedUsd.subtract(totalCost).setScale(2, RoundingMode.HALF_UP)
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            AmountInput(
                                 value = costUsd,
                                 onValueChange = { costUsd = it },
-                                label = { Text("Costo USD") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
+                                label = "Costo USD",
                                 modifier = Modifier.weight(1f)
                             )
-                            OutlinedTextField(
+                            AmountInput(
                                 value = extraUsd,
                                 onValueChange = { extraUsd = it },
-                                label = { Text("Gastos USD") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
+                                label = "Gastos USD",
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        OutlinedTextField(
+                        AmountInput(
                             value = marginPct,
                             onValueChange = { marginPct = it },
-                            label = { Text("Ganancia deseada (%)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
+                            label = "Ganancia deseada (%)",
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (totalCost > BigDecimal.ZERO) {
-                            Text("Precio sugerido: $suggestedUsd USD ($suggestedCup CUP)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            Text("Ganancia neta: $profit USD", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+                            Text("Precio sugerido: $suggestedUsd USD ($suggestedCup CUP)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+                            Text("Ganancia neta: $profit USD", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
                         }
 
                         HorizontalDivider()
@@ -400,28 +376,24 @@ fun ToolsTab(
                         val totalCup = (MoneyHelper.parse(costCup) ?: BigDecimal.ZERO)
                             .add(MoneyHelper.parse(extraCup) ?: BigDecimal.ZERO)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            AmountInput(
                                 value = costCup,
                                 onValueChange = { costCup = it },
-                                label = { Text("Costo CUP") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
+                                label = "Costo CUP",
                                 modifier = Modifier.weight(1f)
                             )
-                            OutlinedTextField(
+                            AmountInput(
                                 value = extraCup,
                                 onValueChange = { extraCup = it },
-                                label = { Text("Gastos CUP") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
+                                label = "Gastos CUP",
                                 modifier = Modifier.weight(1f)
                             )
                         }
                         if (totalCup > BigDecimal.ZERO) {
                             val suggested = if (factor > BigDecimal.ZERO) totalCup.divide(factor, 0, RoundingMode.HALF_UP) else totalCup
                             val inUsd = if (rate > BigDecimal.ZERO) suggested.divide(rate, 2, RoundingMode.HALF_UP) else BigDecimal.ZERO
-                            Text("Precio sugerido: ${suggested.toPlainString()} CUP (${inUsd.toPlainString()} USD)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            Text("Ganancia neta: ${suggested.subtract(totalCup).toPlainString()} CUP", fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary)
+                            Text("Precio sugerido: ${suggested.toPlainString()} CUP (${inUsd.toPlainString()} USD)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
+                            Text("Ganancia neta: ${suggested.subtract(totalCup).toPlainString()} CUP", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
                         }
                     }
                 }
