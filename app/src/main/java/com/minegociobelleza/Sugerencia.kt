@@ -33,6 +33,8 @@ fun SugerirProductos(sale: LocalSale, onDone: () -> Unit) {
     LaunchedEffect(sale.id) {
         products = db.products().all()
         val known = products.map { it.name.trim().lowercase() }.toSet()
+        // Si la venta proviene del catálogo, todos sus productos ya están registrados
+        if (sale.lines.isNotBlank()) { onDone(); return@LaunchedEffect }
         // Si el texto completo ya es un producto (con comas en el nombre), no se pregunta
         val list = if (sale.product.trim().lowercase() in known) emptyList()
             else nombresDeProductos(sale.product).filter { it.lowercase() !in known }
