@@ -21,6 +21,14 @@ internal fun nombresDeProductos(texto: String): List<String> =
         .filter { it.isNotBlank() && !it.equals("Venta", true) }
         .distinctBy { it.lowercase() }
 
+internal fun productosNoRegistrados(sale: LocalSale, products: List<Product>): List<String> {
+    if (sale.lines.isNotBlank()) return emptyList()
+    val known = products.map { it.name.trim().lowercase() }.toSet()
+    val productName = sale.product.trim()
+    if (productName.lowercase() in known) return emptyList()
+    return nombresDeProductos(productName).filter { it.lowercase() !in known }
+}
+
 /** Después de guardar una venta, ofrece añadir al catálogo lo que no esté registrado */
 @Composable
 fun SugerirProductos(sale: LocalSale, onDone: () -> Unit) {
@@ -32,12 +40,7 @@ fun SugerirProductos(sale: LocalSale, onDone: () -> Unit) {
 
     LaunchedEffect(sale.id) {
         products = db.products().all()
-        val known = products.map { it.name.trim().lowercase() }.toSet()
-        // Si la venta proviene del catálogo, todos sus productos ya están registrados
-        if (sale.lines.isNotBlank()) { onDone(); return@LaunchedEffect }
-        // Si el texto completo ya es un producto (con comas en el nombre), no se pregunta
-        val list = if (sale.product.trim().lowercase() in known) emptyList()
-            else nombresDeProductos(sale.product).filter { it.lowercase() !in known }
+        val list = productosNoRegistrados(sale, products)
         if (list.isEmpty()) onDone() else missing = list
     }
 
@@ -90,6 +93,6 @@ fun SugerirProductos(sale: LocalSale, onDone: () -> Unit) {
                 enabled = hasPrice
             ) { Text("Agregar") }
         },
-        dississButton = { TextButton({ siguiente() }) { Text("Ahora no") } }
+        dismissButton = { TextButton({ siguiente() }) { Text("Ahora no") } }
     )
 }
