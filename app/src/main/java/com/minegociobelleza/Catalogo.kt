@@ -267,7 +267,7 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
                 Button(
                     onClick = {
                         onUse(
-                            lineas.joinToString(", ") { it.text },
+                            lineas.joinToString("\n") { it.text },
                             if (usdAll.signum() > 0) catalogMoney(usdAll) else "",
                             if (cupAll.signum() > 0) catalogMoney(cupAll) else "",
                             lineas.any { it.especial },
