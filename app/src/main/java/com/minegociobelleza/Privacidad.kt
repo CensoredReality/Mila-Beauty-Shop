@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
@@ -21,6 +22,10 @@ object Privacidad {
     var oculto by mutableStateOf(false)
     var velado by mutableStateOf(false)
 }
+
+/** Aplica el velo de privacidad (blur) cuando el modo privacidad está activo. */
+fun Modifier.privacidadBlur(): Modifier =
+    this.then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)
 
 /** Ojo arriba al centro: muestra u oculta la información mientras el modo privacidad está activo */
 @Composable
