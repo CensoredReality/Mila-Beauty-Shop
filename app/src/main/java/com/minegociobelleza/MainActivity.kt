@@ -60,31 +60,6 @@ class MainActivity : ComponentActivity() {
             val prefs = remember { getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
             var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
 
-            val lightColors = lightColorScheme(
-                secondaryContainer = Color(0xFFCDEBE3),
-                onSecondaryContainer = Color(0xFF0B3B31),
-                primary = Color(0xFF146B5C),
-                onPrimary = Color.White,
-                secondary = Color(0xFF4F6661),
-                background = Color(0xFFF5FAF8),
-                surface = Color.White,
-                surfaceContainerHigh = Color(0xFFEDF6F3),
-                surfaceVariant = Color(0xFFE6F2EE),
-                outlineVariant = Color(0xFFD3E4DF)
-            )
-            val darkColors = darkColorScheme(
-                secondaryContainer = Color(0xFF1F4D45),
-                onSecondaryContainer = Color(0xFFCFF7EC),
-                primary = Color(0xFF7EF0D4),
-                onPrimary = Color(0xFF00382D),
-                secondary = Color(0xFFA7B4B1),
-                background = Color(0xFF0E1514),
-                surface = Color(0xFF16201F),
-                surfaceContainerHigh = Color(0xFF1C2A28),
-                surfaceVariant = Color(0xFF1C2A28),
-                outlineVariant = Color(0xFF2A3A37)
-            )
-
             // La entrada animada sale solo al abrir la app en frío y completa.
             // Si se abre desde un atajo o el widget, va directo a la acción pedida.
             var mostrarSplash by rememberSaveable {
@@ -100,7 +75,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            MaterialTheme(colorScheme = if (darkMode) darkColors else lightColors) {
+            VendiTheme(darkTheme = darkMode) {
                 Box(Modifier.fillMaxSize()) {
                     Box(
                         Modifier
@@ -236,8 +211,8 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
-                Text("Menú", fontWeight = FontWeight.Bold, fontSize = 20.sp,
+            ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Text("Menú", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 28.dp, top = 24.dp, bottom = 12.dp))
                 NavigationDrawerItem(label = { Text("Catálogo de productos") }, selected = false,
                     icon = { Icon(Icons.Default.Category, null) }, onClick = { goTo(2, "catalogo") })
@@ -273,7 +248,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
-                        Icon(Icons.Default.Menu, contentDescription = "Abrir menú", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.Menu, contentDescription = "Abrir menú", tint = MaterialTheme.colorScheme.secondary)
                     }
                 },
                 title = {
@@ -297,7 +272,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.primary
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
                 )
             )
         },
@@ -313,7 +288,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (selectedTab) {
-                0 -> HomeTab(rate, rateText, roundingStep, reminders.count { !it.isDone }, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
+                0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
                 1 -> ToolsTab(rate, roundingStep, ::updateRounding)
                 2 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
                 3 -> RemindersTab(reminders, ::saveReminders)
