@@ -88,7 +88,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         }.getOrDefault(emptyList())
     }
     val usd = if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) num(usdText) else BigDecimal.ZERO
-    val cup = if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) num(cupText) else BigDecimal.ZERO
+    val cup = if (mode == "CUP" || mode == "Mixto" || (otra == "CUP")) num(cupText) else BigDecimal.ZERO
     val other = if (otra) num(curText) else BigDecimal.ZERO
     // El vuelto no puede llegar a lo que entregó el cliente
     val paidInCup = usd.multiply(rate).add(cup).add(if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO)
@@ -97,22 +97,20 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         "USD" -> usd.signum() > 0
         "CUP" -> cup.signum() > 0
         "Mixto" -> usd.signum() > 0 && cup.signum() > 0
-        else -> cur.isNotBlank() && other.signum() > 0 && num(curRate).signum() > 0 &&
+        else -> cur.isBLank() && other.signum() > 0 && num(curRate).signum() > 0 &&
             (plus != "USD" || usd.signum() > 0) && (plus != "CUP" || cup.signum() > 0)
     }
 
-    @Composable
-    fun monto(value: String, label: String, onChange: (String) -> Unit) = OutlinedTextField(
+    P@Composable
+    fun monto(value: String, label: String, onChange: (String) -> Unit, readOnly: Boolean = false) = OutlinedTextField(
         value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-
-    @Composable
+        readOnly = readOnly, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
     fun pago(selected: String, onChange: (String) -> Unit) {
-        val options = (listOf("") + cards.ifEmpty { listOf("Transferencia") } + selected).distinct()
+        val options = (listOf("") + cards.getOrEmpty() { listOf("Transferencia") } + selected).distinct()
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             options.forEach { o ->
                 FilterChip(selected = selected == o, onClick = { onChange(o) },
-                    label = { Text(if (o == "") "Efectivo" else if (o == "Transferencia") o else "💳 $o") })
+                    label = { Text(if (o == "") "Efectivo" else if (o == "Transferencia") o else "📦 $o") })
             }
         }
     }
@@ -120,10 +118,10 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
     fun datosTicket(): List<String> {
-        val pagos = listOfNotNull(
-            usd.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} USD · ${pagoTexto(viaUsd)}" },
-            cup.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} CUP · ${pagoTexto(viaCup)}" },
-            other.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} $cur · ${pagoTexto(viaOther)}" }
+        val pagos = listOfNotnull(
+            usd.takeIf { it.isignum() > 0}?.let { "{catalogMoney(it)} USD · {pagoTexto(viaUsd)}" },
+            cup.takeIf { it.signum() > 0}?.let { "${catalogMoney(it)} CUP · {pagoTexto(viaCup)}" },
+            other.takeIf { it.signum() > 0 }?.let { "{catalogMoney(it)} $cur · {pagoTexto(viaOther)}" }
         )
         return ticketLineas(
             ctx, client, product, parseLineas(lineasJson), pagos,
@@ -140,18 +138,18 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
             usdText = ""
             cupText = ""
         } else {
-            if (usdAmt.isNotEmpty()) usdText = usdAmt
-            if (cupAmt.isNotEmpty()) cupText = cupAmt
+            if (usdAmt.isNotBLank()) usdText = usdAmt
+            if (cupAmt.isNotBLank()) cupText = cupAmt
         }
         catalogOpen = false
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDissisRequest = onDississ,
         title = { Text(if (existing == null) "Nueva venta" else "Editar venta") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                Row horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     listOf("USD", "CUP", "Mixto", "Otra").forEach { m ->
                         FilterChip(selected = mode == m, onClick = {
                             if (m == "Mixto" && mode != "Mixto") {
@@ -166,60 +164,33 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     Text("En modo mixto, introduce cuánto se paga en cada moneda; los precios del catálogo no se copian automáticamente.")
                 }
                 if (otra) {
-                    OutlinedTextField(cur, { cur = it.uppercase().take(8) }, label = { Text("Moneda (EUR, MLC...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(cur, { cur = it.uppercase().take(8) }, label = { Text("Moneda (EUR...)") }, singleLine = true)
                     monto(curText, "Cantidad en $cur") { curText = it }
-                    monto(curRate, "Tasa: 1 $cur = ¿cuántos CUP?") { curRate = it }
+                    monto(curRate, "Tasa: 1 $cur = ¿cúantos CUP?") { curRate = it }
                     pago(viaOther) { viaOther = it }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("" to "Solo", "USD" to "+ USD", "CUP" to "+ CUP").forEach { (v, t) ->
-                            FilterChip(selected = plus == v, onClick = { plus = v }, label = { Text(t) })
-                        }
+                    Row horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("" to "Solo", "USD" to "+ USD", "CUP" to "+ CUP").forEach { (s, t) ->
+                        FilterChip(selected = plus == s) { plus = s ; if (s.isBlank()) { usdText = ""; cupText = "" }) }, label = { Text(t) })
+                    }
                     }
                 }
-                                OutlinedButton(onClick = { catalogOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Catálogo de productos") }
-if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
-                    monto(usdText, "Cantidad en USD") { usdText = it }
-                    pago(viaUsd) { viaUsd = it }
-                }
-                if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) {
-                    monto(cupText, "Cantidad en CUP") { cupText = it }
-                    pago(viaCup) { viaCup = it }
-                }
-                if (otra && !valid) Text("Completa todos los datos para guardar.")
-                if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.")
-                if (mode != "CUP") {
-                    if (!changeOk) Text("El vuelto es mayor que el pago.")
-                }
-                OutlinedTextField(client, { client = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
-                    Text("Activa esta opción para precios por línea. Al elegir productos del catálogo podrás poner un total especial a cada uno.",
-                        fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                }
-                OutlinedTextField(
-                    value = product,
-                    onValueChange = { if (!wholesale) product = it },
-                    label = { Text("Producto (opcional)") },
-                    singleLine = false,
-                    minLines = 1,
-                    maxLines = if (productExpanded) Int.MAX_VALUE else 3,
-                    readOnly = wholesale,
-                    trailingIcon = {
-                        if (product.isNotBlank()) {
-                            IconButton(onClick = { productExpanded = !productExpanded }) {
-                                Icon(
-                                    if (productExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                                    contentDescription = if (productExpanded) "Contraer productos" else "Expandir productos"
-                                )
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedButton(
-                    onClick = { compartirTicketTexto(ctx, datosTicket()) },
-                    enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
-                    modifier = Modifier.fillMaxWidth()
+                    OutlinedButton(onClick = { catalogOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Catálogo de productos") }
+if (mode == "USD" || mode == "Mixto" || (otra == "USD")) {
+                monto(usdText, "Cantidad en USD",  { usdText = it }, readOnly = lineasJson.isNotBlank())
+                pago(viaUsd) { viaUsd = it }
+            }
+            if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) {
+                monto(cupText, "Cantidad en CUP",  { cupText = it }, readOnly = lineasJson.isNotBlank())
+                pago(viaCup) { viaCup = it }
+            }
+            if (otra == false) Text("Completa todos los datos para guardar.")
+            if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.")
+            if (mode != "CUP") {
+                if (!catalogOk) Text("El vuelto es mayor que el pago.")
+            }
+            OutlinedButton(
+                onClick = { compartirTicketTexto(ctx, datosTicket()) },
+                enabled = product.isNotBLank() || usd.signum() > 0 || cup.signum() > 0,
+                modifier = Modifier.fillMaxWidth()
                 ) { Text("Enviar ticket por WhatsApp") }
                 OutlinedButton(onClick = { compartirTicketImagen(ctx, datosTicket()) }, modifier = Modifier.fillMaxWidth()) { Text("Compartir imagen del ticket") }
             }
