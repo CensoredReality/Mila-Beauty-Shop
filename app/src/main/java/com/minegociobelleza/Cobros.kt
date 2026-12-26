@@ -98,9 +98,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     }
 
     @Composable
-    fun monto(value: String, label: String, readOnly: Boolean = false, onChange: (String) -> Unit) = OutlinedTextField(
-        value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        readOnly = readOnly, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+    fun monto(value: String, label: String, readOnly: Boolean = false, onChange: (String) -> Unit) =
+        AmountInput(value, onChange, label = label, modifier = Modifier.fillMaxWidth(), readOnly = readOnly)
 
     @Composable
     fun pago(selected: String, onChange: (String) -> Unit) {
@@ -165,7 +164,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     Text("En modo mixto, introduce cuánto se paga en cada moneda; los precios del catálogo no se copian automáticamente.")
                 }
                 if (otra) {
-                    OutlinedTextField(cur, { cur = it.uppercase().take(8) }, label = { Text("Moneda (EUR, MLC...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    AmountInput(cur, { cur = it.uppercase().take(8) }, label = "Moneda (EUR, MLC...)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
                     monto(curText, "Cantidad en $cur") { curText = it }
                     monto(curRate, "Tasa: 1 $cur = ¿cuántos CUP?") { curRate = it }
                     pago(viaOther) { viaOther = it }
@@ -186,16 +185,17 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 }
                 if (otra && !valid) Text("Completa todos los datos para guardar.")
                 if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.")
-                OutlinedTextField(client, { client = it }, label = { Text("Cliente (opcional)") }, singleLine = true)
+                AmountInput(client, { client = it }, label = "Cliente (opcional)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
                     Text("Activa esta opción para precios por línea. Al elegir productos del catálogo podrás poner un total especial a cada uno.",
                         fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
                 }
-                OutlinedTextField(
+                AmountInput(
                     value = product,
                     onValueChange = { if (!wholesale) product = it },
-                    label = { Text("Producto (opcional)") },
+                    label = "Producto (opcional)",
+                    keyboardType = KeyboardType.Text,
                     singleLine = false,
                     minLines = 1,
                     maxLines = if (productExpanded) Int.MAX_VALUE else 3,
