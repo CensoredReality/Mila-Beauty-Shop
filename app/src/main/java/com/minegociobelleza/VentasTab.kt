@@ -26,10 +26,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -424,7 +422,7 @@ private fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> 
         onDismissRequest = onClose,
         title = { Text("Cierre de caja") },
         text = {
-            Column(Modifier.then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)) {
+            Column(Modifier.privacidadBlur()) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     TextButton({ index++ }, enabled = index < days.lastIndex) { Text("‹") }
                     Text(label, fontWeight = FontWeight.Bold)
@@ -479,7 +477,7 @@ internal fun DetalleDia(label: String, sales: List<LocalSale>, onClose: () -> Un
         onDismissRequest = onClose,
         title = { Text("Detalle · $label") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).privacidadBlur(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 sales.sortedBy { it.id }.forEach { s ->
                     Column {
                         Text(
