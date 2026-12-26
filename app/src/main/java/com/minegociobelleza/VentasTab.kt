@@ -27,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
@@ -69,8 +71,16 @@ data class LocalSale(
 private fun pressFeedback(key: Any? = null): Pair<MutableInteractionSource, Modifier> {
     val interactionSource = remember(key) { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "pressScale")
-    val alpha by animateFloatAsState(if (pressed) 0.85f else 1f, label = "pressAlpha")
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+        label = "pressScale"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (pressed) 0.65f else 1f,
+        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+        label = "pressAlpha"
+    )
     return interactionSource to Modifier.graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
 }
 
