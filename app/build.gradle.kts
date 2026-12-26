@@ -26,9 +26,9 @@ android {
         getByName("debug") {
             System.getenv("KEYSTORE_FILE")?.let {
                 storeFile = file(it)
-                storePassword = "minegocio"
-                keyAlias = "minegocio"
-                keyPassword = "minegocio"
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "minegocio"
+                keyAlias = System.getenv("KEYSTORE_ALIAS") ?: "minegocio"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: "minegocio"
             }
         }
     }
