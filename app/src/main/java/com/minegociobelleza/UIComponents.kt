@@ -143,7 +143,7 @@ fun VendiFullScreen(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().imePadding()) {
+            Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
