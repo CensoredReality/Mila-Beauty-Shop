@@ -15,7 +15,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -103,7 +102,7 @@ fun Puerta(splashActivo: Boolean = false, content: @Composable () -> Unit) {
     // a la vez, la animación se traba al inicio y el sonido se adelanta.
     var loaded by remember { mutableStateOf(!locked) }
     if (!locked) loaded = true
-    if (loaded && !splashActivo) Box(Modifier.then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)) { content() }
+    if (loaded && !splashActivo) Box(Modifier.privacidadBlur()) { content() }
     CapaPrivacidad()
 
     // Mientras corre la entrada animada no se muestra el bloqueo,
