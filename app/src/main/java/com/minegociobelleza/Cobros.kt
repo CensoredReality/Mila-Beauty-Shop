@@ -103,7 +103,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     }
 
     @Composable
-    fun monto(value: String, label: String, onChange: (String) -> Unit, readOnly: Boolean = false) = OutlinedTextField(
+    fun monto(value: String, label: String, readOnly: Boolean = false, onChange: (String) -> Unit) = OutlinedTextField(
         value, onChange, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
         readOnly = readOnly, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
 
@@ -182,11 +182,11 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 }
                                 OutlinedButton(onClick = { catalogOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Catálogo de productos") }
                 if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
-                    monto(usdText, "Cantidad en USD", { usdText = it }, readOnly = catalogAmountsLocked)
+                    monto(usdText, "Cantidad en USD", readOnly = catalogAmountsLocked) { usdText = it }
                     pago(viaUsd) { viaUsd = it }
                 }
                 if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) {
-                    monto(cupText, "Cantidad en CUP", { cupText = it }, readOnly = catalogAmountsLocked)
+                    monto(cupText, "Cantidad en CUP", readOnly = catalogAmountsLocked) { cupText = it }
                     pago(viaCup) { viaCup = it }
                 }
                 if (otra && !valid) Text("Completa todos los datos para guardar.")
