@@ -13,6 +13,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.ui.text.input.KeyboardType
@@ -126,14 +127,20 @@ fun TarjetasTab() {
         items(cards.sortedByDescending { it.fav }, key = { it.id }) { t ->
             val color = listOf(Color(0xFF146B5C), Color(0xFF2F4C8F), Color(0xFF7A4A24), Color(0xFF5B3F85))[(t.id % 4).toInt()]
             Card(onClick = { open = t }, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = color, contentColor = Color.White)) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(t.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("•••• •••• ${t.number.takeLast(4)}", fontSize = 16.sp, maxLines = 1)
+                        Text("•••• •••• ${t.number.takeLast(4)}", fontSize = 16.sp, maxLines = 1,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
                         Text("${t.bank} ${t.currency} · Ver QR", fontSize = 13.sp)
                     }
-                    TextButton({ save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) }) { Text(if (t.fav) "★" else "☆", fontSize = 22.sp, color = Color.White) }
+                    TextButton(
+                        onClick = { save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) },
+                        modifier = Modifier.size(48.dp),
+                        contentPadding = PaddingValues(0.dp)
+                    ) { Text(if (t.fav) "★" else "☆", fontSize = 22.sp, color = Color.White) }
                 }
             }
         }
@@ -209,12 +216,20 @@ fun MonthlyCard(sales: List<LocalSale>, rate: BigDecimal, step: Int, modifier: M
     var show by remember { mutableStateOf(false) }
     val month = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
     val list = sales.filter { it.dateKey.startsWith(month) }
-    Card(onClick = { show = true }, modifier = modifier) {
-        Column(Modifier.padding(14.dp)) {
-            Text("Este mes", fontSize = 12.sp)
-            Text(cobrado(list), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text(equivalente(list), fontSize = 12.sp)
-            Text("${list.size} ${if (list.size == 1) "venta" else "ventas"}", fontSize = 12.sp)
+    VendiCard(onClick = { show = true }, modifier = modifier, shape = RoundedCornerShape(16.dp)) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Este mes", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${list.size} ${if (list.size == 1) "venta" else "ventas"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                AmountText(cobrado(list), fontSize = 15, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                Text(equivalente(list), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
         }
     }
     if (show) AlertDialog(
