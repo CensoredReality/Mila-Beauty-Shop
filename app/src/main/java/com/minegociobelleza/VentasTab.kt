@@ -63,44 +63,6 @@ data class LocalSale(
     @ColumnInfo(defaultValue = "") val lines: String = ""
 )
 
-
-/**
- * Feedback de pulsación: el elemento se encoge ligeramente y baja un poco de opacidad
- * mientras se mantiene presionado. Devuelve el interactionSource (para pasarlo al
- * componente) y el Modifier con la animación.
- */
-@Composable
-private fun pressFeedback(key: Any? = null): Pair<MutableInteractionSource, Modifier> {
-    val interactionSource = remember(key) { MutableInteractionSource() }
-    // Animatable + cancelación: cada Press/Release cancela la animación anterior
-    // y empieza la nueva, así el feedback se ve incluso en taps de milisegundos.
-    val scale = remember(key) { Animatable(1f) }
-    val alpha = remember(key) { Animatable(1f) }
-    LaunchedEffect(interactionSource) {
-        interactionSource.interactions.collect { interaction ->
-            when (interaction) {
-                is PressInteraction.Press -> {
-                    scale.stop()
-                    alpha.stop()
-                    launch { scale.animateTo(0.82f, tween(durationMillis = 90, easing = FastOutSlowInEasing)) }
-                    launch { alpha.animateTo(0.55f, tween(durationMillis = 90, easing = FastOutSlowInEasing)) }
-                }
-                is PressInteraction.Release, is PressInteraction.Cancel -> {
-                    scale.stop()
-                    alpha.stop()
-                    launch { scale.animateTo(1f, tween(durationMillis = 140, easing = FastOutSlowInEasing)) }
-                    launch { alpha.animateTo(1f, tween(durationMillis = 140, easing = FastOutSlowInEasing)) }
-                }
-            }
-        }
-    }
-    return interactionSource to Modifier.graphicsLayer {
-        scaleX = scale.value
-        scaleY = scale.value
-        this.alpha = alpha.value
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VentasTab(
@@ -204,35 +166,34 @@ fun VentasTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         val today = sales.filter { it.dateKey == todayKey }
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text("Cobrado hoy", fontSize = 12.sp)
-                Text(cobrado(today), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text(equivalente(today), fontSize = 12.sp)
+        VendiCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text("Cobrado hoy", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AmountText(cobrado(today), fontSize = 20)
+                Text(equivalente(today), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        val (btnNuevaVentaSrc, btnNuevaVentaMod) = pressFeedback("nuevaVenta")
-        Button(onClick = onNew, interactionSource = btnNuevaVentaSrc,
-            modifier = Modifier.fillMaxWidth().then(btnNuevaVentaMod)) { Text("+ Nueva venta") }
+        PrimaryActionButton("+ Nueva venta", onNew, Modifier.fillMaxWidth())
         val (btnPedidosSrc, btnPedidosMod) = pressFeedback("pedidos")
-        OutlinedButton(onClick = { pedidos = true }, interactionSource = btnPedidosSrc,
-            modifier = Modifier.fillMaxWidth().then(btnPedidosMod)) { Text("Pedidos pendientes") }
+        OutlinedButton(
+            onClick = { pedidos = true },
+            interactionSource = btnPedidosSrc,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().then(btnPedidosMod)
+        ) { Text("Pedidos pendientes") }
 
         if (sales.isNotEmpty()) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                listOf("Día a día", "Todas").forEachIndexed { i, label ->
-                    SegmentedButton(
-                        selected = viewMode == i,
-                        onClick = { viewMode = i },
-                        shape = SegmentedButtonDefaults.itemShape(i, 2)
-                    ) { Text(label, fontSize = 12.sp) }
-                }
-            }
+            SegmentedPillBar(
+                options = listOf("Día a día", "Todas"),
+                selectedIndex = viewMode,
+                modifier = Modifier.fillMaxWidth(),
+                onSelect = { viewMode = it }
+            )
         }
 
         if (sales.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                Text("Aún no hay ventas anotadas.", color = MaterialTheme.colorScheme.secondary)
+                Text("Aún no hay ventas anotadas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else if (viewMode == 0) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -240,7 +201,7 @@ fun VentasTab(
                     item(key = dateKey) {
                         val isExpanded = expandedDay == dateKey
                         Card(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()
@@ -257,14 +218,21 @@ fun VentasTab(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(formatDayLabel(dateKey), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                         Text(
-                                            "${daySales.size} ${if (daySales.size == 1) "venta" else "ventas"} · ${cobrado(daySales)}",
-                                            color = MaterialTheme.colorScheme.secondary
+                                            "${daySales.size} ${if (daySales.size == 1) "venta" else "ventas"}",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp
                                         )
                                     }
+                                    AmountText(
+                                        cobrado(daySales),
+                                        fontSize = 13,
+                                        maxLines = 1,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                        modifier = Modifier.padding(end = 6.dp)
+                                    )
                                     Icon(
                                         if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                         contentDescription = "Ver detalle",
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = MaterialTheme.colorScheme.secondary
                                     )
                                 }
                                 AnimatedVisibility(visible = isExpanded) {
@@ -281,7 +249,8 @@ fun VentasTab(
                                                     Text(
                                                         detalleCobro(sale),
                                                         fontSize = 12.sp,
-                                                        color = if (sale.isPaid) MaterialTheme.colorScheme.secondary else Color(0xFFB3261E)
+                                                        color = if (sale.isPaid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                                                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                                     )
                                                     TransferenciaLabel(sale)
                                                 }
@@ -290,16 +259,16 @@ fun VentasTab(
                                                     IconButton(onClick = {
                                                         onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it })
                                                     }, interactionSource = ipPaid1Src, modifier = ipPaid1Mod) {
-                                                        Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.primary)
+                                                        Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.secondary)
                                                     }
                                                 }
                                                 val (ipEdit1Src, ipEdit1Mod) = pressFeedback(sale.id + 1)
                                                 IconButton(onClick = { editing = sale }, interactionSource = ipEdit1Src, modifier = ipEdit1Mod) {
-                                                    Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.primary)
+                                                    Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.secondary)
                                                 }
                                                 val (ipDel1Src, ipDel1Mod) = pressFeedback(sale.id + 2)
                                                 IconButton(onClick = { deleting = sale }, interactionSource = ipDel1Src, modifier = ipDel1Mod) {
-                                                    Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
+                                                    Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 }
                                             }
                                         }
@@ -316,16 +285,18 @@ fun VentasTab(
                     val mayoristas = sales.count { it.wholesale }
                     if (sales.isNotEmpty()) Text(
                         "Regulares: ${sales.size - mayoristas} · Mayoristas: $mayoristas",
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary,
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
                 items(sales, key = { it.id }) { sale ->
                     Card(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (sale.wholesale) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surface
+                                else MaterialTheme.colorScheme.surface,
+                            contentColor = if (sale.wholesale) MaterialTheme.colorScheme.onSecondaryContainer
+                                else MaterialTheme.colorScheme.onSurface
                         ),
                         border = BorderStroke(
                             if (sale.wholesale) 2.dp else 1.dp,
@@ -352,7 +323,8 @@ fun VentasTab(
                                 Text(
                                     "${detalleCobro(sale)} · ${sale.dateKey}",
                                     fontSize = 12.sp,
-                                    color = if (sale.isPaid) MaterialTheme.colorScheme.secondary else Color(0xFFB3261E)
+                                    color = if (sale.isPaid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                 )
                                 TransferenciaLabel(sale)
                             }
@@ -364,16 +336,16 @@ fun VentasTab(
                                     },
                                     interactionSource = ipPaid2Src, modifier = ipPaid2Mod
                                 ) {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.secondary)
                                 }
                             }
                             val (ipEdit2Src, ipEdit2Mod) = pressFeedback(sale.id + 1)
                             IconButton(onClick = { editing = sale }, interactionSource = ipEdit2Src, modifier = ipEdit2Mod) {
-                                Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.secondary)
                             }
                             val (ipDel2Src, ipDel2Mod) = pressFeedback(sale.id + 2)
                             IconButton(onClick = { deleting = sale }, interactionSource = ipDel2Src, modifier = ipDel2Mod) {
-                                Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
+                                Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -459,7 +431,7 @@ internal fun transferencias(s: LocalSale): String =
 @Composable
 internal fun TransferenciaLabel(s: LocalSale) {
     val t = transferencias(s)
-    if (t.isNotEmpty()) Text("💳 $t", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+    if (t.isNotEmpty()) Text("💳 $t", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
 }
 
 @Composable
@@ -482,9 +454,9 @@ internal fun DetalleDia(label: String, sales: List<LocalSale>, onClose: () -> Un
                     Column {
                         Text(
                             java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(s.id)),
-                            fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(linea(s), fontSize = 13.sp)
+                        Text(linea(s), fontSize = 13.sp, style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
                     }
                     HorizontalDivider()
                 }
