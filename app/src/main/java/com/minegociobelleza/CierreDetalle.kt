@@ -10,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
@@ -90,7 +89,7 @@ internal fun DetalleCierre(sales: List<LocalSale>, label: String, onClose: () ->
         onDismissRequest = onClose,
         title = { Text("Detalle del cierre") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier)) {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).privacidadBlur()) {
                 Text(texto)
             }
         },
