@@ -462,7 +462,7 @@ internal fun DetalleDia(label: String, sales: List<LocalSale>, onClose: () -> Un
     val context = androidx.compose.ui.platform.LocalContext.current
     val cierre = cierreTexto(sales.filter { it.isPaid })
     fun linea(s: LocalSale): String = listOf(
-        (if (s.wholesale) "[MAYORISTA] " else "") + "${s.client} · ${sale.product}",
+        (if (s.wholesale) "[MAYORISTA] " else "") + "${s.client} · ${s.product}",
         cobrado(listOf(s)),
         if (s.vueltoCup.isNotEmpty()) "Vuelto: ${s.vueltoCup} CUP" else "",
         transferencias(s).ifEmpty { "Efectivo" }
