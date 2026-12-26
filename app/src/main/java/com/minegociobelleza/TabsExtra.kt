@@ -47,6 +47,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
     }
     val fmt = remember { SimpleDateFormat("dd/MM/yyyy hh:mm a", Locale("es", "CU")) }
     var whenLabel by remember { mutableStateOf(fmt.format(selectedCal.time)) }
+    var quick by remember { mutableStateOf<String?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -72,6 +73,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                         c.set(Calendar.SECOND, 0)
                         selectedCal = c
                         whenLabel = fmt.format(c.time)
+                        quick = null
                     },
                     c.get(Calendar.HOUR_OF_DAY),
                     c.get(Calendar.MINUTE),
@@ -114,54 +116,66 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton({ help = true }) { Text("¿No suenan las alarmas?") }
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Nuevo recordatorio con alarma", fontWeight = FontWeight.Bold)
-                OutlinedTextField(
+        VendiCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Nuevo recordatorio con alarma", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                AmountInput(
                     value = title,
                     onValueChange = { title = it },
-                    placeholder = { Text("Ej: Cobrar pedido a un cliente") },
-                    singleLine = true,
+                    placeholder = "Ej: Cobrar pedido a un cliente",
+                    keyboardType = KeyboardType.Text,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Cobrar", "Entregar", "Comprar").forEach { cat ->
-                        FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat) })
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Categoría", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Cobrar", "Entregar", "Comprar").forEach { cat ->
+                            FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat) })
+                        }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AssistChip(
-                        onClick = {
-                            val c = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1); set(Calendar.SECOND, 0) }
-                            selectedCal = c
-                            whenLabel = fmt.format(c.time)
-                        },
-                        label = { Text("En 1 hora") }
-                    )
-                    AssistChip(
-                        onClick = {
-                            val c = Calendar.getInstance().apply {
-                                add(Calendar.DAY_OF_YEAR, 1)
-                                set(Calendar.HOUR_OF_DAY, 9)
-                                set(Calendar.MINUTE, 0)
-                                set(Calendar.SECOND, 0)
-                            }
-                            selectedCal = c
-                            whenLabel = fmt.format(c.time)
-                        },
-                        label = { Text("Mañana 9:00") }
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Cuándo", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = quick == "1h",
+                            onClick = {
+                                val c = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1); set(Calendar.SECOND, 0) }
+                                selectedCal = c
+                                whenLabel = fmt.format(c.time)
+                                quick = "1h"
+                            },
+                            label = { Text("En 1 hora") }
+                        )
+                        FilterChip(
+                            selected = quick == "manana",
+                            onClick = {
+                                val c = Calendar.getInstance().apply {
+                                    add(Calendar.DAY_OF_YEAR, 1)
+                                    set(Calendar.HOUR_OF_DAY, 9)
+                                    set(Calendar.MINUTE, 0)
+                                    set(Calendar.SECOND, 0)
+                                }
+                                selectedCal = c
+                                whenLabel = fmt.format(c.time)
+                                quick = "manana"
+                            },
+                            label = { Text("Mañana 9:00") }
+                        )
+                    }
                 }
-                OutlinedButton(onClick = { pickDateAndTime() }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { pickDateAndTime() },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Icon(Icons.Default.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Alarma: $whenLabel")
                 }
-                Button(
+                PrimaryActionButton(
+                    text = "+ Agregar recordatorio",
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         if (title.isNotBlank()) {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -195,27 +209,22 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                                 Toast.makeText(context, "Elige una fecha y hora futuras.", Toast.LENGTH_LONG).show()
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("+ Agregar recordatorio") }
+                    }
+                )
             }
         }
         if (reminders.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("Aún no tienes recordatorios. Crea el primero arriba.", color = MaterialTheme.colorScheme.secondary)
+                Text("Aún no tienes recordatorios. Crea el primero arriba.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(reminders, key = { it.id }) { item ->
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    VendiCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.title, fontWeight = FontWeight.SemiBold)
-                                Text("${item.category} · ${item.whenText}", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
+                                Text("${item.category} · ${item.whenText}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Checkbox(
                                 checked = item.isDone,
@@ -225,7 +234,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                                 }
                             )
                             IconButton(onClick = { deleting = item }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.secondary)
+                                Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
