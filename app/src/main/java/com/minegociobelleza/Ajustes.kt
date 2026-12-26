@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,6 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 private val OPCIONES_ESPERA = listOf(0 to "Al instante", 60 to "1 minuto", 300 to "5 minutos")
 
@@ -25,10 +29,10 @@ private fun FilaSwitch(
     activado: Boolean = true,
     onCambio: (Boolean) -> Unit
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(titulo)
-            Text(detalle, fontSize = 12.sp)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(titulo, color = MaterialTheme.colorScheme.onSurface)
+            Text(detalle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = marcado, onCheckedChange = onCambio, enabled = activado)
     }
@@ -49,93 +53,110 @@ fun AjustesDialog(onClose: () -> Unit) {
     var sonidoEntrada by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_ENTRADA, true)) }
     var sonidoVenta by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VENTA, true)) }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onClose,
-        title = { Text("Ajustes") },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text("Sonidos", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                FilaSwitch(
-                    "Sonidos de la app", "Entrada y venta guardada.", sonidos
-                ) { on ->
-                    sonidos = on
-                    prefs.edit().putBoolean(Sonidos.CLAVE_GENERAL, on).apply()
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize()) {
+                // Cabecera limpia con X: no compite con la barra inferior
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Ajustes", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                FilaSwitch(
-                    "Entrada", "Al abrir la app.", sonidoEntrada, sonidos
-                ) { on ->
-                    sonidoEntrada = on
-                    prefs.edit().putBoolean(Sonidos.CLAVE_ENTRADA, on).apply()
-                }
-                FilaSwitch(
-                    "Venta guardada", "Sonido de impresora al guardar una venta.", sonidoVenta, sonidos
-                ) { on ->
-                    sonidoVenta = on
-                    prefs.edit().putBoolean(Sonidos.CLAVE_VENTA, on).apply()
-                }
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("Sonidos", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                    FilaSwitch(
+                        "Sonidos de la app", "Entrada y venta guardada.", sonidos
+                    ) { on ->
+                        sonidos = on
+                        prefs.edit().putBoolean(Sonidos.CLAVE_GENERAL, on).apply()
+                    }
+                    FilaSwitch(
+                        "Entrada", "Al abrir la app.", sonidoEntrada, sonidos
+                    ) { on ->
+                        sonidoEntrada = on
+                        prefs.edit().putBoolean(Sonidos.CLAVE_ENTRADA, on).apply()
+                    }
+                    FilaSwitch(
+                        "Venta guardada", "Sonido de impresora al guardar una venta.", sonidoVenta, sonidos
+                    ) { on ->
+                        sonidoVenta = on
+                        prefs.edit().putBoolean(Sonidos.CLAVE_VENTA, on).apply()
+                    }
 
-                HorizontalDivider()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                Text("Seguridad y privacidad", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                FilaSwitch(
-                    "Pedir el bloqueo del teléfono al abrir", "Usa tu PIN, patrón o huella.", lock && secure, secure
-                ) { on ->
-                    lock = on
-                    prefs.edit().putBoolean("lock", on).apply()
-                }
-                if (lock && secure) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Al salir y volver a la app, pedir bloqueo:", fontSize = 12.sp)
-                        OPCIONES_ESPERA.forEach { (valor, texto) ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(
-                                    selected = espera == valor,
-                                    onClick = {
-                                        espera = valor
-                                        prefs.edit().putInt("lock_timeout", valor).apply()
-                                    }
-                                )
-                                Text(texto)
+                    Text("Seguridad y privacidad", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                    FilaSwitch(
+                        "Pedir el bloqueo del teléfono al abrir", "Usa tu PIN, patrón o huella.", lock && secure, secure
+                    ) { on ->
+                        lock = on
+                        prefs.edit().putBoolean("lock", on).apply()
+                    }
+                    if (lock && secure) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Al salir y volver a la app, pedir bloqueo:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OPCIONES_ESPERA.forEach { (valor, texto) ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(
+                                        selected = espera == valor,
+                                        onClick = {
+                                            espera = valor
+                                            prefs.edit().putInt("lock_timeout", valor).apply()
+                                        }
+                                    )
+                                    Text(texto, color = MaterialTheme.colorScheme.onSurface)
+                                }
                             }
                         }
                     }
-                }
-                FilaSwitch(
-                    "Modo privacidad",
-                    "Cubre con un velo las ventas, el cierre, las tarjetas y las notas.",
-                    privacy && secure, secure
-                ) { on ->
-                    if (on) pedirPrivacidad = true
-                    else {
-                        privacy = false
-                        prefs.edit().putBoolean("privacy", false).apply()
-                        Privacidad.oculto = false
-                        Privacidad.velado = false
+                    FilaSwitch(
+                        "Modo privacidad",
+                        "Cubre con un velo las ventas, el cierre, las tarjetas y las notas.",
+                        privacy && secure, secure
+                    ) { on ->
+                        if (on) pedirPrivacidad = true
+                        else {
+                            privacy = false
+                            prefs.edit().putBoolean("privacy", false).apply()
+                            Privacidad.oculto = false
+                            Privacidad.velado = false
+                        }
                     }
-                }
-                FilaSwitch(
-                    "Impedir capturas de pantalla",
-                    "Bloquea las capturas y grabaciones dentro de Vendí.",
-                    capturas
-                ) { on ->
-                    if (on) pedirCapturas = true
-                    else {
-                        capturas = false
-                        prefs.edit().putBoolean("bloquear_capturas", false).apply()
-                        aplicarBloqueoCapturas(context, false)
+                    FilaSwitch(
+                        "Impedir capturas de pantalla",
+                        "Bloquea las capturas y grabaciones dentro de Vendí.",
+                        capturas
+                    ) { on ->
+                        if (on) pedirCapturas = true
+                        else {
+                            capturas = false
+                            prefs.edit().putBoolean("bloquear_capturas", false).apply()
+                            aplicarBloqueoCapturas(context, false)
+                        }
                     }
+                    if (!secure) Text(
+                        "Para el bloqueo y el modo privacidad, primero pon un PIN, patrón o huella en tu teléfono.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                if (!secure) Text(
-                    "Para el bloqueo y el modo privacidad, primero pon un PIN, patrón o huella en tu teléfono.",
-                    fontSize = 12.sp
-                )
             }
-        },
-        confirmButton = { TextButton(onClose) { Text("Cerrar") } }
-    )
+        }
+    }
 
     if (pedirPrivacidad) AlertDialog(
         onDismissRequest = { pedirPrivacidad = false },
