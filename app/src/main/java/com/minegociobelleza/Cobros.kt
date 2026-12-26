@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
@@ -149,7 +148,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "Nueva venta" else "Editar venta") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).then(if (Privacidad.oculto && Privacidad.velado) Modifier.blur(24.dp) else Modifier), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).privacidadBlur(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     listOf("USD", "CUP", "Mixto", "Otra").forEach { m ->
                         FilterChip(selected = mode == m, onClick = {
@@ -245,8 +244,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     otherAmt = if (otra) plain(other) else "",
                     viaUsd = if (usd.signum() > 0) viaUsd else "",
                     viaCup = if (cup.signum() > 0) viaCup else "",
-                    viaOther = if (otra) viaOther else "",
-                    vueltoCup = ""
+                    viaOther = if (otra) viaOther else ""
                 ))
             }) { Text("Guardar") }
         },
