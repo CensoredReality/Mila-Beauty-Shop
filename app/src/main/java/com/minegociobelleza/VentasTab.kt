@@ -26,10 +26,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -70,18 +72,30 @@ data class LocalSale(
 @Composable
 private fun pressFeedback(key: Any? = null): Pair<MutableInteractionSource, Modifier> {
     val interactionSource = remember(key) { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-        label = "pressScale"
-    )
-    val alpha by animateFloatAsState(
-        targetValue = if (pressed) 0.65f else 1f,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-        label = "pressAlpha"
-    )
-    return interactionSource to Modifier.graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
+    // Se usa Animatable en vez de animateFloatAsState para que la animación de
+    // pulsación se reproduzca aunque el toque sea muy rápido (tap): collect()
+    // encola Press y Release, de modo que la bajada se completa antes de subir.
+    val scale = remember(key) { Animatable(1f) }
+    val alpha = remember(key) { Animatable(1f) }
+    LaunchedEffect(interactionSource) {
+        interactionSource.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> {
+                    scale.animateTo(0.88f, tween(durationMillis = 120, easing = FastOutSlowInEasing))
+                    alpha.animateTo(0.65f, tween(durationMillis = 120, easing = FastOutSlowInEasing))
+                }
+                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                    scale.animateTo(1f, tween(durationMillis = 120, easing = FastOutSlowInEasing))
+                    alpha.animateTo(1f, tween(durationMillis = 120, easing = FastOutSlowInEasing))
+                }
+            }
+        }
+    }
+    return interactionSource to Modifier.graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+        this.alpha = alpha.value
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -448,7 +462,7 @@ internal fun DetalleDia(label: String, sales: List<LocalSale>, onClose: () -> Un
     val context = androidx.compose.ui.platform.LocalContext.current
     val cierre = cierreTexto(sales.filter { it.isPaid })
     fun linea(s: LocalSale): String = listOf(
-        (if (s.wholesale) "[MAYORISTA] " else "") + "${s.client} · ${s.product}",
+        (if (s.wholesale) "[MAYORISTA] " else "") + "${s.client} · ${sale.product}",
         cobrado(listOf(s)),
         if (s.vueltoCup.isNotEmpty()) "Vuelto: ${s.vueltoCup} CUP" else "",
         transferencias(s).ifEmpty { "Efectivo" }
