@@ -203,70 +203,83 @@ fun HomeTab(
 
     if (showRateDialog) {
         var input by remember { mutableStateOf(rateText) }
-        AlertDialog(
-            onDismissRequest = { showRateDialog = false },
-            title = { Text("Editar tasa USD → CUP") },
-            text = {
-                AmountInput(
-                    value = input,
-                    onValueChange = { input = it },
-                    label = "1 USD en CUP",
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val parsed = MoneyHelper.parse(input)
-                    if (parsed != null && parsed > BigDecimal.ZERO) {
-                        onUpdateRate(input.trim().replace(",", "."))
-                        showRateDialog = false
-                    }
-                }) { Text("Guardar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRateDialog = false }) { Text("Cancelar") }
+        val parsed = MoneyHelper.parse(input)
+        val valida = parsed != null && parsed > BigDecimal.ZERO
+        VendiSheet(
+            title = "Editar tasa USD → CUP",
+            onDismiss = { showRateDialog = false },
+            primaryAction = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { showRateDialog = false }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                    PrimaryActionButton(
+                        text = "Guardar",
+                        enabled = valida,
+                        modifier = Modifier.weight(1.5f),
+                        onClick = {
+                            onUpdateRate(input.trim().replace(",", "."))
+                            showRateDialog = false
+                        }
+                    )
+                }
             }
-        )
+        ) {
+            AmountField(
+                value = input,
+                onValueChange = { input = it },
+                label = "1 USD en CUP",
+                error = if (input.isNotBlank() && !valida) "Escribe una tasa mayor que cero" else null
+            )
+        }
     }
 
     if (showTempCurrencyDialog) {
         var nameInput by remember { mutableStateOf(tempCurrencyName ?: "") }
         var rateInput by remember { mutableStateOf(tempCurrencyRate?.stripTrailingZeros()?.toPlainString() ?: "") }
-        AlertDialog(
-            onDismissRequest = { showTempCurrencyDialog = false },
-            title = { Text("Otra moneda (temporal)") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AmountInput(
-                        value = nameInput,
-                        onValueChange = { nameInput = it.uppercase().take(8) },
-                        label = "Nombre (ej: EUR, MLC)",
-                        keyboardType = KeyboardType.Text,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    AmountInput(
-                        value = rateInput,
-                        onValueChange = { rateInput = it },
-                        label = "Valor en CUP",
-                        modifier = Modifier.fillMaxWidth()
+        val parsedRate = MoneyHelper.parse(rateInput)
+        val valida = nameInput.trim().isNotEmpty() && parsedRate != null && parsedRate > BigDecimal.ZERO
+        VendiSheet(
+            title = "Otra moneda (temporal)",
+            onDismiss = { showTempCurrencyDialog = false },
+            primaryAction = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { showTempCurrencyDialog = false }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                    PrimaryActionButton(
+                        text = "Usar",
+                        enabled = valida,
+                        modifier = Modifier.weight(1.5f),
+                        onClick = {
+                            tempCurrencyName = nameInput.trim()
+                            tempCurrencyRate = parsedRate
+                            tempCurrencyAmount = "10"
+                            tempToCup = true
+                            showTempCurrencyDialog = false
+                        }
                     )
                 }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val clean = nameInput.trim()
-                    val parsed = MoneyHelper.parse(rateInput)
-                    if (clean.isNotEmpty() && parsed != null && parsed > BigDecimal.ZERO) {
-                        tempCurrencyName = clean
-                        tempCurrencyRate = parsed
-                        tempCurrencyAmount = "10"
-                        tempToCup = true
-                        showTempCurrencyDialog = false
-                    }
-                }) { Text("Usar") }
-            },
-            dismissButton = { TextButton(onClick = { showTempCurrencyDialog = false }) { Text("Cancelar") } }
-        )
+            }
+        ) {
+            AmountField(
+                value = nameInput,
+                onValueChange = { nameInput = it.uppercase().take(8) },
+                label = "Nombre (ej: EUR, MLC)",
+                keyboardType = KeyboardType.Text,
+                error = if (nameInput.isNotBlank() && nameInput.trim().isEmpty()) "Escribe un nombre" else null
+            )
+            AmountField(
+                value = rateInput,
+                onValueChange = { rateInput = it },
+                label = "Valor en CUP",
+                error = if (rateInput.isNotBlank() && !(parsedRate != null && parsedRate > BigDecimal.ZERO)) "Escribe un valor mayor que cero" else null
+            )
+        }
     }
 
     detailDay?.let { (key, label) ->
@@ -274,44 +287,35 @@ fun HomeTab(
     }
 
     if (showWeeklyDialog && detailDay == null) {
-        AlertDialog(
-            onDismissRequest = { showWeeklyDialog = false },
-            title = { Text("Registro semanal") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    weekDays.forEach { (key, label) ->
-                        val dayList = sales.filter { it.dateKey == key }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${dayList.size} ${if (dayList.size == 1) "venta" else "ventas"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (dayList.isNotEmpty()) TextButton({ detailDay = key to label }) { Text("Detalles", fontSize = 12.sp) }
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                AmountText(cobrado(dayList), fontSize = 12, maxLines = 1, textAlign = TextAlign.End)
-                            }
-                        }
-                        if (key != weekDays.last().first) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
+        VendiFullScreen(title = "Registro semanal", onClose = { showWeeklyDialog = false }) {
+            weekDays.forEach { (key, label) ->
+                val dayList = sales.filter { it.dateKey == key }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("${dayList.size} ${if (dayList.size == 1) "venta" else "ventas"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (dayList.isNotEmpty()) TextButton({ detailDay = key to label }) { Text("Detalles", fontSize = 12.sp) }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Total 7 días: ${cobrado(weekSales)}\n${equivalente(weekSales)}",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        AmountText(cobrado(dayList), fontSize = 12, maxLines = 1, textAlign = TextAlign.End)
+                    }
                 }
-            },
-            confirmButton = {
-                Button(onClick = { showWeeklyDialog = false }) { Text("Cerrar") }
+                if (key != weekDays.last().first) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
             }
-        )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Total 7 días: ${cobrado(weekSales)}\n${equivalente(weekSales)}",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.secondary,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+            )
+        }
     }
 }

@@ -7,6 +7,8 @@ import androidx.compose.ui.Alignment
 import android.content.Context
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -104,8 +106,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     @Composable
     fun pago(selected: String, onChange: (String) -> Unit) {
         val options = (listOf("") + cards.ifEmpty { listOf("Transferencia") } + selected).distinct()
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            options.forEach { o ->
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(options) { o ->
                 FilterChip(selected = selected == o, onClick = { onChange(o) },
                     label = { Text(if (o == "") "Efectivo" else if (o == "Transferencia") o else "💳 $o") })
             }
@@ -143,13 +145,58 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         catalogOpen = false
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Nueva venta" else "Editar venta") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).privacidadBlur(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    listOf("USD", "CUP", "Mixto", "Otra").forEach { m ->
+    val roundingStep = prefs.getInt("rounding", 10)
+    val otherCupPreview = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
+    val totalUsdPreview = if (rate.signum() > 0) usd.add(cup.add(otherCupPreview).divide(rate, 2, RoundingMode.HALF_UP)) else BigDecimal.ZERO
+    val hayMontos = usd.signum() > 0 || cup.signum() > 0 || other.signum() > 0
+
+    VendiSheet(
+        title = if (existing == null) "Nueva venta" else "Editar venta",
+        onDismiss = onDismiss,
+        primaryAction = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                PrimaryActionButton(
+                    text = "Guardar",
+                    enabled = valid,
+                    modifier = Modifier.weight(1.5f),
+                    onClick = {
+                        vibrarOk(ctx)
+                        val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
+                        val total = usd.add(cup.add(otherCup).divide(rate, 2, RoundingMode.HALF_UP))
+                        if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
+                        // Si no cambian las cantidades, se respeta el equivalente del día de la venta
+                        val same = existing != null && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
+                            plain(other) == plain(num(oldOther))
+                        onSave(LocalSale(
+                            id = existing?.id ?: System.currentTimeMillis(),
+                            client = client.trim().ifBlank { "Cliente" },
+                            product = product.trim().ifBlank { "Venta" },
+                            wholesale = wholesale,
+                            lines = lineasJson,
+                            amountUsd = if (same) existing!!.amountUsd else total.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                            dateKey = existing?.dateKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                            isPaid = existing?.isPaid ?: true,
+                            paidUsd = plain(usd),
+                            paidCup = plain(cup),
+                            otherCur = if (otra) cur.trim() else "",
+                            otherAmt = if (otra) plain(other) else "",
+                            viaUsd = if (usd.signum() > 0) viaUsd else "",
+                            viaCup = if (cup.signum() > 0) viaCup else "",
+                            viaOther = if (otra) viaOther else ""
+                        ))
+                    }
+                )
+            }
+        }
+    ) {
+        Column(Modifier.fillMaxWidth().privacidadBlur(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf("USD", "CUP", "Mixto", "Otra")) { m ->
                         FilterChip(selected = mode == m, onClick = {
                             if (m == "Mixto" && mode != "Mixto") {
                                 usdText = ""
@@ -183,8 +230,16 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     monto(cupText, "Cantidad en CUP", readOnly = catalogAmountsLocked) { cupText = it }
                     pago(viaCup) { viaCup = it }
                 }
-                if (otra && !valid) Text("Completa todos los datos para guardar.")
-                if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.")
+                if (hayMontos) {
+                    Text(
+                        "Tasa 1 USD = ${rate.stripTrailingZeros().toPlainString()} CUP · Redondeo: ${if (roundingStep <= 1) "Exacto" else "$roundingStep CUP"} · Total ≈ ${totalUsdPreview.setScale(2, RoundingMode.HALF_UP).toPlainString()} USD",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+                if (otra && !valid) Text("Completa todos los datos para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 AmountInput(client, { client = it }, label = "Cliente (opcional)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
@@ -218,36 +273,6 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Enviar ticket por WhatsApp") }
                 OutlinedButton(onClick = { compartirTicketImagen(ctx, datosTicket()) }, modifier = Modifier.fillMaxWidth()) { Text("Compartir imagen del ticket") }
-            }
-        },
-        confirmButton = {
-            Button(enabled = valid, onClick = {
-                vibrarOk(ctx)
-                val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
-                val total = usd.add(cup.add(otherCup).divide(rate, 2, RoundingMode.HALF_UP))
-                if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
-                // Si no cambian las cantidades, se respeta el equivalente del día de la venta
-                val same = existing != null && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
-                    plain(other) == plain(num(oldOther))
-                onSave(LocalSale(
-                    id = existing?.id ?: System.currentTimeMillis(),
-                    client = client.trim().ifBlank { "Cliente" },
-                    product = product.trim().ifBlank { "Venta" },
-                    wholesale = wholesale,
-                    lines = lineasJson,
-                    amountUsd = if (same) existing!!.amountUsd else total.setScale(2, RoundingMode.HALF_UP).toPlainString(),
-                    dateKey = existing?.dateKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
-                    isPaid = existing?.isPaid ?: true,
-                    paidUsd = plain(usd),
-                    paidCup = plain(cup),
-                    otherCur = if (otra) cur.trim() else "",
-                    otherAmt = if (otra) plain(other) else "",
-                    viaUsd = if (usd.signum() > 0) viaUsd else "",
-                    viaCup = if (cup.signum() > 0) viaCup else "",
-                    viaOther = if (otra) viaOther else ""
-                ))
-            }) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } }
-    )
+        }
+    }
 }
