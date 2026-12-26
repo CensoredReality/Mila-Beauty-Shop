@@ -42,9 +42,9 @@ fun CapaPrivacidad() {
         Box(Modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
             IconButton(onClick = { Privacidad.velado = !Privacidad.velado }) {
                 if (Privacidad.velado) Icon(Icons.Default.VisibilityOff, "Mostrar la información",
-                    Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+                    Modifier.size(36.dp), tint = MaterialTheme.colorScheme.secondary)
                 else Icon(Icons.Default.Visibility, "Ocultar la información",
-                    Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+                    Modifier.size(36.dp), tint = MaterialTheme.colorScheme.secondary)
             }
         }
     }
