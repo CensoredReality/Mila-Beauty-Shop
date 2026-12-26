@@ -1,8 +1,15 @@
 package com.minegociobelleza
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.io.File
 import androidx.core.content.FileProvider
 import android.content.Intent
@@ -160,38 +167,59 @@ private fun PasswordDialog(
     var mostrar by remember { mutableStateOf(false) }
     val context = LocalContext.current
     LaunchedEffect(intento) { if (intento > 0) vibrarError(context) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(titulo) },
-        text = {
-            Column {
-                Text(texto)
-                OutlinedTextField(
-                    clave, { clave = it }, label = { Text("Contraseña") }, singleLine = true,
-                    isError = error,
-                    visualTransformation = if (mostrar) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton({ mostrar = !mostrar }) {
-                            Icon(
-                                if (mostrar) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                if (mostrar) "Ocultar contraseña" else "Mostrar contraseña"
-                            )
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth()
+    val corta = clave.isNotEmpty() && clave.length < minLen
+    val hayError = error || corta
+    VendiSheet(
+        title = titulo,
+        onDismiss = onDismiss,
+        primaryAction = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                PrimaryActionButton(
+                    text = confirmar,
+                    enabled = clave.length >= minLen,
+                    modifier = Modifier.weight(1.5f),
+                    onClick = { onConfirm(clave) }
                 )
-                if (error) Text("Contraseña incorrecta", color = MaterialTheme.colorScheme.error)
-            }
-        },
-        confirmButton = { TextButton({ onConfirm(clave) }, enabled = clave.length >= minLen) { Text(confirmar) } },
-        dismissButton = {
-            Row {
-                TextButton(onDismiss) { Text("Cancelar") }
-                if (otraTexto != null && onOtra != null) TextButton(onOtra) { Text(otraTexto) }
             }
         }
-    )
+    ) {
+        Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(
+            clave, { clave = it }, label = { Text("Contraseña") }, singleLine = true,
+            isError = hayError,
+            shape = RoundedCornerShape(16.dp),
+            visualTransformation = if (mostrar) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton({ mostrar = !mostrar }) {
+                    Icon(
+                        if (mostrar) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        if (mostrar) "Ocultar contraseña" else "Mostrar contraseña"
+                    )
+                }
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            when {
+                error -> "Contraseña incorrecta"
+                corta -> "Mínimo $minLen caracteres"
+                else -> " "
+            },
+            fontSize = 12.sp,
+            maxLines = 1,
+            color = if (hayError) MaterialTheme.colorScheme.error else Color.Transparent,
+            modifier = Modifier.padding(start = 10.dp)
+        )
+        if (otraTexto != null && onOtra != null) {
+            TextButton(onClick = onOtra) { Text(otraTexto) }
+        }
+    }
 }
 
 /** Comparte la copia tal como quedó guardada (cifrada si tiene contraseña) */
@@ -278,28 +306,42 @@ fun BackupButton() {
     }
 
     if (show) {
-        AlertDialog(
-            onDismissRequest = { show = false },
-            title = { Text("Copia de seguridad") },
-            text = {
-                Text(buildAnnotatedString {
+        VendiSheet(
+            title = "Copia de seguridad",
+            onDismiss = { show = false },
+            primaryAction = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { show = false; restore.launch(arrayOf("*/*")) },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                    ) { Text("Restaurar") }
+                    PrimaryActionButton(
+                        text = "Guardar",
+                        modifier = Modifier.weight(1.5f),
+                        onClick = {
+                            show = false
+                            pidiendoClave = true
+                        }
+                    )
+                }
+            }
+        ) {
+            Text(
+                buildAnnotatedString {
                     if (late) append("Hace 7 días o más que no guardas una copia.\n\n")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Guardar") }
                     append(" crea un archivo con todos tus datos. Te recomendamos ponerle una contraseña, porque el archivo incluye los números completos de tus tarjetas.\n\n")
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Restaurar") }
                     append(" te pedirá la contraseña (si la tiene) y después si quieres unir la copia con tus datos o reemplazarlos.")
-                })
-            },
-            confirmButton = {
-                TextButton({
-                    show = false
-                    pidiendoClave = true
-                }) { Text("Guardar") }
-            },
-            dismissButton = {
-                TextButton({ show = false; restore.launch(arrayOf("*/*")) }) { Text("Restaurar") }
-            }
-        )
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 
     if (pidiendoClave) PasswordDialog(
@@ -343,67 +385,81 @@ fun BackupButton() {
     }
 
     textoParaCompartir?.let { texto ->
-        AlertDialog(
-            onDismissRequest = { textoParaCompartir = null },
-            title = { Text("Copia guardada ✓") },
-            text = {
-                Column {
-                    Text("Tu copia de seguridad se guardó. ¿Deseas compartirla?")
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "⚠ No la compartas en grupos. Contiene todos tus datos; si no tiene contraseña, " +
-                            "cualquiera que la abra podrá ver tu información.",
-                        color = MaterialTheme.colorScheme.error
+        VendiSheet(
+            title = "Copia guardada ✓",
+            onDismiss = { textoParaCompartir = null },
+            primaryAction = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { textoParaCompartir = null }, modifier = Modifier.weight(1f)) { Text("Cerrar") }
+                    PrimaryActionButton(
+                        text = "Compartir",
+                        modifier = Modifier.weight(1.5f),
+                        onClick = { compartirCopia(context, texto); textoParaCompartir = null }
                     )
                 }
-            },
-            confirmButton = {
-                TextButton({ compartirCopia(context, texto); textoParaCompartir = null }) { Text("Compartir") }
-            },
-            dismissButton = { TextButton({ textoParaCompartir = null }) { Text("Cerrar") } }
-        )
+            }
+        ) {
+            Text("Tu copia de seguridad se guardó. ¿Deseas compartirla?", color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                "⚠ No la compartas en grupos. Contiene todos tus datos; si no tiene contraseña, " +
+                    "cualquiera que la abra podrá ver tu información.",
+                color = MaterialTheme.colorScheme.error
+            )
+        }
     }
 
     copia?.let { c ->
-        AlertDialog(
-            onDismissRequest = { copia = null },
-            title = { Text("Copia detectada") },
-            text = {
-                Text(
-                    if (c.nuevas > 0)
-                        "Esta copia tiene ${c.total} ventas, y ${c.nuevas} no están en tu teléfono.\n\n" +
-                        "• UNIR: agrega esas ventas, productos, pedidos y notas que faltan. Lo que ya tienes no cambia, y tus tarjetas y ajustes se quedan como están.\n\n" +
-                        "• REEMPLAZAR: borra tus datos actuales y pone los de la copia.\n\n" +
-                        "• CANCELAR: no cambia nada."
-                    else
-                        "Esta copia no trae ventas que no tengas ya. Unirla no cambia nada.\n\n" +
-                        "• REEMPLAZAR: borra tus datos actuales y pone los de la copia.\n\n" +
-                        "• CANCELAR: no cambia nada."
-                )
-            },
-            confirmButton = {
-                TextButton({
-                    copia = null
-                    scope.launch {
-                        runCatching { unirCopia(context, c.data) }
-                            .onSuccess { toast("Copia unida ✓") }
-                            .onFailure { toast("No se pudo unir la copia") }
-                    }
-                }) { Text("Unir") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton({ copia = null }) { Text("Cancelar") }
-                    TextButton({
-                        copia = null
-                        scope.launch {
-                            runCatching { importBackup(context, c.data) }
-                                .onSuccess { toast("Datos reemplazados ✓"); (context as? Activity)?.recreate() }
-                                .onFailure { toast("No se pudo reemplazar") }
+        VendiSheet(
+            title = "Copia detectada",
+            onDismiss = { copia = null },
+            primaryAction = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PrimaryActionButton(
+                        text = "Unir",
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            copia = null
+                            scope.launch {
+                                runCatching { unirCopia(context, c.data) }
+                                    .onSuccess { toast("Copia unida ✓") }
+                                    .onFailure { toast("No se pudo unir la copia") }
+                            }
                         }
-                    }) { Text("Reemplazar") }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton({ copia = null }) { Text("Cancelar") }
+                        TextButton({
+                            copia = null
+                            scope.launch {
+                                runCatching { importBackup(context, c.data) }
+                                    .onSuccess { toast("Datos reemplazados ✓"); (context as? Activity)?.recreate() }
+                                    .onFailure { toast("No se pudo reemplazar") }
+                            }
+                        }) { Text("Reemplazar", color = MaterialTheme.colorScheme.error) }
+                    }
                 }
             }
-        )
+        ) {
+            Text(
+                if (c.nuevas > 0)
+                    "Esta copia tiene ${c.total} ventas, y ${c.nuevas} no están en tu teléfono.\n\n" +
+                    "• UNIR: agrega esas ventas, productos, pedidos y notas que faltan. Lo que ya tienes no cambia, y tus tarjetas y ajustes se quedan como están.\n\n" +
+                    "• REEMPLAZAR: borra tus datos actuales y pone los de la copia.\n\n" +
+                    "• CANCELAR: no cambia nada."
+                else
+                    "Esta copia no trae ventas que no tengas ya. Unirla no cambia nada.\n\n" +
+                    "• REEMPLAZAR: borra tus datos actuales y pone los de la copia.\n\n" +
+                    "• CANCELAR: no cambia nada.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
