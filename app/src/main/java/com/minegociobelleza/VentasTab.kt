@@ -72,21 +72,24 @@ data class LocalSale(
 @Composable
 private fun pressFeedback(key: Any? = null): Pair<MutableInteractionSource, Modifier> {
     val interactionSource = remember(key) { MutableInteractionSource() }
-    // Se usa Animatable en vez de animateFloatAsState para que la animación de
-    // pulsación se reproduzca aunque el toque sea muy rápido (tap): collect()
-    // encola Press y Release, de modo que la bajada se completa antes de subir.
+    // Animatable + cancelación: cada Press/Release cancela la animación anterior
+    // y empieza la nueva, así el feedback se ve incluso en taps de milisegundos.
     val scale = remember(key) { Animatable(1f) }
     val alpha = remember(key) { Animatable(1f) }
     LaunchedEffect(interactionSource) {
         interactionSource.interactions.collect { interaction ->
             when (interaction) {
                 is PressInteraction.Press -> {
-                    scale.animateTo(0.88f, tween(durationMillis = 120, easing = FastOutSlowInEasing))
-                    alpha.animateTo(0.65f, tween(durationMillis = 120, easing = FastOutSlowInEasing))
+                    scale.stop()
+                    alpha.stop()
+                    launch { scale.animateTo(0.82f, tween(durationMillis = 90, easing = FastOutSlowInEasing)) }
+                    launch { alpha.animateTo(0.55f, tween(durationMillis = 90, easing = FastOutSlowInEasing)) }
                 }
                 is PressInteraction.Release, is PressInteraction.Cancel -> {
-                    scale.animateTo(1f, tween(durationMillis = 120, easing = FastOutSlowInEasing))
-                    alpha.animateTo(1f, tween(durationMillis = 120, easing = FastOutSlowInEasing))
+                    scale.stop()
+                    alpha.stop()
+                    launch { scale.animateTo(1f, tween(durationMillis = 140, easing = FastOutSlowInEasing)) }
+                    launch { alpha.animateTo(1f, tween(durationMillis = 140, easing = FastOutSlowInEasing)) }
                 }
             }
         }
