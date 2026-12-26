@@ -175,16 +175,16 @@ fun VendiFullScreen(
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
                         .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    content = content
-                )
-                if (bottomBar != null) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp)
-                    ) { bottomBar() }
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    content()
+                    if (bottomBar != null) {
+                        Spacer(Modifier.height(8.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(8.dp))
+                        bottomBar()
+                        Spacer(Modifier.height(100.dp))
+                    }
                 }
             }
         }
