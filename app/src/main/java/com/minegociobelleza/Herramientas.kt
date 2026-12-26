@@ -45,7 +45,7 @@ import java.util.*
 @Composable
 fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int = 10) {
     val context = LocalContext.current
-    var tool by remember { mutableIntStateOf(0) }
+    var tool by remember { mutableIntStateOf(0) } // 0 = Calculadora, 1 = Peso, 2 = Notas, 3 = Contador
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -241,7 +241,7 @@ fun ToolsTab(
     roundingStep: Int,
     onUpdateRounding: (Int) -> Unit
 ) {
-    var mode by remember { mutableIntStateOf(0) }
+    var mode by remember { mutableIntStateOf(0) } // 0 = Conversor, 1 = Cobro mixto, 2 = Precio
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -324,6 +324,7 @@ fun ToolsTab(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                        // El balance queda siempre en el mismo lugar: el contenido de abajo no salta
                         val hayTotal = total > BigDecimal.ZERO
                         val esVuelto = diffUsd >= BigDecimal.ZERO
                         val msg = when {
