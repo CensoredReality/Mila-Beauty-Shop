@@ -11,6 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "com.minegociobelleza"
+        setProperty("archivesBaseName", "Vendi")
         minSdk = 24
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
@@ -41,6 +42,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+
+    applicationVariants.all {
+        outputs.all {
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName = "Vendi.apk"
         }
     }
 
