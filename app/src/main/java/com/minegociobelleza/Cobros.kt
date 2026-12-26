@@ -12,6 +12,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +63,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     }) }
     var client by remember { mutableStateOf(existing?.client?.takeIf { it != "Cliente" } ?: "") }
     var product by remember { mutableStateOf(existing?.product?.takeIf { it != "Venta" } ?: "") }
+    var productExpanded by remember { mutableStateOf(false) }
     var usdText by remember { mutableStateOf(oldUsd) }
     var cupText by remember { mutableStateOf(oldCup) }
     var catalogOpen by remember { mutableStateOf(false) }
@@ -192,7 +196,26 @@ if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
                     Text("Activa esta opción para precios por línea. Al elegir productos del catálogo podrás poner un total especial a cada uno.",
                         fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
                 }
-                OutlinedTextField(product, { product = it }, label = { Text("Producto (opcional)") }, singleLine = true)
+                OutlinedTextField(
+                    value = product,
+                    onValueChange = { if (!wholesale) product = it },
+                    label = { Text("Producto (opcional)") },
+                    singleLine = false,
+                    minLines = 1,
+                    maxLines = if (productExpanded) Int.MAX_VALUE else 3,
+                    readOnly = wholesale,
+                    trailingIcon = {
+                        if (product.isNotBlank()) {
+                            IconButton(onClick = { productExpanded = !productExpanded }) {
+                                Icon(
+                                    if (productExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                                    contentDescription = if (productExpanded) "Contraer productos" else "Expandir productos"
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedButton(
                     onClick = { compartirTicketTexto(ctx, datosTicket()) },
                     enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
