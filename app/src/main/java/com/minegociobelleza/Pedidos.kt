@@ -18,6 +18,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -44,7 +45,8 @@ data class Pedido(
     val usd: String,
     val cup: String,
     val wholesale: Boolean,
-    val createdKey: String
+    val createdKey: String,
+    @ColumnInfo(defaultValue = "") val lines: String = ""
 )
 
 @Dao
@@ -78,7 +80,8 @@ fun pedidosToJson(list: List<Pedido>): JSONArray {
     val arr = JSONArray()
     list.forEach { p ->
         arr.put(JSONObject().put("id", p.id).put("client", p.client).put("product", p.product)
-            .put("usd", p.usd).put("cup", p.cup).put("wholesale", p.wholesale).put("createdKey", p.createdKey))
+            .put("usd", p.usd).put("cup", p.cup).put("wholesale", p.wholesale).put("createdKey", p.createdKey)
+            .put("lines", p.lines))
     }
     return arr
 }
@@ -88,7 +91,8 @@ fun pedidosFromJson(arr: JSONArray): List<Pedido> {
     for (i in 0 until arr.length()) runCatching {
         val o = arr.getJSONObject(i)
         list.add(Pedido(o.getLong("id"), o.optString("client"), o.optString("product"),
-            o.optString("usd"), o.optString("cup"), o.optBoolean("wholesale", false), o.optString("createdKey")))
+            o.optString("usd"), o.optString("cup"), o.optBoolean("wholesale", false), o.optString("createdKey"),
+            o.optString("lines")))
     }
     return list
 }
@@ -107,7 +111,8 @@ fun Pedido.toDraft(rate: BigDecimal): LocalSale {
         isPaid = true,
         paidUsd = usd,
         paidCup = cup,
-        wholesale = wholesale
+        wholesale = wholesale,
+        lines = lines
     )
 }
 
@@ -238,7 +243,29 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
 
 @Composable
 private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido? = null, onSave: (Pedido) -> Unit) {
-    LaunchedEffect(Unit) { CestaVenta.limpiar() }
+    val context = LocalContext.current
+    val products by AppDatabase.get(context).products().observeAll().collectAsState(initial = emptyList())
+    // Limpia la cesta para que no se mezclen productos del pedido anterior ni del siguiente,
+    // y reconstruye las cantidades base guardadas para poder quitar/agregar desde ellas.
+    var cestaLista by remember { mutableStateOf(false) }
+    LaunchedEffect(existing?.id) {
+        CestaVenta.limpiar()
+        cestaLista = false
+    }
+    LaunchedEffect(existing?.id, products) {
+        if (existing != null && !cestaLista && products.isNotEmpty()) {
+            parseLineas(existing.lines).forEach { l ->
+                val p = products.firstOrNull { it.name == l.nombre } ?: return@forEach
+                CestaVenta.cart[p.id] = l.cant
+                if (l.especial) {
+                    if (l.usd.isNotBlank() && l.usd != "0") CestaVenta.especialUsd[p.id] = l.usd
+                    if (l.cup.isNotBlank() && l.cup != "0") CestaVenta.especialCup[p.id] = l.cup
+                }
+            }
+            cestaLista = true
+        }
+        if (existing == null) cestaLista = true
+    }
     DisposableEffect(Unit) { onDispose { CestaVenta.limpiar() } }
     var client by remember { mutableStateOf(existing?.client ?: "") }
     var product by remember { mutableStateOf(existing?.product ?: "") }
@@ -246,11 +273,13 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido
     var cup by remember { mutableStateOf(existing?.cup ?: "") }
     var wholesale by remember { mutableStateOf(existing?.wholesale ?: false) }
     var catalogOpen by remember { mutableStateOf(false) }
-    var catalogAmountsLocked by remember { mutableStateOf(false) }
+    var lineasJson by remember { mutableStateOf(existing?.lines ?: "") }
+    var catalogAmountsLocked by remember { mutableStateOf(existing?.lines?.isNotBlank() == true) }
     val hayMonto = (MoneyHelper.parse(usd)?.signum() ?: 0) > 0 || (MoneyHelper.parse(cup)?.signum() ?: 0) > 0
 
-    if (catalogOpen) SelectorCatalogo(rate, wholesale, { catalogOpen = false }) { names, usdAmt, cupAmt, _, _ ->
+    if (catalogOpen) SelectorCatalogo(rate, wholesale, { catalogOpen = false }) { names, usdAmt, cupAmt, _, lj ->
         product = names
+        lineasJson = lj
         if (usdAmt.isNotEmpty()) usd = usdAmt
         if (cupAmt.isNotEmpty()) cup = cupAmt
         catalogAmountsLocked = usdAmt.isNotEmpty() || cupAmt.isNotEmpty()
@@ -304,7 +333,8 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido
                         usd = usd.trim(),
                         cup = cup.trim(),
                         wholesale = wholesale,
-                        createdKey = existing?.createdKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                        createdKey = existing?.createdKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                        lines = lineasJson
                     ))
                 },
                 enabled = hayMonto
