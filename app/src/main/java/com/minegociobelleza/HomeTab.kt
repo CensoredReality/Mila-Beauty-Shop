@@ -62,7 +62,7 @@ fun HomeTab(
     val weekTotalUsd = weekSales.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
     val weekCount = weekSales.size
 
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Cabecera(now, sales.filter { it.dateKey == todayKey }) }
         item {
             VendiCard(
@@ -166,7 +166,8 @@ fun HomeTab(
                     val usdVal = MoneyHelper.parse(quickUsd) ?: BigDecimal.ZERO
                     AmountText(
                         "${usdVal.setScale(2, RoundingMode.HALF_UP)} USD = ${MoneyHelper.usdToCup(usdVal, rate, roundingStep)} CUP",
-                        fontSize = 19
+                        fontSize = 19,
+                        maxLines = 1
                     )
                 }
             }
