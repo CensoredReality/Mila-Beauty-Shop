@@ -242,5 +242,6 @@ internal fun Etapa3Traspaso(
         "solo lo que elegiste. Si algo falla, se restaura el respaldo.",
       fontSize = 11.sp, color = TextoSecT, lineHeight = 16.sp
     )
+    Spacer(Modifier.height(100.dp))
   }
 }
