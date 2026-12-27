@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -27,12 +28,14 @@ fun BankCardItem(t: Tarjeta, catalog: CardCatalog, onClick: () -> Unit, onFav: (
     val secondary = theme.color(theme.textSecondary)
     val accent = theme.color(theme.accent)
     val issuerName = t.issuer?.let { catalog.issuers[it]?.name } ?: t.bank.ifBlank { "Tarjeta" }
-    val border = Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+    val (borderWidth, borderColor) = if (theme.kind == "light_card")
+        1.5.dp to theme.color(theme.accent) else 1.dp to Color.White.copy(alpha = 0.18f)
+    val border = Modifier.border(borderWidth, borderColor, shape)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(148.dp)
+            .heightIn(min = 148.dp)
             .clip(shape)
             .then(border)
             .clickable(onClick = onClick)
@@ -67,12 +70,6 @@ fun BankCardItem(t: Tarjeta, catalog: CardCatalog, onClick: () -> Unit, onFav: (
                         color = if (theme.kind == "split_card") theme.color(theme.topText) else primary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
-                        maxLines = 1
-                    )
-                    if (t.name.isNotBlank()) Text(
-                        text = t.name,
-                        color = if (theme.kind == "split_card") theme.color(theme.topText) else secondary,
-                        fontSize = 12.sp,
                         maxLines = 1
                     )
                 }
@@ -111,13 +108,15 @@ fun BankCardItem(t: Tarjeta, catalog: CardCatalog, onClick: () -> Unit, onFav: (
                         text = t.name.ifBlank { issuerName },
                         color = if (theme.kind == "split_card") theme.color(theme.bottomText) else secondary,
                         fontSize = 12.sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (!t.qualifier.isNullOrBlank()) Text(
                         text = t.qualifier!!,
                         color = if (theme.kind == "split_card") theme.color(theme.bottomText) else secondary,
                         fontSize = 11.sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
