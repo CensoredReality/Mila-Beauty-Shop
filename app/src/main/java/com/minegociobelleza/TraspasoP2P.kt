@@ -11,7 +11,7 @@ import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.Looper
-import kotlinx.coroutines.resume
+import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Enlace directo entre teléfonos con Wi-Fi Direct (sin internet ni datos móviles) */
@@ -34,7 +34,7 @@ internal class P2PTraspaso(contexto: Context) {
                 when (intent?.action) {
                     WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION -> {
                         @Suppress("DEPRECATION")
-                        manager?.requestPeers(canal) { lista -> onPeers?.invoke(lista.deviceList) }
+                        manager?.requestPeers(canal) { lista -> onPeers?.invoke(lista.deviceList.toList()) }
                     }
                     WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION -> {
                         @Suppress("DEPRECATION")
@@ -99,7 +99,7 @@ internal class P2PTraspaso(contexto: Context) {
         if (m == null || c == null) { onListo(null); return }
         val crear = object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
-                m.requestGroupInfo(c) { grupo -> onListo(grupo?.groupOwnerAddress?.hostAddress) }
+                m.requestConnectionInfo(c) { info -> onListo(if (info.groupFormed) info.groupOwnerAddress?.hostAddress else null) }
             }
             override fun onFailure(reason: Int) { onListo(null) }
         }
