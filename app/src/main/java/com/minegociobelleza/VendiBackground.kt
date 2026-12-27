@@ -19,12 +19,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 @Composable
 fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val dark = LocalVendiDarkTheme.current
+    val dark = MaterialTheme.colorScheme.background.red + MaterialTheme.colorScheme.background.green + MaterialTheme.colorScheme.background.blue < 1.5f
     val density = LocalDensity.current
 
     val noiseBrush = remember(dark) {
