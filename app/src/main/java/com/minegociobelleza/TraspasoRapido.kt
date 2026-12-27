@@ -587,12 +587,6 @@ fun TraspasoRapidoSheet(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
-            private fun scopeLabel(scope: TransferScope): String = when (scope) {
-                TransferScope.DELTA_SINCE_LAST_CUT -> "Desde el último corte"
-                TransferScope.TODAY -> "Hoy"
-                TransferScope.FULL_HISTORY -> "Historial completo"
-            }
             phase == "ready" -> {
                 Text(status ?: "Archivo listo.")
                 if (pendingCutId != null) Text("El corte no avanzará hasta que confirmes.", color = MaterialTheme.colorScheme.primary)
@@ -641,4 +635,10 @@ fun TraspasoRapidoSheet(onDismiss: () -> Unit) {
             dismissButton = { TextButton(onClick = { confirmReplace = false }) { Text("Cancelar") } }
         )
     }
+}
+
+private fun scopeLabel(scope: TransferScope): String = when (scope) {
+    TransferScope.DELTA_SINCE_LAST_CUT -> "Desde el último corte"
+    TransferScope.TODAY -> "Hoy"
+    TransferScope.FULL_HISTORY -> "Historial completo"
 }
