@@ -31,6 +31,9 @@ fun HomeTab(
 ) {
     var now by remember { mutableStateOf(Date()) }
     var showRateDialog by remember { mutableStateOf(false) }
+    var showRateAnomaly by remember { mutableStateOf(false) }
+    var rateAnomalyMsg by remember { mutableStateOf("") }
+    var pendingRate by remember { mutableStateOf("") }
     var showTempCurrencyDialog by remember { mutableStateOf(false) }
     var showWeeklyDialog by remember { mutableStateOf(false) }
     var detailDay by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -220,8 +223,17 @@ fun HomeTab(
                         enabled = valida,
                         modifier = Modifier.weight(1.5f),
                         onClick = {
-                            onUpdateRate(input.trim().replace(",", "."))
-                            showRateDialog = false
+                            val parsedRate = MoneyHelper.parse(input)
+                            val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
+                            if (parsedRate != null && esAnomaloTasa(parsedRate, tasasRecientes(prefs, 30), MoneyHelper.parse(rateText))) {
+                                pendingRate = input.trim().replace(",", ".")
+                                rateAnomalyMsg = "¿Seguro que son ${catalogMoney(parsedRate)} CUP por 1 USD?"
+                                showRateDialog = false
+                                showRateAnomaly = true
+                            } else {
+                                onUpdateRate(input.trim().replace(",", "."))
+                                showRateDialog = false
+                            }
                         }
                     )
                 }
@@ -280,6 +292,16 @@ fun HomeTab(
                 error = if (rateInput.isNotBlank() && !(parsedRate != null && parsedRate > BigDecimal.ZERO)) "Escribe un valor mayor que cero" else null
             )
         }
+    }
+
+    if (showRateAnomaly) {
+        AlertDialog(
+            onDismissRequest = { showRateAnomaly = false },
+            title = { Text("Posible error") },
+            text = { Text(rateAnomalyMsg) },
+            confirmButton = { TextButton(onClick = { onUpdateRate(pendingRate); showRateAnomaly = false }) { Text("Sí, guardar") } },
+            dismissButton = { TextButton(onClick = { showRateAnomaly = false }) { Text("No") } }
+        )
     }
 
     detailDay?.let { (key, label) ->
