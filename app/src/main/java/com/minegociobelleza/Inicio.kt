@@ -40,7 +40,7 @@ fun Cabecera(now: Date, today: List<LocalSale>) {
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Cobrado hoy", fontSize = 13.sp)
-                AmountText(cobrado(today), fontSize = 28, color = MaterialTheme.colorScheme.onPrimary)
+                AmountText(cobrado(today), fontSize = 28, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1)
                 Text(equivalente(today), fontSize = 14.sp)
             }
         }
