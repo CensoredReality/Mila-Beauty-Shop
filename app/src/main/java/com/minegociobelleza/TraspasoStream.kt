@@ -1,0 +1,93 @@
+package com.minegociobelleza
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+
+/** Envía el paquete comprimido por el enlace local, avisando avance y velocidad */
+internal suspend fun enviarBytes(
+    server: ServerSocket,
+    bytes: ByteArray,
+    onSocket: (Socket) -> Unit,
+    onDispositivo: suspend (String) -> Unit,
+    onProgreso: suspend (Long, Long, Long) -> Unit
+) = withContext(Dispatchers.IO) {
+    val client = server.accept()
+    onSocket(client)
+    client.soTimeout = 30000
+    val entrada = DataInputStream(BufferedInputStream(client.getInputStream()))
+    val nombre = runCatching { entrada.readUTF() }.getOrDefault("Dispositivo conectado")
+    onDispositivo(nombre)
+    val salida = DataOutputStream(BufferedOutputStream(client.getOutputStream()))
+    salida.writeInt(bytes.size)
+    var enviado = 0
+    val inicio = System.nanoTime()
+    var ultimo = 0L
+    while (enviado < bytes.size) {
+        val n = minOf(4096, bytes.size - enviado)
+        salida.write(bytes, enviado, n)
+        salida.flush()
+        enviado += n
+        val ahora = System.nanoTime()
+        if (ahora - ultimo >= 80_000_000L || enviado == bytes.size) {
+            ultimo = ahora
+            onProgreso(enviado.toLong(), bytes.size.toLong(), velocidadBps(enviado.toLong(), inicio))
+        }
+    }
+    salida.flush()
+    runCatching { client.close() }
+    runCatching { server.close() }
+}
+
+/** Recibe el paquete comprimido por el enlace local y avisa avance y velocidad */
+internal suspend fun recibirBytes(
+    ip: String,
+    onSocket: (Socket) -> Unit,
+    onTotal: suspend (Int) -> Unit,
+    onProgreso: suspend (Long, Long, Long) -> Unit
+): ByteArray = withContext(Dispatchers.IO) {
+    var socket: Socket? = null
+    var ultimoError: Exception? = null
+    for (intento in 0 until 12) {
+        try {
+            val s = Socket()
+            s.soTimeout = 30000
+            s.connect(InetSocketAddress(ip, PUERTO_TRASPASO), 5000)
+            socket = s
+            break
+        } catch (e: Exception) {
+            ultimoError = e
+            Thread.sleep(350)
+        }
+    }
+    val client = socket ?: throw ultimoError ?: IllegalStateException("No se pudo conectar")
+    onSocket(client)
+    val out = DataOutputStream(BufferedOutputStream(client.getOutputStream()))
+    out.writeUTF(nombreDispositivo())
+    out.flush()
+    val input = DataInputStream(BufferedInputStream(client.getInputStream()))
+    val total = input.readInt()
+    require(total in 1..MAX_BYTES_TRASPASO) { "Paquete fuera de rango" }
+    onTotal(total)
+    val buffer = ByteArray(total)
+    var leido = 0
+    val inicio = System.nanoTime()
+    var ultimo = 0L
+    while (leido < total) {
+        val n = input.read(buffer, leido, minOf(8192, total - leido))
+        if (n < 0) throw IllegalStateException("Conexión interrumpida")
+        leido += n
+        val ahora = System.nanoTime()
+        if (ahora - ultimo >= 80_000_000L || leido == total) {
+            ultimo = ahora
+            onProgreso(leido.toLong(), total.toLong(), velocidadBps(leido.toLong(), inicio))
+        }
+    }
+    buffer
+}
