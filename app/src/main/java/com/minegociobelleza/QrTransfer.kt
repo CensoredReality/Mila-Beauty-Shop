@@ -84,3 +84,90 @@ fun QrEmisorSheet(texto: String, onDismiss: () -> Unit) {
         }
     }
 }
+
+@Composable
+fun QrReceptorSheet(onResult: (String) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val chunks = remember { mutableStateListOf<String>() }
+    var total by remember { mutableStateOf(0) }
+    var received by remember { mutableStateOf(0) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val executor = remember { Executors.newSingleThreadExecutor() }
+
+    fun procesarBarcode(barcode: Barcode) {
+        val raw = barcode.rawValue ?: return
+        if (!raw.startsWith("VENDI:")) return
+        val parts = raw.split(":", limit = 4)
+        if (parts.size < 4) return
+        val idx = parts[1].toIntOrNull() ?: return
+        val tot = parts[2].toIntOrNull() ?: return
+        val b64 = parts[3]
+        if (total == 0) total = tot
+        if (tot != total) return
+        if (chunks.size <= idx) chunks.addAll(List(idx + 1 - chunks.size) { "" })
+        if (chunks[idx].isEmpty()) {
+            chunks[idx] = b64
+            received = chunks.count { it.isNotEmpty() }
+        }
+        if (received == total) {
+            val allBytes = chunks.flatMap { c ->
+                android.util.Base64.decode(c, android.util.Base64.NO_WRAP).toList()
+            }.toByteArray()
+            val texto = String(allBytes, Charsets.UTF_8)
+            scope.launch { onResult(texto) }
+        }
+    }
+
+    VendiSheet(title = "Recibir por QR", onDismiss = onDismiss) {
+        Text("Apunta la camara a los QR del emisor.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        if (total > 0) {
+            Text("Recibidos: $received / $total", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(progress = { if (total > 0) received.toFloat() / total else 0f }, modifier = Modifier.fillMaxWidth())
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.height(8.dp))
+        AndroidView(
+            factory = { ctx ->
+                val previewView = PreviewView(ctx)
+                val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                cameraProviderFuture.addListener({
+                    val cameraProvider = cameraProviderFuture.get()
+                    val preview = Preview.Builder().build().also {
+                        it.setSurfaceProvider(previewView.surfaceProvider)
+                    }
+                    val imageAnalysis = ImageAnalysis.Builder()
+                        .setTargetResolution(Size(1280, 720))
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_LATEST)
+                        .build()
+                    val scanner = BarcodeScanning.getClient()
+                    imageAnalysis.setAnalyzer(executor) { imageProxy ->
+                        val mediaImage = imageProxy.image
+                        if (mediaImage != null) {
+                            val inputImage = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
+                            scanner.process(inputImage)
+                                .addOnSuccessListener { barcodes ->
+                                    barcodes.forEach { procesarBarcode(it) }
+                                }
+                                .addOnCompleteListener { imageProxy.close() }
+                        } else {
+                            imageProxy.close()
+                        }
+                    }
+                    val cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
+                    try {
+                        cameraProvider.unbindAll()
+                        cameraProvider.bindToLifecycle(lifecycleOwner, cameraSelector, preview, imageAnalysis)
+                    } catch (e: Exception) {
+                        error = "Error de camara: ${e.message}"
+                    }
+                }, ContextCompat.getMainExecutor(ctx))
+                previewView
+            },
+            modifier = Modifier.fillMaxWidth().height(300.dp)
+        )
+    }
+}
