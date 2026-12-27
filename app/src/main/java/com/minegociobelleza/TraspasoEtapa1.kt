@@ -1,0 +1,206 @@
+package com.minegociobelleza
+
+import android.net.wifi.p2p.WifiP2pDevice
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun Etapa1Traspaso(
+    rol: RolTraspaso,
+    onRol: (RolTraspaso) -> Unit,
+    alcance: AlcanceTraspaso,
+    onAlcance: (AlcanceTraspaso) -> Unit,
+    ventasDetectadas: Int,
+    metodo: MetodoTraspaso,
+    onMetodo: (MetodoTraspaso) -> Unit,
+    codigo: String,
+    onCopiar: () -> Unit,
+    estadoTexto: String,
+    error: String?,
+    buscando: Boolean,
+    esperando: Boolean,
+    trabajando: Boolean,
+    qr: ImageBitmap?,
+    dispositivos: List<WifiP2pDevice>,
+    onConectar: (WifiP2pDevice) -> Unit,
+    onAccionPrincipal: () -> Unit,
+    onCancelar: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("¿Qué quieres hacer?", fontSize = 13.sp, color = TextoSecT)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TarjetaRol(
+                "Enviar caja", "Comparte tus ventas con otro teléfono", Icons.Default.Send,
+                rol == RolTraspaso.ENVIAR, { onRol(RolTraspaso.ENVIAR) }, Modifier.weight(1f)
+            )
+            TarjetaRol(
+                "Recibir caja", "Suma las ventas que te envían", Icons.Default.Download,
+                rol == RolTraspaso.RECIBIR, { onRol(RolTraspaso.RECIBIR) }, Modifier.weight(1f)
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Alcance", fontSize = 12.sp, color = TextoSecT, fontWeight = FontWeight.SemiBold)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AlcanceTraspaso.values().forEach { a ->
+                    CapsulaT(a.etiqueta, alcance == a, { onAlcance(a) })
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(EsmeraldaClaroT))
+                Text(
+                    "$ventasDetectadas ${if (ventasDetectadas == 1) "venta detectada" else "ventas detectadas"}",
+                    fontSize = 12.sp, color = TextoT,
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Método de enlace", fontSize = 12.sp, color = TextoSecT, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetodoTraspaso.values().forEach { m ->
+                    CapsulaT(m.etiqueta, metodo == m, { onMetodo(m) }, Modifier.weight(1f))
+                }
+            }
+        }
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(SuperficieT)
+                .border(1.dp, BordeT, RoundedCornerShape(24.dp))
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    RadarCircular(activo = buscando || esperando)
+                    Box(
+                        Modifier.size(54.dp).clip(CircleShape)
+                            .background(if (buscando || esperando) EsmeraldaT else SuperficieAltaT),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (rol == RolTraspaso.ENVIAR) Icons.Default.Send else Icons.Default.Download,
+                            contentDescription = null,
+                            tint = if (buscando || esperando) Color.White else TextoSecT,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                Text(
+                    estadoTexto, fontSize = 13.sp,
+                    color = if (error != null) ErrorT else TextoT, textAlign = TextAlign.Center
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Código de enlace", fontSize = 11.sp, color = TextoSecT)
+                    Row(
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(SuperficieAltaT)
+                            .border(1.dp, BordeT, RoundedCornerShape(999.dp))
+                            .clickable { onCopiar() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            codigo, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EsmeraldaClaroT,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                        )
+                        Icon(
+                            Icons.Default.ContentCopy, contentDescription = "Copiar código",
+                            tint = TextoSecT, modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+                qr?.let { bmp ->
+                    Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White).padding(10.dp)) {
+                        Image(bitmap = bmp, contentDescription = "Código QR de enlace", modifier = Modifier.size(190.dp))
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.WifiOff, contentDescription = null, tint = TextoSecT, modifier = Modifier.size(15.dp))
+                    Text("No requiere internet ni datos móviles.", fontSize = 11.sp, color = TextoSecT, textAlign = TextAlign.Center)
+                }
+            }
+        }
+        if (dispositivos.isNotEmpty() && rol == RolTraspaso.RECIBIR && !esperando) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Dispositivos cercanos", fontSize = 12.sp, color = TextoSecT, fontWeight = FontWeight.SemiBold)
+                dispositivos.forEach { d ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(SuperficieT).border(1.dp, BordeT, RoundedCornerShape(16.dp))
+                            .clickable { onConectar(d) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = EsmeraldaClaroT, modifier = Modifier.size(20.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                d.deviceName ?: "Dispositivo", fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                color = TextoT, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                            Text("Toca para conectar", fontSize = 11.sp, color = TextoSecT)
+                        }
+                    }
+                }
+            }
+        }
+        error?.let { msg -> Text(msg, fontSize = 12.sp, color = ErrorT) }
+        Spacer(Modifier.height(2.dp))
+        if (esperando || buscando) {
+            OutlinedButton(
+                onClick = onCancelar,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, BordeT),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ErrorT),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            ) { Text("Cancelar", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        } else {
+            BotonPrincipalT(
+                text = when {
+                    rol == RolTraspaso.ENVIAR ->
+                        if (metodo == MetodoTraspaso.QR) "Generar código QR y esperar" else "Buscar dispositivo y enviar"
+                    metodo == MetodoTraspaso.QR -> "Escanear código QR"
+                    else -> "Buscar dispositivos cercanos"
+                },
+                enabled = !trabajando,
+                onClick = onAccionPrincipal,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
