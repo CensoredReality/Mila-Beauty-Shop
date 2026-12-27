@@ -47,6 +47,13 @@ class TraspasoTest {
         assertEquals("12.5", leido.sales[1].amountUsd)
     }
 
+    @Test fun paquete_danado_se_rechaza() {
+        val json = paqueteAJson(paquete(listOf(venta(10))))
+        val danado = json.replace("\"12.5\"", "\"99\"").replace("\"10\"", "\"99\"")
+        val fallo = runCatching { leerPaqueteJson(danado) }.isFailure
+        assertTrue(fallo)
+    }
+
     @Test fun compresion_ida_y_vuelta() {
         val texto = "{\"hola\":\"mundo\"}"
         assertEquals(texto, descomprimirTexto(comprimirTexto(texto)))
@@ -64,7 +71,7 @@ class TraspasoTest {
         assertEquals(2, v.dias.size)
         assertEquals("2026-12-27", v.dias[0].fecha)
         assertEquals(50.toBigDecimal().setScale(2), v.dias[0].totalUsd)
-        assertEquals(60.toBigDecimal(), v.totalUsd)
+        assertEquals(60.toBigDecimal().setScale(2), v.totalUsd)
         assertTrue(v.pagos.any { it.etiqueta == "Efectivo" && it.cantidad == 3 })
     }
 
