@@ -119,5 +119,6 @@ internal fun Etapa2Traspaso(progreso: ProgresoTransferencia, onCancelar: () -> U
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
             ) { Text("Cancelar", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
         }
+        Spacer(Modifier.height(100.dp))
     }
 }
