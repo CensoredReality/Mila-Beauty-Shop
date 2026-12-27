@@ -411,7 +411,8 @@ fun AmountText(
     fontSize: Int = 15,
     color: Color = MaterialTheme.colorScheme.secondary,
     maxLines: Int = Int.MAX_VALUE,
-    textAlign: TextAlign? = null
+    textAlign: TextAlign? = null,
+    overflow: TextOverflow = TextOverflow.Ellipsis
 ) {
     Text(
         text = text,
@@ -419,6 +420,7 @@ fun AmountText(
         fontSize = fontSize.sp,
         fontWeight = FontWeight.Bold,
         maxLines = maxLines,
+        overflow = overflow,
         textAlign = textAlign,
         color = color,
         style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
