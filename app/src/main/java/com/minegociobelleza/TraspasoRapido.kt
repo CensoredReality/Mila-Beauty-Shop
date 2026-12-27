@@ -230,18 +230,21 @@ fun TraspasoRapido(onClose: () -> Unit) {
         if (metodo == MetodoTraspaso.QR) {
           qr = generarQrBitmap("vendi://traspaso?codigo=$codigo&dispositivo=${Uri.encode(nombreDispositivo())}")
         }
-        val ip = p2p.crearGrupoSusp()
-        if (ip == null) {
-          error = "No se pudo activar Wi-Fi Direct"
-          esperando = false
-          trabajando = false
-          return@launch
-        }
         val server = ServerSocket().apply {
           reuseAddress = true
           bind(InetSocketAddress(PUERTO_TRASPASO))
         }
         recursos.servidor = server
+        val ip = p2p.crearGrupoSusp()
+        if (ip == null) {
+          runCatching { server.close() }
+          recursos.servidor = null
+          runCatching { p2p.detener() }
+          error = "No se pudo activar Wi-Fi Direct"
+          esperando = false
+          trabajando = false
+          return@launch
+        }
         enviarBytes(
           server = server,
           bytes = bytes,
