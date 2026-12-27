@@ -316,13 +316,13 @@ Icon(Icons.Default.Settings, contentDescription = "Ajustes")
 }
 },
 colors = TopAppBarDefaults.topAppBarColors(
-containerColor = MaterialTheme.colorScheme.surface,
+containerColor = Color.Transparent,
 titleContentColor = MaterialTheme.colorScheme.onSurface
 )
 )
 },
 bottomBar = {
-NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+NavigationBar(containerColor = Color.Transparent) {
 NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Inicio", fontSize = 12.sp) })
 NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("Cálculo", fontSize = 12.sp) })
 NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Ventas", fontSize = 12.sp) })
