@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -48,21 +49,54 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-data class Tarjeta(val id: Long, val name: String, val bank: String, val currency: String,
-    val number: String, val phone: String, val fav: Boolean, val qr: String)
+data class Tarjeta(
+    val id: Long,
+    val name: String,
+    val bank: String,
+    val currency: String,
+    val number: String,
+    val phone: String,
+    val fav: Boolean,
+    val qr: String,
+    val themeId: String = "vendi_emerald_neutral",
+    val userOverrodeStyle: Boolean = false,
+    val issuer: String? = null,
+    val qualifier: String? = null,
+    val confidence: Float = 0f
+)
 
 private fun load(p: SharedPreferences): List<Tarjeta> = runCatching {
     val a = JSONArray(p.getString("cards_json", "[]"))
     (0 until a.length()).map { val o = a.getJSONObject(it)
-        Tarjeta(o.getLong("id"), o.getString("name"), o.optString("bank"), o.optString("currency"),
-            o.optString("number"), o.optString("phone"), o.optBoolean("fav"), o.optString("qr")) }
+        Tarjeta(
+            id = o.getLong("id"),
+            name = o.optString("name"),
+            bank = o.optString("bank"),
+            currency = o.optString("currency", "CUP"),
+            number = o.optString("number"),
+            phone = o.optString("phone"),
+            fav = o.optBoolean("fav"),
+            qr = o.optString("qr"),
+            themeId = o.optString("themeId", "vendi_emerald_neutral"),
+            userOverrodeStyle = o.optBoolean("userOverrodeStyle", false),
+            issuer = o.optString("issuer").ifBlank { null },
+            qualifier = o.optString("qualifier").ifBlank { null },
+            confidence = o.optDouble("confidence", 0.0).toFloat()
+        )
+    }
 }.getOrDefault(emptyList())
 
 private fun store(p: SharedPreferences, list: List<Tarjeta>) {
     val a = JSONArray()
-    list.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("bank", it.bank)
-        .put("currency", it.currency).put("number", it.number).put("phone", it.phone)
-        .put("fav", it.fav).put("qr", it.qr)) }
+    list.forEach { t ->
+        a.put(JSONObject()
+            .put("id", t.id).put("name", t.name).put("bank", t.bank)
+            .put("currency", t.currency).put("number", t.number)
+            .put("phone", t.phone).put("fav", t.fav).put("qr", t.qr)
+            .put("themeId", t.themeId).put("userOverrodeStyle", t.userOverrodeStyle)
+            .put("issuer", t.issuer ?: "").put("qualifier", t.qualifier ?: "")
+            .put("confidence", t.confidence.toDouble()))
+    }
     p.edit().putString("cards_json", a.toString()).apply()
 }
 
@@ -78,7 +112,6 @@ private fun readQr(c: Context, uri: Uri): String? = runCatching {
     Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 }.getOrNull()
 
-/** Muestra los dígitos con guion cada 4; el valor guardado son solo dígitos y el cursor se mapea bien */
 private object CardDigits : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text.filter { it.isDigit() }.take(16)
@@ -97,7 +130,6 @@ private object CardDigits : VisualTransformation {
     }
 }
 
-/** Deja solo dígitos (máx. 16) y los agrupa de 4 en 4: 9803-1299-9683-1460 */
 fun formatCardNumber(raw: String): String =
     raw.filter { it.isDigit() }.take(16).chunked(4).joinToString("-")
 
@@ -120,43 +152,26 @@ private fun share(c: Context, t: Tarjeta) = runCatching {
 fun TarjetasTab() {
     val c = LocalContext.current
     val prefs = remember { c.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+    val catalog = remember { loadCatalog(c) }
     var cards by remember { mutableStateOf(load(prefs)) }
     var open by remember { mutableStateOf<Tarjeta?>(null) }
     var edit by remember { mutableStateOf<Tarjeta?>(null) }
     fun save(l: List<Tarjeta>) { cards = l; store(prefs, l) }
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Button({ edit = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "") }, Modifier.fillMaxWidth()) { Text("+ Agregar tarjeta") } }
+        item {
+            Button(
+                onClick = { edit = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "") },
+                Modifier.fillMaxWidth()
+            ) { Text("+ Agregar tarjeta") }
+        }
         items(cards.sortedByDescending { it.fav }, key = { it.id }) { t ->
-            val color = listOf(Color(0xFF146B5C), Color(0xFF2F4C8F), Color(0xFF7A4A24), Color(0xFF5B3F85))[(t.id % 4).toInt()]
-            Card(onClick = { open = t }, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = color, contentColor = Color.White)) {
-                Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(t.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("•••• •••• ${t.number.takeLast(4)}", fontSize = 16.sp, maxLines = 1,
-                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
-                        Text("${t.bank} ${t.currency} · Ver QR", fontSize = 13.sp)
-                    }
-                    val (favSrc, favMod) = pressFeedback("fav" to t.id)
-                    TextButton(
-                        onClick = { save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) },
-                        interactionSource = favSrc,
-                        modifier = Modifier.size(48.dp).then(favMod),
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-                        Text(
-                            if (t.fav) "★" else "☆",
-                            fontSize = 22.sp,
-                            color = Color.White,
-                            modifier = Modifier.semantics {
-                                contentDescription = if (t.fav) "Quitar de favoritas" else "Marcar como favorita"
-                            }
-                        )
-                    }
-                }
-            }
+            BankCardItem(
+                t = t,
+                catalog = catalog,
+                onClick = { open = t },
+                onFav = { save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) }
+            )
         }
     }
 
@@ -197,6 +212,22 @@ fun TarjetasTab() {
                 ?: Toast.makeText(c, "No se pudo leer la imagen", Toast.LENGTH_SHORT).show()
         }
         val valida = t.name.isNotBlank()
+
+        // Auto-clasificacion (si no hay override manual)
+        LaunchedEffect(t.number, t.name) {
+            if (!t.userOverrodeStyle) {
+                val cls = classifyCard(catalog, t.number, t.name)
+                t = t.copy(
+                    currency = cls.currency ?: t.currency,
+                    qualifier = cls.qualifier ?: t.qualifier,
+                    themeId = cls.themeId,
+                    issuer = cls.issuer ?: t.issuer,
+                    bank = if (t.bank.isBlank()) (cls.issuerName ?: t.bank) else t.bank,
+                    confidence = cls.confidence
+                )
+            }
+        }
+
         VendiSheet(
             title = if (exists) "Editar tarjeta" else "Nueva tarjeta",
             onDismiss = { edit = null },
@@ -249,6 +280,14 @@ fun TarjetasTab() {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
             )
+            if (t.issuer != null || t.qualifier != null) {
+                Text(
+                    text = listOfNotNull(t.issuer?.let { catalog.issuers[it]?.name ?: it }, t.qualifier)
+                        .joinToString(" · ") + " · confianza ${(t.confidence * 100).toInt()}%",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             OutlinedTextField(
                 t.phone,
                 { t = t.copy(phone = it.filter { c -> c.isDigit() || c == '+' }) },
@@ -261,6 +300,27 @@ fun TarjetasTab() {
             OutlinedButton({ pick.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (t.qr.isEmpty()) "Elegir imagen del QR" else "QR cargado ✓ (cambiar)")
             }
+
+            // Selector de estilo visual
+            Text("Estilo visual", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(
+                    selected = !t.userOverrodeStyle,
+                    onClick = { t = t.copy(userOverrodeStyle = false) },
+                    label = { Text("Automático") }
+                )
+            }
+            LazyColumn(Modifier.heightIn(max = 120.dp)) {
+                items(catalog.themes.values.toList()) { th ->
+                    FilterChip(
+                        selected = t.userOverrodeStyle && t.themeId == th.id,
+                        onClick = { t = t.copy(themeId = th.id, userOverrodeStyle = true) },
+                        label = { Text(th.id) },
+                        modifier = Modifier.padding(2.dp)
+                    )
+                }
+            }
+
             if (exists) TextButton({
                 if (confirm) { save(cards.filter { it.id != t.id }); edit = null } else confirm = true
             }) { Text(if (confirm) "Toca otra vez para borrar" else "Borrar tarjeta", color = MaterialTheme.colorScheme.error) }
