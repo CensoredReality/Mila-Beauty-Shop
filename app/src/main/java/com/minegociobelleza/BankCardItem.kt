@@ -35,7 +35,7 @@ fun BankCardItem(t: Tarjeta, catalog: CardCatalog, onClick: () -> Unit, onFav: (
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 148.dp)
+            .height(148.dp)
             .clip(shape)
             .then(border)
             .clickable(onClick = onClick)
