@@ -10,6 +10,7 @@ import android.net.wifi.p2p.WifiP2pDevice
 import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
+import android.os.Handler
 import android.os.Looper
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -98,15 +99,34 @@ internal class P2PTraspaso(contexto: Context) {
         val c = canal
         if (m == null || c == null) { onListo(null); return }
         val crear = object : WifiP2pManager.ActionListener {
-            override fun onSuccess() {
-                m.requestConnectionInfo(c) { info -> onListo(if (info.groupFormed) info.groupOwnerAddress?.hostAddress else null) }
-            }
+            override fun onSuccess() { esperarGrupo(m, c, 0, onListo) }
             override fun onFailure(reason: Int) { onListo(null) }
         }
         m.removeGroup(c, object : WifiP2pManager.ActionListener {
             override fun onSuccess() { m.createGroup(c, crear) }
             override fun onFailure(reason: Int) { m.createGroup(c, crear) }
         })
+    }
+
+    @Suppress("DEPRECATION")
+    private fun esperarGrupo(
+        m: WifiP2pManager,
+        c: WifiP2pManager.Channel,
+        intento: Int,
+        onListo: (String?) -> Unit
+    ) {
+        m.requestConnectionInfo(c) { info ->
+            if (info.groupFormed) {
+                onListo(info.groupOwnerAddress?.hostAddress ?: "")
+            } else if (intento < 24) {
+                Handler(Looper.getMainLooper()).postDelayed(
+                    { esperarGrupo(m, c, intento + 1, onListo) },
+                    250
+                )
+            } else {
+                onListo(null)
+            }
+        }
     }
 }
 

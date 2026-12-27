@@ -54,11 +54,13 @@ internal suspend fun recibirBytes(
 ): ByteArray = withContext(Dispatchers.IO) {
     var socket: Socket? = null
     var ultimoError: Exception? = null
-    for (intento in 0 until 12) {
+    // El emisor puede tardar en abrir el puerto luego de crear el grupo: reintentar hasta 20 s
+    val limite = System.currentTimeMillis() + 20_000L
+    while (System.currentTimeMillis() < limite) {
         try {
             val s = Socket()
             s.soTimeout = 30000
-            s.connect(InetSocketAddress(ip, PUERTO_TRASPASO), 5000)
+            s.connect(InetSocketAddress(ip, PUERTO_TRASPASO), 3000)
             socket = s
             break
         } catch (e: Exception) {
@@ -66,7 +68,10 @@ internal suspend fun recibirBytes(
             Thread.sleep(350)
         }
     }
-    val client = socket ?: throw ultimoError ?: IllegalStateException("No se pudo conectar")
+    val client = socket ?: throw IllegalStateException(
+        "No se pudo conectar con el teléfono emisor. Revisa que siga mostrando el traspaso e inténtalo de nuevo.",
+        ultimoError
+    )
     onSocket(client)
     val out = DataOutputStream(BufferedOutputStream(client.getOutputStream()))
     out.writeUTF(nombreDispositivo())
