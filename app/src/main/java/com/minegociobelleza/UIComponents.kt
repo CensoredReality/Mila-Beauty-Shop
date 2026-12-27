@@ -25,12 +25,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -425,4 +431,36 @@ fun AmountText(
         color = color,
         style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
     )
+}
+
+/**
+ * Fade progresivo en los bordes superior e inferior del área de scroll.
+ * Se dibuja encima del contenido sin bloquear toques.
+ */
+@Composable
+fun Modifier.vendiEdgeFade(
+    topFadeHeight: Dp = 32.dp,
+    bottomFadeHeight: Dp = 32.dp
+): Modifier {
+    val bg = MaterialTheme.colorScheme.background
+    val density = LocalDensity.current
+    val topPx = with(density) { topFadeHeight.toPx() }
+    val bottomPx = with(density) { bottomFadeHeight.toPx() }
+    return this.drawWithContent {
+        drawContent()
+        if (topPx > 0f) {
+            drawRect(
+                brush = Brush.verticalGradient(colors = listOf(bg, Color.Transparent)),
+                topLeft = Offset.Zero,
+                size = Size(size.width, topPx)
+            )
+        }
+        if (bottomPx > 0f) {
+            drawRect(
+                brush = Brush.verticalGradient(colors = listOf(Color.Transparent, bg)),
+                topLeft = Offset(0f, (size.height - bottomPx).coerceAtLeast(0f)),
+                size = Size(size.width, bottomPx)
+            )
+        }
+    }
 }
