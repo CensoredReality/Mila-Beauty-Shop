@@ -202,6 +202,7 @@ showExtrasSheet -> showExtrasSheet = false
 else -> selectedTab = 0
 }
 }
+VendiBackground(Modifier.fillMaxSize()) {
 ModalNavigationDrawer(
 drawerState = drawerState,
 drawerContent = {
@@ -318,11 +319,12 @@ Icon(Icons.Default.Settings, contentDescription = "Ajustes")
 colors = TopAppBarDefaults.topAppBarColors(
 containerColor = Color.Transparent,
 titleContentColor = MaterialTheme.colorScheme.onSurface
-)
+),
+tonalElevation = 0.dp
 )
 },
 bottomBar = {
-NavigationBar(containerColor = Color.Transparent) {
+NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
 NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Inicio", fontSize = 12.sp) })
 NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("Cálculo", fontSize = 12.sp) })
 NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Ventas", fontSize = 12.sp) })
@@ -331,7 +333,7 @@ NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 }, ic
 }
 }
 ) { padding ->
-VendiBackground(Modifier.fillMaxSize().padding(padding)) {
+Box(Modifier.fillMaxSize().padding(padding)) {
 Crossfade(
 targetState = selectedTab,
 animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
@@ -357,6 +359,7 @@ sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
 containerColor = MaterialTheme.colorScheme.surface
 ) {
 ExtraToolsSheet(prefs = prefs, roundingStep = roundingStep)
+}
 }
 }
 }
