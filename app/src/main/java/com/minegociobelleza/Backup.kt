@@ -240,6 +240,7 @@ private fun compartirCopia(context: Context, texto: String) {
 fun BackupButton() {
     val context = LocalContext.current
     var show by remember { mutableStateOf(false) }
+    var showTransfer by remember { mutableStateOf(false) }
     var late by remember { mutableStateOf(false) }
     var copia by remember { mutableStateOf<Copia?>(null) }
     var textoCifrado by remember { mutableStateOf<String?>(null) }
@@ -341,8 +342,17 @@ fun BackupButton() {
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            TextButton(
+                onClick = {
+                    show = false
+                    showTransfer = true
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Traspaso rápido (sin conexión) →") }
         }
     }
+
+    if (showTransfer) TraspasoRapidoSheet { showTransfer = false }
 
     if (pidiendoClave) PasswordDialog(
         titulo = "Contraseña de la copia",

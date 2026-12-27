@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.withTransaction
 import androidx.compose.animation.AnimatedVisibility
@@ -47,7 +48,7 @@ import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.*
 
-@Entity(tableName = "sales")
+@Entity(tableName = "sales", indices = [Index(value = ["transferUuid"], unique = true)])
 data class LocalSale(
     @PrimaryKey val id: Long,
     val client: String,
@@ -64,7 +65,8 @@ data class LocalSale(
     val viaOther: String = "",
     val vueltoCup: String = "",
     @ColumnInfo(defaultValue = "0") val wholesale: Boolean = false,
-    @ColumnInfo(defaultValue = "") val lines: String = ""
+    @ColumnInfo(defaultValue = "") val lines: String = "",
+    @ColumnInfo(defaultValue = "") val transferUuid: String = UUID.randomUUID().toString()
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

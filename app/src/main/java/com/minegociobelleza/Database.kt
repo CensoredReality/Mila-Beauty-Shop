@@ -47,6 +47,14 @@ abstract class SaleDao {
         clear()
         insertAll(merged)
     }
+
+    @Transaction
+    open suspend fun upsertByTransferUuid(incoming: List<LocalSale>) {
+        val current = all()
+        val merged = mergeTransferSales(current, incoming)
+        clear()
+        insertAll(merged)
+    }
 }
 
 internal fun mergeSalesChanges(
@@ -144,7 +152,29 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class], version = 7, exportSchema = false)
+/** Versión 7 -> 8: identificador estable por venta para traspasos entre dispositivos */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `sales` ADD COLUMN `transferUuid` TEXT NOT NULL DEFAULT ''")
+        val sales = mutableListOf<Pair<Long, String>>()
+        db.query("SELECT `id`, `dateKey`, `client`, `product` FROM `sales`").use { cursor ->
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(0)
+                val identity = "${id}|${cursor.getString(1)}|${cursor.getString(2)}|${cursor.getString(3)}"
+                sales += id to java.util.UUID.nameUUIDFromBytes(identity.toByteArray(Charsets.UTF_8)).toString()
+            }
+        }
+        sales.forEach { (id, uuid) ->
+            db.execSQL(
+                "UPDATE `sales` SET `transferUuid` = ? WHERE `id` = ?",
+                arrayOf(uuid, id)
+            )
+        }
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_sales_transferUuid` ON `sales` (`transferUuid`)")
+    }
+}
+
+@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class], version = 8, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun sales(): SaleDao
     abstract fun products(): ProductDao
@@ -158,7 +188,7 @@ abstract class AppDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "vendi.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { instance = it }
             }
     }
 }
@@ -174,6 +204,7 @@ fun salesToJson(sales: List<LocalSale>): JSONArray {
             put("otherCur", s.otherCur); put("otherAmt", s.otherAmt)
             put("viaUsd", s.viaUsd); put("viaCup", s.viaCup); put("viaOther", s.viaOther)
             put("vueltoCup", s.vueltoCup); put("wholesale", s.wholesale); put("lines", s.lines)
+            put("transferUuid", s.transferUuid)
         })
     }
     return arr
@@ -188,7 +219,12 @@ fun salesFromJson(arr: JSONArray): List<LocalSale> {
             o.getLong("id"), o.getString("client"), o.getString("product"), o.getString("amountUsd"),
             o.getString("dateKey"), o.optBoolean("isPaid", true), o.optString("paidUsd"), o.optString("paidCup"),
             o.optString("otherCur"), o.optString("otherAmt"), o.optString("viaUsd"), o.optString("viaCup"),
-            o.optString("viaOther"), o.optString("vueltoCup"), o.optBoolean("wholesale", false), o.optString("lines")))
+            o.optString("viaOther"), o.optString("vueltoCup"), o.optBoolean("wholesale", false), o.optString("lines"),
+            o.optString("transferUuid").ifBlank {
+                java.util.UUID.nameUUIDFromBytes(
+                    "${o.optLong("id")}|${o.optString("dateKey")}|${o.optString("client")}|${o.optString("product")}".toByteArray(Charsets.UTF_8)
+                ).toString()
+            }))
     }
     return list
 }

@@ -62,6 +62,7 @@ class BackupTest {
         assertEquals(1, ventas.size)
         assertEquals(3L, ventas[0].id)
         assertEquals("Shampoo", ventas[0].product)
+        assertEquals(ventas[0].transferUuid, ventasDe(JSONObject().put("sales_json", raw))[0].transferUuid)
     }
 
     @Test fun copia_vacia_no_trae_ventas() {
