@@ -321,9 +321,10 @@ fun TraspasoRapidoSheet(onDismiss: () -> Unit) {
                                     cargando = true
                                     runCatching {
                                         val (texto, _) = exportarTraspaso(context, scopeSel, clave)
+                                        dividirEnChunks(texto)
                                         qrTextoEnviar = texto
                                         mostrarQrEnviar = true
-                                    }.onFailure { error = it.message ?: "Error al generar" }
+                                    }.onFailure { error = it.message ?: "Error al generar el QR" }
                                     cargando = false
                                 }
                             }

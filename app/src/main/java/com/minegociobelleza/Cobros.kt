@@ -73,32 +73,23 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     val products by AppDatabase.get(ctx0).products().observeAll().collectAsState(initial = emptyList())
     var lineasJson by remember { mutableStateOf(existing?.lines ?: "") }
     var catalogAmountsLocked by remember { mutableStateOf(existing?.lines?.isNotBlank() == true) }
-    var cestaLista by remember { mutableStateOf(false) }
-    LaunchedEffect(existing?.id) {
-        CestaVenta.limpiar()
-        cestaLista = false
-    }
+    var cestaLista by remember(existing?.id) { mutableStateOf(false) }
     LaunchedEffect(existing?.id, products) {
-        if (existing != null && !cestaLista && products.isNotEmpty()) {
-            parseLineas(existing.lines).forEach { l ->
-                val p = products.firstOrNull { it.name.trim().equals(l.nombre.trim(), ignoreCase = true) } ?: return@forEach
-                CestaVenta.cart[p.id] = l.cant
-                if (l.especial) {
-                    if (l.usd.isNotBlank() && l.usd != "0") CestaVenta.especialUsd[p.id] = l.usd
-                    if (l.cup.isNotBlank() && l.cup != "0") CestaVenta.especialCup[p.id] = l.cup
-                }
+        if (!cestaLista) {
+            CestaVenta.limpiar()
+            if (existing == null || existing.lines.isBlank() || products.isNotEmpty()) {
+                if (existing != null) CestaVenta.cargar(parseLineas(existing.lines), products)
+                cestaLista = true
             }
-            cestaLista = true
         }
-        if (existing == null) cestaLista = true
     }
-    DisposableEffect(Unit) { onDispose { CestaVenta.limpiar() } }
+    DisposableEffect(existing?.id) { onDispose { CestaVenta.limpiar() } }
     var wholesale by remember { mutableStateOf(existing?.wholesale ?: false) }
     val prefs = LocalContext.current.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
     var cur by remember { mutableStateOf(existing?.otherCur?.takeIf { it.isNotEmpty() } ?: prefs.getString("otra_nombre", "EUR") ?: "EUR") }
     var curText by remember { mutableStateOf(oldOther) }
     var curRate by remember { mutableStateOf(prefs.getString("otra_tasa", "") ?: "") }
-    var plus by remember { mutableStateOf(if (oldOther.isEmpty()) "" else if (oldUsd.isNotEmpty()) "USD" else if (oldCup.isNotEmpty()) "CUP" else "") }
+    var plus by remember { mutableStateOf(if (oldOther.isEmpty()) "" else if (oldUsd.isNotEmpty()) "USD" else if (oldCup.isNotEmpty()) "CUP" else "") } // "", "USD" o "CUP"
     val otra = mode == "Otra"
     var viaUsd by remember { mutableStateOf(existing?.viaUsd ?: "") }
     var viaCup by remember { mutableStateOf(existing?.viaCup ?: "") }
@@ -190,19 +181,16 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                         val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
                         val total = usd.add(cup.add(otherCup).divide(rate, 2, RoundingMode.HALF_UP))
                         if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
-                        val (productFinal, linesFinal) = if (CestaVenta.cart.values.any { it > 0 }) {
-                            val (n, j) = generarCesta(rate, wholesale, products)
-                            (n.ifBlank { product.trim() } to j.ifBlank { lineasJson })
-                        } else {
-                            (product.trim() to (if (lineasJson.isNotBlank()) lineasJson else (existing?.lines ?: "")))
-                        }
+                        // Si no cambian las cantidades, se respeta el equivalente del día de la venta
+                        val same = existing != null && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
+                            plain(other) == plain(num(oldOther))
                         onSave(LocalSale(
                             id = existing?.id ?: System.currentTimeMillis(),
                             client = client.trim().ifBlank { "Cliente" },
-                            product = productFinal.ifBlank { "Venta" },
+                            product = product.trim().ifBlank { "Venta" },
                             wholesale = wholesale,
-                            lines = linesFinal,
-                            amountUsd = if (existing != null && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) && plain(other) == plain(num(oldOther))) existing!!.amountUsd else total.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                            lines = lineasJson,
+                            amountUsd = if (same) existing!!.amountUsd else total.setScale(2, RoundingMode.HALF_UP).toPlainString(),
                             dateKey = existing?.dateKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
                             isPaid = existing?.isPaid ?: true,
                             paidUsd = plain(usd),
@@ -245,7 +233,11 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                         }
                     }
                 }
-                OutlinedButton(onClick = { catalogOpen = true }, enabled = cestaLista, modifier = Modifier.fillMaxWidth()) { Text("Catálogo de productos") }
+                OutlinedButton(
+                    onClick = { catalogOpen = true },
+                    enabled = cestaLista,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Catálogo de productos") }
                 if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
                     monto(usdText, "Cantidad en USD", readOnly = catalogAmountsLocked) { usdText = it }
                     pago(viaUsd) { viaUsd = it }
