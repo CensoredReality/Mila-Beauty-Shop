@@ -187,7 +187,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     LaunchedEffect(Unit) {
         when ((context as? android.app.Activity)?.intent?.getStringExtra("accion")) {
             "nueva_venta" -> showSale = true
-            "cierre" -> { selectedTab = 2; menuAction = "cierre" }
+            "cierre" -> { registrarCorte(prefs); selectedTab = 2; menuAction = "cierre" }
             "pedidos" -> { selectedTab = 2; menuAction = "pedidos" }
         }
     }
@@ -195,20 +195,23 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
     var showAjustes by remember { mutableStateOf(false) }
     var showTasa by remember { mutableStateOf(false) }
     var showMetricas by remember { mutableStateOf(false) }
+    var showTraspaso by remember { mutableStateOf(false) }
     var exitoVisible by remember { mutableStateOf(false) }
     if (showMetricas) MetricasDialog(sales) { showMetricas = false }
     if (showTasa) HistorialTasaDialog { showTasa = false }
     if (showInfo) InfoNegocioDialog { showInfo = false }
     if (showAjustes) AjustesDialog { showAjustes = false }
     fun goTo(tab: Int, action: String?) {
+        if (action == "cierre") registrarCorte(prefs)
         selectedTab = tab
         menuAction = action
         drawerScope.launch { drawerState.close() }
     }
 
     // "Atrás": primero cierra subpantallas; si no hay, vuelve a Inicio antes de salir
-    androidx.activity.compose.BackHandler(enabled = selectedTab != 0 || showSale || showExtrasSheet) {
+    androidx.activity.compose.BackHandler(enabled = selectedTab != 0 || showSale || showExtrasSheet || showTraspaso) {
         when {
+            showTraspaso -> showTraspaso = false
             showSale -> showSale = false
             showExtrasSheet -> showExtrasSheet = false
             showInfo -> showInfo = false
@@ -234,6 +237,9 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 NavigationDrawerItem(label = { Text("Exportar ventas (Excel)") }, selected = false,
                     icon = { Icon(Icons.Default.Share, null) },
                     onClick = { drawerScope.launch { drawerState.close() }; exportarVentasCsv(context, sales) })
+                NavigationDrawerItem(label = { Text("Traspaso rápido (sin conexión)") }, selected = false,
+                    icon = { Icon(Icons.Default.SwapHoriz, null) },
+                    onClick = { drawerScope.launch { drawerState.close() }; showTraspaso = true })
                 NavigationDrawerItem(label = { Text("Historial de la tasa") }, selected = false,
                     icon = { Icon(Icons.Default.Info, null) },
                     onClick = { drawerScope.launch { drawerState.close() }; showTasa = true })
@@ -315,6 +321,7 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
 
         var suggestFor by remember { mutableStateOf<LocalSale?>(null) }
         if (showSale) NuevaVenta(rate, { showSale = false }) { saveSales(listOf(it) + sales); showSale = false; suggestFor = it; exitoVisible = true }
+        if (showTraspaso) TraspasoRapido { showTraspaso = false }
         suggestFor?.let { sale -> SugerirProductos(sale) { suggestFor = null } }
 
         if (showExtrasSheet) {
