@@ -319,8 +319,7 @@ Icon(Icons.Default.Settings, contentDescription = "Ajustes")
 colors = TopAppBarDefaults.topAppBarColors(
 containerColor = Color.Transparent,
 titleContentColor = MaterialTheme.colorScheme.onSurface
-),
-tonalElevation = 0.dp
+)
 )
 },
 bottomBar = {
