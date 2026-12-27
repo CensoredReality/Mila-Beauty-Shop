@@ -1,0 +1,58 @@
+{
+  "schema_version": "2026.12.2",
+  "issuers": {
+    "BANDEC": { "name": "BANDEC", "red_code": "0699", "default_theme": "bandec_cardinal" },
+    "BPA": { "name": "BPA", "red_code": "1299", "default_theme": "bpa_classic_light" },
+    "METROPOLITANO": { "name": "Banco Metropolitano", "red_code": "9598", "default_theme": "metropolitano_lime_light" },
+    "FINCIMEX_CLASICA": { "name": "Clásica", "red_code": null, "default_theme": "clasica_incentivos_navy" },
+    "FINCIMEX_AIS": { "name": "AIS", "red_code": null, "default_theme": "ais_split_blue" }
+  },
+  "visual_themes": {
+    "bandec_cardinal": { "kind": "dark_card", "gradient": ["#4A1219", "#8E2430"], "accent": "#E6B86A", "text_primary": "#FFFFFF", "text_secondary": "#F3D6D9" },
+    "bpa_classic_light": { "kind": "light_card", "gradient": ["#F3F6F4", "#E2EAE5"], "accent": "#1B6B4A", "badge": "#C99A2E", "text_primary": "#111C17", "text_secondary": "#3A4D44" },
+    "metropolitano_lime_light": { "kind": "light_card", "gradient": ["#F4F6EE", "#E5EBD7"], "accent": "#8CC63F", "badge": "#14211B", "text_primary": "#121D17", "text_secondary": "#3E4C44" },
+    "clasica_incentivos_navy": { "kind": "dark_card", "gradient": ["#0B2A42", "#145A7A"], "accent": "#D6A84F", "secondary": "#5BC0DE", "text_primary": "#FFFFFF", "text_secondary": "#DCECF4" },
+    "ais_split_blue": { "kind": "split_card", "top_color": "#E6EAE8", "bottom_gradient": ["#163B73", "#0E254B"], "accent": "#1B4685", "top_text": "#122033", "bottom_text": "#FFFFFF" },
+    "bandec_tropical_aqua": { "kind": "dark_card", "gradient": ["#1A79B8", "#27B2B8"], "accent": "#F4D58D", "text_primary": "#FFFFFF", "text_secondary": "#E8FAFC" },
+    "vendi_emerald_neutral": { "kind": "dark_card", "gradient": ["#0E2920", "#174636"], "accent": "#6EE7B7", "text_primary": "#FFFFFF", "text_secondary": "#D4E8DF" }
+  },
+  "non_red_prefixes": {
+    "976004": { "issuer": "FINCIMEX_CLASICA", "qualifier": "Clásica Empresarial", "currency": "USD", "theme": "clasica_incentivos_navy" },
+    "976003": { "issuer": "FINCIMEX_CLASICA", "qualifier": "Clásica", "currency": "USD", "theme": "clasica_incentivos_navy" },
+    "9760": { "issuer": "FINCIMEX_CLASICA", "qualifier": "Clásica", "currency": "USD", "theme": "clasica_incentivos_navy" },
+    "9550": { "issuer": "FINCIMEX_AIS", "qualifier": "AIS CUP", "currency": "CUP", "theme": "ais_split_blue" },
+    "9560": { "issuer": "FINCIMEX_AIS", "qualifier": "AIS USD", "currency": "USD", "theme": "ais_split_blue" }
+  },
+  "red_network_rules": {
+    "network_prefix": "92",
+    "bank_codes_5_to_8": { "0699": "BANDEC", "1299": "BPA", "9598": "METROPOLITANO" },
+    "prefixes_4": {
+      "9200": { "currency": "CUP", "qualifier": "Cuenta en CUP", "issuers": ["BANDEC", "METROPOLITANO"], "aliases": ["cup"] },
+      "9202": { "currency": "CUP", "qualifier": "Cuenta en CUP", "issuers": [], "aliases": ["cup"] },
+      "9204": { "currency": "CUP", "qualifier": "Nómina / Ahorro", "issuers": ["BANDEC", "BPA"], "aliases": ["nomina", "ahorro"] },
+      "9205": { "currency": "CUP", "qualifier": "Ahorro", "issuers": ["BANDEC", "METROPOLITANO", "BPA"], "aliases": ["ahorro"] },
+      "9206": { "currency": "CUP", "qualifier": "Jubilación", "issuers": ["BANDEC"], "aliases": ["jubilacion"] },
+      "9210": { "currency": "CUP", "qualifier": "Colaboradores", "issuers": ["BANDEC"], "aliases": ["colaboradores"] },
+      "9211": { "currency": "CUP", "qualifier": "Colaboradores", "issuers": ["BANDEC"], "aliases": ["colaboradores"] },
+      "9212": { "currency": "CUP", "qualifier": "TCP", "issuers": ["BANDEC", "METROPOLITANO"], "aliases": ["tcp"] },
+      "9213": { "currency": "CUP", "qualifier": "TCP", "issuers": ["BANDEC"], "aliases": ["tcp"] },
+      "9216": { "currency": "CUP", "qualifier": "Subsidios", "issuers": ["BANDEC"], "aliases": ["subsidios"] },
+      "9224": { "currency": "CUP", "qualifier": "Nómina / Ahorro", "issuers": ["BANDEC", "METROPOLITANO"], "aliases": ["nomina", "ahorro"] },
+      "9225": { "currency": "USD", "qualifier": "Ahorro MLC", "issuers": ["BANDEC"], "aliases": ["mlc"] },
+      "9226": { "currency": "USD", "qualifier": "TCP / Agro MLC", "issuers": ["BANDEC"], "aliases": ["mlc", "tcp"] },
+      "9227": { "currency": "CUP", "qualifier": "Nómina / Ahorro", "issuers": ["BANDEC", "METROPOLITANO"], "aliases": ["nomina", "ahorro"] },
+      "9228": { "currency": "USD", "qualifier": "MIPYMES / Coop MLC", "issuers": ["BANDEC"], "aliases": ["mipymes", "mlc"] },
+      "9229": { "currency": "USD", "qualifier": "Entidades MLC", "issuers": ["BANDEC"], "aliases": ["mlc"] },
+      "9233": { "currency": "CUP", "qualifier": "MIPYMES / CNA", "issuers": ["BANDEC"], "aliases": ["mipymes"] },
+      "9234": { "currency": "CUP", "qualifier": "Nómina", "issuers": ["BANDEC", "METROPOLITANO"], "aliases": ["nomina"] },
+      "9235": { "currency": "USD", "qualifier": "Ahorro MLC", "issuers": ["BANDEC", "BPA"], "aliases": ["mlc"] },
+      "9237": { "currency": "CUP", "qualifier": "Agricultores", "issuers": ["BANDEC"], "aliases": ["agricultores"] },
+      "9238": { "currency": "CUP", "qualifier": "Ahorro", "issuers": ["BPA"], "aliases": ["ahorro"] },
+      "9240": { "currency": "USD", "qualifier": "Tropical Prepago", "issuers": ["BANDEC"], "aliases": ["tropical", "prepago"], "theme_override": "bandec_tropical_aqua" },
+      "9244": { "currency": "CUP", "qualifier": "Cuenta CUP", "issuers": [], "aliases": ["cup"] },
+      "9245": { "currency": "USD", "qualifier": "Cuenta MLC", "issuers": ["BPA"], "aliases": ["mlc"] },
+      "9248": { "currency": "CUP", "qualifier": "Cuenta CUP", "issuers": [], "aliases": ["cup"] },
+      "9250": { "currency": "USD", "qualifier": "MIPYMES / Coop MLC", "issuers": ["BANDEC"], "aliases": ["mipymes", "mlc"] }
+    }
+  }
+}
