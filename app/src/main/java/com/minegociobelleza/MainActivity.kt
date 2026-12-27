@@ -3,7 +3,11 @@ package com.minegociobelleza
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
@@ -246,9 +250,6 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                 NavigationDrawerItem(label = { Text("Herramientas") }, selected = false,
                     icon = { Icon(Icons.Default.Calculate, null) },
                     onClick = { drawerScope.launch { drawerState.close() }; showExtrasSheet = true })
-                NavigationDrawerItem(label = { Text("Info del negocio") }, selected = false,
-                    icon = { Icon(Icons.Default.Store, null) },
-                    onClick = { drawerScope.launch { drawerState.close() }; showInfo = true })
                 NavigationDrawerItem(label = { Text(if (darkMode) "Modo claro" else "Modo oscuro") }, selected = false,
                     icon = { Icon(if (darkMode) Icons.Default.LightMode else Icons.Default.DarkMode, null) },
                     onClick = { onToggleDarkMode() })
@@ -265,16 +266,70 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
                     }
                 },
                 title = {
+                    val tituloInteraction = remember { MutableInteractionSource() }
+                    val tituloPresionado by tituloInteraction.collectIsPressedAsState()
+                    val tituloEscalaTap = remember { Animatable(1f) }
+                    val tituloCaidaTap = remember { Animatable(0f) }
+                    var abriendoInfo by remember { mutableStateOf(false) }
+                    val tituloEscalaPress by animateFloatAsState(
+                        targetValue = if (tituloPresionado) 0.94f else 1f,
+                        animationSpec = tween(VendiMotion.PRESS_MS, easing = VendiMotion.easing),
+                        label = "tituloEscalaPress"
+                    )
+                    val tituloCaidaPress by animateFloatAsState(
+                        targetValue = if (tituloPresionado) 2f else 0f,
+                        animationSpec = tween(VendiMotion.PRESS_MS, easing = VendiMotion.easing),
+                        label = "tituloCaidaPress"
+                    )
+                    val tituloAlpha by animateFloatAsState(
+                        targetValue = if (tituloPresionado) 0.8f else 1f,
+                        animationSpec = tween(VendiMotion.PRESS_MS, easing = VendiMotion.easing),
+                        label = "tituloAlpha"
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_logo),
                             contentDescription = "Logo",
                             modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))
                         )
-                        Text("Mi Negocio", fontWeight = FontWeight.Bold)
+                        Box(
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    val s = minOf(tituloEscalaPress, tituloEscalaTap.value)
+                                    scaleX = s
+                                    scaleY = s
+                                    translationY = maxOf(tituloCaidaPress, tituloCaidaTap.value).dp.toPx()
+                                    alpha = tituloAlpha
+                                }
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(
+                                    interactionSource = tituloInteraction,
+                                    indication = null,
+                                    onClickLabel = "Abrir Info del negocio"
+                                ) {
+                                    if (!abriendoInfo) {
+                                        abriendoInfo = true
+                                        scope.launch {
+                                            try {
+                                                launch { tituloEscalaTap.animateTo(0.92f, tween(80, easing = FastOutSlowInEasing)) }
+                                                tituloCaidaTap.animateTo(3f, tween(80, easing = FastOutSlowInEasing))
+                                                showInfo = true
+                                                launch { tituloEscalaTap.animateTo(1f, tween(VendiMotion.FAST_MS, easing = FastOutSlowInEasing)) }
+                                                tituloCaidaTap.animateTo(0f, tween(VendiMotion.FAST_MS, easing = FastOutSlowInEasing))
+                                            } finally {
+                                                abriendoInfo = false
+                                            }
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Text("Mi Negocio", fontWeight = FontWeight.Bold)
+                        }
                     }
                 },
                 actions = {
