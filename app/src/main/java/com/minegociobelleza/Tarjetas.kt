@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.minegociobelleza
 
@@ -148,6 +148,29 @@ private fun share(c: Context, t: Tarjeta) = runCatching {
     c.startActivity(Intent.createChooser(send, "Enviar datos"))
 }.onFailure { Toast.makeText(c, "No se pudo compartir", Toast.LENGTH_SHORT).show() }
 
+fun themeLabel(id: String): String = when (id) {
+    "bandec_cardinal" -> "BANDEC clásico"
+    "bpa_classic_light" -> "BPA claro"
+    "metropolitano_lime_light" -> "Metropolitano"
+    "clasica_incentivos_navy" -> "Clásica"
+    "ais_split_blue" -> "AIS bicolor"
+    "bandec_tropical_aqua" -> "BANDEC tropical"
+    "vendi_emerald_neutral" -> "Neutral"
+    else -> id
+}
+
+fun swatchBrush(theme: VisualTheme): Brush =
+    if (theme.kind == "split_card") {
+        Brush.verticalGradient(
+            listOf(
+                theme.color(theme.topColor),
+                theme.color(theme.bottomGradient.firstOrNull() ?: "#163B73")
+            )
+        )
+    } else {
+        Brush.linearGradient(theme.gradient.map { theme.color(it) })
+    }
+
 @Composable
 fun TarjetasTab() {
     val c = LocalContext.current
@@ -158,7 +181,7 @@ fun TarjetasTab() {
     var edit by remember { mutableStateOf<Tarjeta?>(null) }
     fun save(l: List<Tarjeta>) { cards = l; store(prefs, l) }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Button(
                 onClick = { edit = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "") },
@@ -212,6 +235,7 @@ fun TarjetasTab() {
                 ?: Toast.makeText(c, "No se pudo leer la imagen", Toast.LENGTH_SHORT).show()
         }
         val valida = t.name.isNotBlank()
+        val autoCls = remember(t.number, t.name) { classifyCard(catalog, t.number, t.name) }
 
         // Auto-clasificacion (si no hay override manual)
         LaunchedEffect(t.number, t.name) {
@@ -302,22 +326,68 @@ fun TarjetasTab() {
             }
 
             // Selector de estilo visual
-            Text("Estilo visual", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(
-                    selected = !t.userOverrodeStyle,
-                    onClick = { t = t.copy(userOverrodeStyle = false) },
-                    label = { Text("Automático") }
-                )
-            }
-            LazyColumn(Modifier.heightIn(max = 120.dp)) {
-                items(catalog.themes.values.toList()) { th ->
-                    FilterChip(
-                        selected = t.userOverrodeStyle && t.themeId == th.id,
-                        onClick = { t = t.copy(themeId = th.id, userOverrodeStyle = true) },
-                        label = { Text(th.id) },
-                        modifier = Modifier.padding(2.dp)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Estilo visual", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(
+                        "Automático: ${themeLabel(autoCls.themeId)}",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Opcion automatica
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable { t = t.copy(userOverrodeStyle = false) }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp, 34.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(swatchBrush(catalog.themes.getOrElse(autoCls.themeId) { catalog.themes["vendi_emerald_neutral"]!! }))
+                                    .border(
+                                        width = if (!t.userOverrodeStyle) 2.dp else 1.dp,
+                                        color = if (!t.userOverrodeStyle) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.25f),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!t.userOverrodeStyle) Text("✓", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                            Text("Automático", fontSize = 10.sp, maxLines = 1)
+                        }
+                        catalog.themes.values.forEach { th ->
+                            val selected = t.userOverrodeStyle && t.themeId == th.id
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.clickable { t = t.copy(themeId = th.id, userOverrodeStyle = true) }
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp, 34.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(swatchBrush(th))
+                                        .border(
+                                            width = if (selected) 2.dp else 1.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.25f),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) Text("✓", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                                Text(themeLabel(th.id), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
                 }
             }
 
