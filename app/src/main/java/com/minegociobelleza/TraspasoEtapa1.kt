@@ -199,5 +199,6 @@ internal fun Etapa1Traspaso(
         modifier = Modifier.fillMaxWidth()
       )
     }
+    Spacer(Modifier.height(100.dp))
   }
 }
