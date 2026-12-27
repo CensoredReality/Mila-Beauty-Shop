@@ -35,8 +35,8 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
         for (y in 0 until side) {
             for (x in 0 until side) {
                 val v = rnd.nextInt(256)
-                val alpha = if (dark) (v * 0.05f).toInt().coerceIn(0, 12)
-                else (v * 0.04f).toInt().coerceIn(0, 10)
+                val alpha = if (dark) (v * 0.07f).toInt().coerceIn(0, 18)
+                else (v * 0.06f).toInt().coerceIn(0, 14)
                 val rgb = if (dark) 255 else 0
                 bmp.setPixel(x, y, android.graphics.Color.argb(alpha, rgb, rgb, rgb))
             }
@@ -55,49 +55,59 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
             if (dark) {
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF060B08), Color(0xFF080F0C))
+                        colors = listOf(Color(0xFF050A07), Color(0xFF0B1611))
                     )
                 )
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF0E3222).copy(alpha = 0.18f),
+                            Color(0xFF123F2B).copy(alpha = 0.45f),
                             Color.Transparent
                         ),
-                        center = Offset(w / 2f, h * 0.16f),
-                        radius = w * 0.72f
+                        center = Offset(w / 2f, h * 0.18f),
+                        radius = w * 0.78f
+                    )
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFD49B35).copy(alpha = 0.10f),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.78f, h * 0.08f),
+                        radius = w * 0.45f
                     )
                 )
             } else {
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFFF4F8F5), Color(0xFFF8FAF7))
+                        colors = listOf(Color(0xFFF0F6F2), Color(0xFFF9FBF8))
                     )
                 )
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFFE4EFEA).copy(alpha = 0.12f),
+                            Color(0xFFDCEAE3).copy(alpha = 0.42f),
                             Color.Transparent
                         ),
-                        center = Offset(w / 2f, h * 0.12f),
-                        radius = w * 0.82f
+                        center = Offset(w / 2f, h * 0.14f),
+                        radius = w * 0.85f
                     )
                 )
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFFFAF3DC).copy(alpha = 0.08f),
+                            Color(0xFFFAF0D6).copy(alpha = 0.22f),
                             Color.Transparent
                         ),
-                        center = Offset(w * 0.72f, h * 0.06f),
+                        center = Offset(w * 0.74f, h * 0.07f),
                         radius = w * 0.5f
                     )
                 )
             }
 
-            val strokeColorBase = if (dark) Color(0xFF144933) else Color(0xFFDFE8E2)
-            val lineCount = 7
+            val strokeColorBase = if (dark) Color(0xFF1A5A3F) else Color(0xFFC9D9D1)
+            val lineCount = 8
             val stroke = Stroke(
                 width = 1.dp.toPx(),
                 pathEffect = cornerEffect,
@@ -106,13 +116,13 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
             )
             for (i in 0 until lineCount) {
                 val path = Path()
-                val startY = h * (0.10f + i * 0.11f)
+                val startY = h * (0.08f + i * 0.10f)
                 path.moveTo(-w * 0.1f, startY)
                 var x = -w * 0.1f
                 var y = startY
                 val segments = 5
                 for (s in 0 until segments) {
-                    val amp = (28f + i * 6f) * (if (s % 2 == 0) 1f else -1f)
+                    val amp = (32f + i * 7f) * (if (s % 2 == 0) 1f else -1f)
                     val cx1 = x + w * 0.12f
                     val cy1 = y + amp
                     val cx2 = x + w * 0.24f
@@ -124,9 +134,9 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
                     y = ny
                 }
                 val alpha = if (dark) {
-                    (0.02f + i * 0.0025f).coerceAtMost(0.04f)
+                    (0.06f + i * 0.008f).coerceAtMost(0.14f)
                 } else {
-                    (0.03f + i * 0.0025f).coerceAtMost(0.05f)
+                    (0.08f + i * 0.008f).coerceAtMost(0.18f)
                 }
                 drawPath(path, strokeColorBase.copy(alpha = alpha), style = stroke)
             }
@@ -136,10 +146,10 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
                     moveTo(-w * 0.1f, h * 0.42f)
                     cubicTo(w * 0.2f, h * 0.36f, w * 0.55f, h * 0.48f, w * 1.1f, h * 0.40f)
                 }
-                drawPath(amberPath, Color(0xFFD49B35).copy(alpha = 0.02f), style = stroke)
+                drawPath(amberPath, Color(0xFFD49B35).copy(alpha = 0.06f), style = stroke)
             }
 
-            drawRect(brush = noiseBrush, alpha = if (dark) 0.22f else 0.18f)
+            drawRect(brush = noiseBrush, alpha = if (dark) 0.34f else 0.28f)
         }
     ) {
         content()
