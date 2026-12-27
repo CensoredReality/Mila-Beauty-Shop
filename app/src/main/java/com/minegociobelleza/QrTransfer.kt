@@ -1,1 +1,1 @@
-PLACEHOLDER
+package com.minegociobelleza
