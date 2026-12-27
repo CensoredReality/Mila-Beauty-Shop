@@ -55,6 +55,7 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+@Composable
 private fun OpcionRespaldo(
 icono: ImageVector,
 titulo: String,
