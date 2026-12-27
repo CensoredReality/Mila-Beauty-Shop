@@ -41,3 +41,46 @@ fun generarQrBitmap(texto: String, size: Int = 512): Bitmap {
     }
     return bitmap
 }
+
+private const val QR_CHUNK_SIZE = 1200
+
+private fun dividirEnChunks(texto: String): List<String> {
+    val bytes = texto.toByteArray(Charsets.UTF_8)
+    val total = (bytes.size + QR_CHUNK_SIZE - 1) / QR_CHUNK_SIZE
+    val chunks = mutableListOf<String>()
+    for (i in 0 until total) {
+        val start = i * QR_CHUNK_SIZE
+        val end = minOf(start + QR_CHUNK_SIZE, bytes.size)
+        val chunk = bytes.copyOfRange(start, end)
+        val b64 = android.util.Base64.encodeToString(chunk, android.util.Base64.NO_WRAP)
+        chunks.add("VENDI:$i:$total:$b64")
+    }
+    return chunks
+}
+
+@Composable
+fun QrEmisorSheet(texto: String, onDismiss: () -> Unit) {
+    val chunks = remember { dividirEnChunks(texto) }
+    var index by remember { mutableStateOf(0) }
+
+    LaunchedEffect(chunks) {
+        while (true) {
+            delay(1500)
+            index = (index + 1) % chunks.size
+        }
+    }
+
+    VendiSheet(title = "Enviar por QR", onDismiss = onDismiss) {
+        Text("Muestra estos QR al receptor.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Text("QR ${index + 1} de ${chunks.size}", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Image(
+                bitmap = generarQrBitmap(chunks[index]).asImageBitmap(),
+                contentDescription = "QR",
+                modifier = Modifier.size(280.dp)
+            )
+        }
+    }
+}
