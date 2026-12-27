@@ -231,7 +231,7 @@ onClick = { onToggleDarkMode() })
 }
 ) {
 Scaffold(
-containerColor = MaterialTheme.colorScheme.background,
+containerColor = Color.Transparent,
 topBar = {
 TopAppBar(
 navigationIcon = {
@@ -331,7 +331,7 @@ NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 }, ic
 }
 }
 ) { padding ->
-Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+VendiBackground(Modifier.fillMaxSize().padding(padding)) {
 Crossfade(
 targetState = selectedTab,
 animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
