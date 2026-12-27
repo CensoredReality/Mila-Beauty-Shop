@@ -224,7 +224,7 @@ fun TraspasoRapido(onClose: () -> Unit) {
    try {
     val p = crearPaqueteTraspaso(context, alcance)
     if (p.sales.isEmpty() && p.products.isEmpty() && p.pedidos.isEmpty()) {
-     error = "No hay ventas en el alcance elegido"
+     error = "No hay ventas, catálogo ni pedidos para enviar"
      trabajando = false
      return@launch
     }
@@ -365,8 +365,9 @@ fun TraspasoRapido(onClose: () -> Unit) {
    else error = "No se pudo reemplazar. Se restauraron tus datos anteriores."
   }
  }
+ val errorActual = error
  val estadoTexto = when {
-  error != null && etapa == 1 -> error!!
+  errorActual != null && etapa == 1 -> errorActual
   esperando -> if (rol == RolTraspaso.ENVIAR) "Esperando conexión del otro teléfono…" else "Conectando con el otro teléfono…"
   buscando -> "Buscando dispositivos cercanos…"
   dispositivos.isNotEmpty() -> "Elige un dispositivo"
@@ -399,12 +400,12 @@ fun TraspasoRapido(onClose: () -> Unit) {
     when (etapa) {
      1 -> Etapa1Traspaso(
       rol = rol,
-      onRol = { if (!esperando && !buscando) { rol = it; error = null; qr = null } },
+      onRol = { if (!esperando && !buscando && !trabajando) { rol = it; error = null; qr = null } },
       alcance = alcance,
-      onAlcance = { if (!esperando && !buscando) alcance = it },
+      onAlcance = { if (!esperando && !buscando && !trabajando) alcance = it },
       ventasDetectadas = ventasDetectadas,
       metodo = metodo,
-      onMetodo = { if (!esperando && !buscando) { metodo = it; error = null; qr = null } },
+      onMetodo = { if (!esperando && !buscando && !trabajando) { metodo = it; error = null; qr = null } },
       codigo = codigo,
       onCopiar = {
        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

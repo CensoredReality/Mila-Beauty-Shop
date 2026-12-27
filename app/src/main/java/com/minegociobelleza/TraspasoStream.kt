@@ -1,6 +1,9 @@
 package com.minegociobelleza
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -56,7 +59,7 @@ internal suspend fun recibirBytes(
     var ultimoError: Exception? = null
     // El emisor puede tardar en abrir el puerto luego de crear el grupo: reintentar hasta 20 s
     val limite = System.currentTimeMillis() + 20_000L
-    while (System.currentTimeMillis() < limite) {
+    while (System.currentTimeMillis() < limite && currentCoroutineContext().isActive) {
         try {
             val s = Socket()
             s.soTimeout = 30000
@@ -65,7 +68,7 @@ internal suspend fun recibirBytes(
             break
         } catch (e: Exception) {
             ultimoError = e
-            Thread.sleep(350)
+            delay(350)
         }
     }
     val client = socket ?: throw IllegalStateException(

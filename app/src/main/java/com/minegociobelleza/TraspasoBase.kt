@@ -102,7 +102,13 @@ internal fun resumenPaqueteTraspaso(p: PaqueteTraspaso): String = buildList {
 internal fun textoUnionTraspaso(res: ResultadoTraspaso): String {
   if (res.vacio) return "No había nada nuevo que unir en lo elegido."
   val partes = mutableListOf<String>()
-  if (res.ventas > 0) partes.add("${res.ventas} ${if (res.ventas == 1) "venta" else "ventas"}")
+  if (res.ventas > 0) {
+    val act = if (res.ventasActualizadas == 0) "" else
+      " (${res.ventasActualizadas} ${if (res.ventasActualizadas == 1) "actualizada" else "actualizadas"})"
+    partes.add("${res.ventas} ${if (res.ventas == 1) "venta nueva" else "ventas nuevas"}$act")
+  } else if (res.ventasActualizadas > 0) {
+    partes.add("${res.ventasActualizadas} ${if (res.ventasActualizadas == 1) "venta actualizada" else "ventas actualizadas"}")
+  }
   if (res.productos > 0) {
     val extra = if (res.categorias.isEmpty()) "" else
       " (${res.categorias.size} ${if (res.categorias.size == 1) "categoría nueva" else "categorías nuevas"})"

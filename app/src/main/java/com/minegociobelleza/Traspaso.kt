@@ -90,9 +90,10 @@ data class ResultadoTraspaso(
   val ventas: Int = 0,
   val productos: Int = 0,
   val categorias: List<String> = emptyList(),
-  val pedidos: Int = 0
+  val pedidos: Int = 0,
+  val ventasActualizadas: Int = 0
 ) {
-  val vacio: Boolean get() = ventas == 0 && productos == 0 && pedidos == 0
+  val vacio: Boolean get() = ventas == 0 && ventasActualizadas == 0 && productos == 0 && pedidos == 0
 }
 fun hoyKey(fecha: Date = Date()): String =
   SimpleDateFormat("yyyy-MM-dd", Locale.US).format(fecha)
@@ -128,6 +129,7 @@ fun productosFaltantes(products: List<Product>, actuales: List<Product>): List<P
   return products
     .filter { it.id !in ids && claveProducto(it) !in claves }
     .distinctBy { claveProducto(it) }
+    .distinctBy { it.id }
 }
 private fun claveProducto(p: Product): String =
   p.category.trim().lowercase(Locale.ROOT) + "|" + p.name.trim().lowercase(Locale.ROOT)
@@ -304,9 +306,13 @@ suspend fun unirPaqueteEnCaja(
 ): ResultadoTraspaso = withContext(Dispatchers.IO) {
   val db = AppDatabase.get(context)
   var ventas = 0
+  var ventasActualizadas = 0
   if (incluyeVentas(seleccion) && paquete.sales.isNotEmpty()) {
+    val idsActuales = db.sales().all().map { it.id }.toSet()
+    val unicas = paquete.sales.distinctBy { it.id }
+    ventas = unicas.count { it.id !in idsActuales }
+    ventasActualizadas = unicas.size - ventas
     db.sales().insertAll(paquete.sales)
-    ventas = paquete.sales.size
   }
   var productos = 0
   var categorias = emptyList<String>()
@@ -329,7 +335,13 @@ suspend fun unirPaqueteEnCaja(
     }
   }
   VentasWidget.actualizar(context)
-  ResultadoTraspaso(ventas = ventas, productos = productos, categorias = categorias, pedidos = pedidos)
+  ResultadoTraspaso(
+    ventas = ventas,
+    productos = productos,
+    categorias = categorias,
+    pedidos = pedidos,
+    ventasActualizadas = ventasActualizadas
+  )
 }
 /**
 * Reemplaza en el teléfono actual lo elegido (ventas, catálogo y/o pedidos) por lo del paquete.
@@ -359,9 +371,9 @@ suspend fun reemplazarCajaConPaquete(
     VentasWidget.actualizar(context)
     true
   } catch (e: Exception) {
-    runCatching { db.sales().replaceAll(actuales) }
-    runCatching { db.products().replaceAll(actualesProductos) }
-    runCatching { db.pedidos().replaceAll(actualesPedidos) }
+    if (incluyeVentas(seleccion)) runCatching { db.sales().replaceAll(actuales) }
+    if (incluyeCatalogo(seleccion)) runCatching { db.products().replaceAll(actualesProductos) }
+    if (incluyePedidos(seleccion)) runCatching { db.pedidos().replaceAll(actualesPedidos) }
     false
   }
 }

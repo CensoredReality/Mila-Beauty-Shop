@@ -155,4 +155,28 @@ class TraspasoTest {
     assertFalse(a == b)
     assertEquals(64, a.length)
   }
+  @Test fun productos_faltantes_no_repite_ids() {
+    val entrantes = listOf(
+      producto(7, "Uñas", "Esmalte A"),
+      producto(7, "Uñas", "Esmalte B")
+    )
+    val faltan = productosFaltantes(entrantes, emptyList())
+    assertEquals(1, faltan.size)
+    assertEquals("Esmalte A", faltan[0].name)
+  }
+  @Test fun texto_union_distingue_nuevas_y_actualizadas() {
+    assertEquals("No había nada nuevo que unir en lo elegido.", textoUnionTraspaso(ResultadoTraspaso()))
+    assertEquals(
+      "Se unió: 1 venta nueva (2 actualizadas).",
+      textoUnionTraspaso(ResultadoTraspaso(ventas = 1, ventasActualizadas = 2))
+    )
+    assertEquals(
+      "Se unió: 2 ventas actualizadas.",
+      textoUnionTraspaso(ResultadoTraspaso(ventasActualizadas = 2))
+    )
+    assertEquals(
+      "Se unió: 2 productos de catálogo (1 categoría nueva), 1 pedido.",
+      textoUnionTraspaso(ResultadoTraspaso(productos = 2, categorias = listOf("Skincare"), pedidos = 1))
+    )
+  }
 }

@@ -235,7 +235,7 @@ internal fun Etapa3Traspaso(
     }
     error?.let { msg -> Text(msg, fontSize = 12.sp, color = ErrorT) }
     Text(
-      "Unir aplica solo lo elegido: en ventas añade las nuevas y actualiza las que ya existen por su UUID; " +
+      "Unir aplica solo lo elegido: en ventas añade las nuevas y actualiza las que ya existen por su identificador; " +
         "en catálogo suma los productos y categorías que no tienes; en pedidos suma los que faltan. " +
         "Nada de lo tuyo se borra.\n\n" +
         "Reemplazar guarda antes un respaldo de tus ventas, catálogo y pedidos, y después cambia por lo del paquete " +
