@@ -177,7 +177,6 @@ internal fun Etapa1Traspaso(
         }
       }
     }
-    error?.let { msg -> Text(msg, fontSize = 12.sp, color = ErrorT) }
     Spacer(Modifier.height(2.dp))
     if (esperando || buscando) {
       OutlinedButton(

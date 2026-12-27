@@ -214,10 +214,6 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
             showTraspaso -> showTraspaso = false
             showSale -> showSale = false
             showExtrasSheet -> showExtrasSheet = false
-            showInfo -> showInfo = false
-            showAjustes -> showAjustes = false
-            showTasa -> showTasa = false
-            showMetricas -> showMetricas = false
             else -> selectedTab = 0
         }
     }
