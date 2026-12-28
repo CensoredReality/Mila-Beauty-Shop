@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -332,7 +333,16 @@ NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 }, ic
 }
 }
 ) { padding ->
-Box(Modifier.fillMaxSize().padding(padding)) {
+val layoutDir = LocalLayoutDirection.current
+Box(
+Modifier
+.fillMaxSize()
+.padding(
+start = padding.calculateStartPadding(layoutDir),
+top = padding.calculateTopPadding(),
+end = padding.calculateEndPadding(layoutDir)
+)
+) {
 Crossfade(
 targetState = selectedTab,
 animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),

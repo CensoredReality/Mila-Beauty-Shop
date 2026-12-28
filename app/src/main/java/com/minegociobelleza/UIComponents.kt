@@ -51,9 +51,22 @@ import kotlinx.coroutines.launch
 object VendiScroll {
     /** Difuminado corto, pegado al borde de la pantalla */
     val FadeHeight: Dp = 14.dp
-    /** Margen del contenido para que el scroll llegue casi al marco */
+    /** Margen superior del contenido */
     val ContentPadding: Dp = 8.dp
+    /** Alto de la barra de navegación de abajo */
+    val BottomBarSpace: Dp = 80.dp
+    /** Difuminado extra que se sumerge por detrás de la barra de abajo */
+    val BottomFadeExtra: Dp = 24.dp
 }
+
+/**
+ * Espacio que ocupa la barra de navegación de abajo (barra + área del sistema).
+ * Las listas usan esta medida como margen y como difuminado inferior, así el
+ * contenido pasa por detrás de los botones y se desvanece ahí.
+ */
+@Composable
+fun vendiBottomSpace(): Dp =
+    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + VendiScroll.BottomBarSpace
 
 /**
  * Difumina el contenido al llegar a los bordes superior e inferior del área de scroll.

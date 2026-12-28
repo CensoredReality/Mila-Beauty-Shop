@@ -40,6 +40,7 @@ import java.util.*
 @Composable
 fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -> Unit) {
     val context = LocalContext.current
+    val bottomSpace = vendiBottomSpace()
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Cobrar") }
     var selectedCal by remember {
@@ -219,8 +220,8 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
             }
         } else {
                         LazyColumn(
-                modifier = Modifier.fillMaxWidth().vendiEdgeFade(),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = VendiScroll.ContentPadding),
+                modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
+                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(reminders, key = { it.id }) { item ->
                     VendiCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
