@@ -244,7 +244,11 @@ fun ToolsTab(
     var mode by remember { mutableIntStateOf(0) } // 0 = Conversor, 1 = Cobro mixto, 2 = Precio
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .vendiEdgeFade()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = VendiScroll.FadeHeight),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SegmentedPillBar(

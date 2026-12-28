@@ -434,13 +434,24 @@ fun AmountText(
 }
 
 /**
- * Fade progresivo en los bordes superior e inferior del área de scroll.
- * Se dibuja encima del contenido sin bloquear toques.
+ * Medidas comunes del fade de bordes. El colchón de contenido evita que el primer
+ * y el último elemento queden tapados por el degradado cuando el scroll está en reposo.
+ */
+object VendiScroll {
+    /** Altura del degradado en cada extremo (superior e inferior) */
+    val FadeHeight: Dp = 32.dp
+}
+
+/**
+ * Fade progresivo y simétrico en los bordes superior e inferior del área de scroll.
+ * Va del color de fondo del tema activo a transparente en cada extremo.
+ * Solo dibuja: no tiene clickable ni pointerInput, así que no bloquea botones ni gestos.
+ * Los dos extremos se ajustan por separado si una pantalla lo necesita.
  */
 @Composable
 fun Modifier.vendiEdgeFade(
-    topFadeHeight: Dp = 32.dp,
-    bottomFadeHeight: Dp = 32.dp
+    topFadeHeight: Dp = VendiScroll.FadeHeight,
+    bottomFadeHeight: Dp = VendiScroll.FadeHeight
 ): Modifier {
     val bg = MaterialTheme.colorScheme.background
     val density = LocalDensity.current

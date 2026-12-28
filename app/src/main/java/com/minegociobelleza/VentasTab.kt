@@ -200,7 +200,11 @@ fun VentasTab(
                 Text("Aún no hay ventas anotadas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else if (viewMode == 0) {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().vendiEdgeFade(),
+                contentPadding = PaddingValues(top = VendiScroll.FadeHeight, bottom = VendiScroll.FadeHeight),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 groupedByDay.forEach { (dateKey, daySales) ->
                     item(key = dateKey) {
                         val isExpanded = expandedDay == dateKey
@@ -290,7 +294,11 @@ fun VentasTab(
                 }
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().vendiEdgeFade(),
+                contentPadding = PaddingValues(top = VendiScroll.FadeHeight, bottom = VendiScroll.FadeHeight),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 item {
                     val mayoristas = sales.count { it.wholesale }
                     if (sales.isNotEmpty()) Text(

@@ -62,7 +62,11 @@ fun HomeTab(
     val weekTotalUsd = weekSales.fold(BigDecimal.ZERO) { acc, s -> acc.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
     val weekCount = weekSales.size
 
-    LazyColumn(modifier = Modifier.fillMaxSize().vendiEdgeFade(), contentPadding = PaddingValues(horizontal = 12.dp, top = 32.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().vendiEdgeFade(),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = VendiScroll.FadeHeight, bottom = VendiScroll.FadeHeight),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         item { Cabecera(now, sales.filter { it.dateKey == todayKey }) }
         item {
             VendiCard(
