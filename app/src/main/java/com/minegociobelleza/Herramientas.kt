@@ -243,17 +243,13 @@ fun ToolsTab(
 ) {
     var mode by remember { mutableIntStateOf(0) } // 0 = Conversor, 1 = Cobro mixto, 2 = Precio
     val bottomSpace = vendiBottomSpace()
-    val topSpace = vendiTopSpace()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .vendiEdgeFade(
-                topFadeHeight = topSpace + VendiScroll.TopFadeExtra,
-                bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra
-            )
+            .vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra)
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = topSpace, bottom = bottomSpace),
+            .padding(start = 16.dp, end = 16.dp, top = VendiScroll.ContentPadding, bottom = bottomSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SegmentedPillBar(

@@ -346,15 +346,21 @@ Crossfade(
 targetState = selectedTab,
 animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
 label = "tabContent"
-) { tab ->
-when (tab) {
-0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
+            ) { tab ->
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = if (tab == 0) 0.dp else padding.calculateTopPadding())
+                ) {
+                when (tab) {
+                    0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
 1 -> ToolsTab(rate, roundingStep, ::updateRounding)
 2 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
 3 -> RemindersTab(reminders, ::saveReminders)
-4 -> TarjetasTab()
-}
-}
+                    4 -> TarjetasTab()
+                }
+                }
+            }
 }
 var suggestFor by remember { mutableStateOf<LocalSale?>(null) }
 if (showSale) NuevaVenta(rate, { showSale = false }) { saveSales(listOf(it) + sales); showSale = false; suggestFor = it; exitoVisible = true }
