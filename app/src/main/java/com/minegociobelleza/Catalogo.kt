@@ -2,9 +2,13 @@ package com.minegociobelleza
 
 import org.json.JSONObject
 import org.json.JSONArray
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.foundation.rememberScrollState
@@ -13,7 +17,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Remove
@@ -95,37 +103,69 @@ fun CatalogoDialog(onClose: () -> Unit) {
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.fillMaxSize().padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text("Catálogo", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                     TextButton(onClose) { Text("Cerrar") }
                 }
                 Button(
                     onClick = { editing = Product(System.currentTimeMillis(), "", "", "", "") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                 ) { Text("+ Agregar producto") }
-                TextButton(onClick = { showReorder = true }, modifier = Modifier.fillMaxWidth()) { Text("Ordenar categorías") }
-                Spacer(Modifier.height(8.dp))
-                if (products.isEmpty()) {
-                    Text("Aún no hay productos. Con el catálogo, una venta se anota con un toque.")
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        query, { query = it },
+                        label = { Text("Buscar producto") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledTonalIconButton(
+                        onClick = { showReorder = true },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.size(56.dp)
+                    ) {
+                        Icon(Icons.Default.SwapVert, contentDescription = "Ordenar categorías")
+                    }
                 }
-                OutlinedTextField(query, { query = it }, label = { Text("Buscar producto") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    val grouped = groups(filtered(products, query))
-                    orderedCategories(prefs, grouped.keys.toList()).forEach { category ->
+                Spacer(Modifier.height(12.dp))
+                if (products.isEmpty()) {
+                    Text("Aún no hay productos. Con el catálogo, una venta se anota con un toque.",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val grouped = groups(filtered(products, query))
+                val categorias = orderedCategories(prefs, grouped.keys.toList())
+                if (products.isNotEmpty() && grouped.isEmpty()) {
+                    Text("Ningún producto coincide con la búsqueda.",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categorias.forEach { category ->
                         val list = grouped[category] ?: return@forEach
-                        Text("$category (${list.size})", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.fillMaxWidth().clickable { open = if (open == category) null else category }.padding(top = 12.dp, bottom = 4.dp))
-                        if (query.isNotBlank() || open == category) list.forEach { p ->
-                            Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                                Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                                        Text(p.name, fontWeight = FontWeight.SemiBold)
-                                        Text(priceLine(p), fontSize = 13.sp)
-                                    }
-                                    IconButton({ editing = p }) { Icon(Icons.Default.Edit, "Editar ${p.name}") }
-                                    IconButton({ deleting = p }) { Icon(Icons.Default.Delete, "Borrar ${p.name}") }
-                                }
+                        val abierta = query.isNotBlank() || open == category
+                        item(key = "categoria|$category", contentType = "categoria") {
+                            CategoriaRow(
+                                nombre = category,
+                                cantidad = list.size,
+                                abierta = abierta,
+                                onToggle = { open = if (open == category) null else category }
+                            )
+                        }
+                        if (abierta) {
+                            lazyItems(list, key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
+                                ProductoRow(
+                                    producto = p,
+                                    onEdit = { editing = p },
+                                    onDelete = { deleting = p }
+                                )
                             }
                         }
                     }
@@ -196,6 +236,100 @@ fun CatalogoDialog(onClose: () -> Unit) {
             },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
         )
+    }
+}
+
+/**
+ * Fila de categoría del catálogo: icono en un contenedor suave, el nombre tal cual
+ * está guardado (una línea, con puntos suspensivos) y una píldora con el número de
+ * productos. Solo dibujo: sin sombras ni animaciones por ítem.
+ */
+@Composable
+private fun CategoriaRow(
+    nombre: String,
+    cantidad: Int,
+    abierta: Boolean,
+    onToggle: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onToggle),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Category,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = nombre,
+                modifier = Modifier.weight(1f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            ) {
+                Text(
+                    text = "$cantidad",
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                )
+            }
+            Icon(
+                if (abierta) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = if (abierta) "Contraer $nombre" else "Desplegar $nombre",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+/** Fila de producto dentro de una categoría abierta */
+@Composable
+private fun ProductoRow(
+    producto: Product,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                Text(producto.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(priceLine(producto), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onEdit) { Icon(Icons.Default.Edit, "Editar ${producto.name}") }
+            IconButton(onDelete) { Icon(Icons.Default.Delete, "Borrar ${producto.name}") }
+        }
     }
 }
 
