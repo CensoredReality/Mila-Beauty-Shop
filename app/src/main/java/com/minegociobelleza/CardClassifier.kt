@@ -63,6 +63,57 @@ data class CardCatalog(
     val redPrefixRules: Map<String, RedPrefixRule>
 )
 
+/** Nombre legible de cada estilo visual: nunca se muestra el id técnico al usuario */
+fun themeLabel(id: String): String = when (id) {
+    "bandec_cardinal" -> "BANDEC roja"
+    "bpa_classic_light" -> "BPA clara"
+    "metropolitano_lime_light" -> "Metropolitano lima"
+    "clasica_incentivos_navy" -> "Clásica azul"
+    "ais_split_blue" -> "AIS azul"
+    "bandec_tropical_aqua" -> "BANDEC turquesa"
+    "vendi_emerald_neutral" -> "Vendí esmeralda"
+    else -> id.replace('_', ' ').replaceFirstChar { it.uppercase() }
+}
+
+/** Numeración enmascarada: solo se ven los últimos 4 dígitos */
+fun maskedCardNumber(number: String): String {
+    val digits = number.filter { it.isDigit() }
+    return "•••• •••• •••• " + digits.takeLast(4)
+}
+
+/**
+ * Datos que se pintan en la vista previa de la tarjeta mientras se edita.
+ * Es una foto de lo escrito: no toca la tarjeta guardada.
+ */
+data class TarjetaPreview(
+    val styleLabel: String,
+    val themeId: String,
+    val issuerName: String,
+    val holder: String,
+    val currency: String,
+    val maskedNumber: String
+)
+
+fun previewTarjeta(
+    catalog: CardCatalog,
+    name: String,
+    bank: String,
+    currency: String,
+    number: String,
+    themeId: String,
+    issuer: String?
+): TarjetaPreview {
+    val issuerName = issuer?.let { catalog.issuers[it]?.name } ?: bank.ifBlank { "Tarjeta" }
+    return TarjetaPreview(
+        styleLabel = themeLabel(themeId),
+        themeId = themeId,
+        issuerName = issuerName,
+        holder = name.ifBlank { "Titular" },
+        currency = currency.ifBlank { "CUP" },
+        maskedNumber = maskedCardNumber(number)
+    )
+}
+
 data class CardClassification(
     val issuer: String? = null,
     val issuerName: String? = null,

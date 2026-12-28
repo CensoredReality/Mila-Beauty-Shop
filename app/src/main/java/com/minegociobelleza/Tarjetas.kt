@@ -12,9 +12,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.AnnotatedString
@@ -170,10 +173,12 @@ fun TarjetasTab() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Button(
+            VendiPrimaryButton(
+                text = "Agregar tarjeta",
+                icon = Icons.Default.Add,
                 onClick = { edit = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "") },
-                Modifier.fillMaxWidth()
-            ) { Text("+ Agregar tarjeta") }
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         items(cards.sortedByDescending { it.fav }, key = { it.id }) { t ->
             BankCardItem(
@@ -200,14 +205,34 @@ fun TarjetasTab() {
                 if (bmp != null) Image(bmp, "Código QR", Modifier.fillMaxWidth().heightIn(max = 420.dp))
                 else Text("Sin código QR", color = Color.Black)
                 Text(info(t), color = Color.Black, fontSize = 18.sp)
-                Button({
-                    (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Tarjeta", t.number.filter { it.isDigit() }))
-                    Toast.makeText(c, "Número copiado ✓", Toast.LENGTH_SHORT).show()
-                }, Modifier.fillMaxWidth()) { Text("Copiar número") }
-                Button({ share(c, t) }, Modifier.fillMaxWidth()) { Text("Enviar por WhatsApp") }
-                Row {
-                    TextButton({ edit = t; open = null }) { Text("Editar") }
-                    TextButton({ open = null }) { Text("Cerrar") }
+                VendiPrimaryButton(
+                    text = "Copiar número",
+                    onClick = {
+                        (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                            .setPrimaryClip(ClipData.newPlainText("Tarjeta", t.number.filter { it.isDigit() }))
+                        Toast.makeText(c, "Número copiado ✓", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                VendiSecondaryButton(
+                    text = "Enviar por WhatsApp",
+                    onClick = { share(c, t) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    VendiSecondaryButton(
+                        text = "Editar",
+                        onClick = { edit = t; open = null },
+                        modifier = Modifier.weight(1f)
+                    )
+                    VendiSecondaryButton(
+                        text = "Cerrar",
+                        onClick = { open = null },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -260,6 +285,24 @@ fun TarjetasTab() {
                 }
             }
         ) {
+            // Vista previa en vivo: pinta lo escrito, sin tocar la tarjeta guardada
+            val prevista = remember(t.themeId, catalog) {
+                catalog.themes[t.themeId] ?: catalog.themes["vendi_emerald_neutral"]
+            }
+            BankCardItem(
+                t = t,
+                catalog = catalog,
+                onClick = {},
+                onFav = {},
+                preview = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (prevista != null) Text(
+                text = previewTarjeta(catalog, t.name, t.bank, t.currency, t.number, prevista.id, t.issuer).styleLabel,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
             AmountField(
                 value = t.name,
                 onValueChange = { t = t.copy(name = it.uppercase()) },
@@ -311,22 +354,22 @@ fun TarjetasTab() {
                 Text(if (t.qr.isEmpty()) "Elegir imagen del QR" else "QR cargado ✓ (cambiar)")
             }
 
-            // Selector de estilo visual
+            // Selector de estilo visual: nombres legibles y muestra de color
             Text("Estilo visual", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = !t.userOverrodeStyle,
                     onClick = { t = t.copy(userOverrodeStyle = false) },
                     label = { Text("Automático") }
                 )
             }
-            LazyColumn(Modifier.heightIn(max = 120.dp)) {
-                items(catalog.themes.values.toList()) { th ->
-                    FilterChip(
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(catalog.themes.values.toList(), key = { it.id }) { th ->
+                    ThemeSwatch(
+                        theme = th,
+                        label = themeLabel(th.id),
                         selected = t.userOverrodeStyle && t.themeId == th.id,
-                        onClick = { t = t.copy(themeId = th.id, userOverrodeStyle = true) },
-                        label = { Text(th.id) },
-                        modifier = Modifier.padding(2.dp)
+                        onClick = { t = t.copy(themeId = th.id, userOverrodeStyle = true) }
                     )
                 }
             }

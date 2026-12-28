@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -308,6 +309,98 @@ fun pressFeedback(key: Any? = null): Pair<MutableInteractionSource, Modifier> {
     }
 }
 
+/**
+ * Medidas del sistema de botones de Vendí.
+ * Un solo sitio para la altura táctil, las esquinas y el borde de los secundarios.
+ */
+object VendiButton {
+    /** Altura táctil mínima: cómoda con una mano y en pantallas pequeñas */
+    val Height: Dp = 50.dp
+    val Shape: RoundedCornerShape = RoundedCornerShape(16.dp)
+    /** El borde del secundario es fino y translúcido, nunca un color duro */
+    val BorderAlpha: Float = 0.35f
+}
+
+/**
+ * Botón primario de Vendí: una sola acción por pantalla.
+ * Superficie opaca, 50dp de alto, texto en una línea con puntos suspensivos e icono separado.
+ */
+@Composable
+fun VendiPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null
+) {
+    val c = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(VendiButton.Height),
+        shape = VendiButton.Shape,
+        contentPadding = PaddingValues(horizontal = 18.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = c.primary,
+            contentColor = c.onPrimary,
+            disabledContainerColor = c.surfaceVariant,
+            disabledContentColor = c.onSurfaceVariant.copy(alpha = 0.55f)
+        )
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Botón secundario de Vendí: misma altura y esquinas que el primario,
+ * superficie opaca y borde fino translúcido. Sin sombras.
+ */
+@Composable
+fun VendiSecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null
+) {
+    val c = MaterialTheme.colorScheme
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(VendiButton.Height),
+        shape = VendiButton.Shape,
+        contentPadding = PaddingValues(horizontal = 18.dp),
+        border = BorderStroke(1.dp, c.outline.copy(alpha = VendiButton.BorderAlpha)),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = c.surface,
+            contentColor = c.onSurface,
+            disabledContentColor = c.onSurfaceVariant.copy(alpha = 0.55f)
+        )
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 /** Acción principal: una sola por pantalla, verde esmeralda en ambos temas */
 @Composable
 fun PrimaryActionButton(
@@ -316,20 +409,7 @@ fun PrimaryActionButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    val (src, pressMod) = pressFeedback("primaryCta")
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        interactionSource = src,
-        modifier = modifier.then(pressMod).heightIn(min = 52.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        )
-    ) {
-        Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-    }
+    VendiPrimaryButton(text = text, onClick = onClick, modifier = modifier, enabled = enabled)
 }
 
 /** Cápsula de pestañas con indicador deslizante; un solo estado activo */
