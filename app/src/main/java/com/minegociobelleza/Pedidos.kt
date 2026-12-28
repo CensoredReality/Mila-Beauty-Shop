@@ -2,6 +2,7 @@ package com.minegociobelleza
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -46,7 +47,9 @@ data class Pedido(
     val cup: String,
     val wholesale: Boolean,
     val createdKey: String,
-    @ColumnInfo(defaultValue = "") val lines: String = ""
+    @ColumnInfo(defaultValue = "") val lines: String = "",
+    /** Nota libre del pedido: aclaraciones de entrega, color, talla, etc. */
+    @ColumnInfo(defaultValue = "") val note: String = ""
 )
 
 @Dao
@@ -81,7 +84,7 @@ fun pedidosToJson(list: List<Pedido>): JSONArray {
     list.forEach { p ->
         arr.put(JSONObject().put("id", p.id).put("client", p.client).put("product", p.product)
             .put("usd", p.usd).put("cup", p.cup).put("wholesale", p.wholesale).put("createdKey", p.createdKey)
-            .put("lines", p.lines))
+            .put("lines", p.lines).put("note", p.note))
     }
     return arr
 }
@@ -92,7 +95,7 @@ fun pedidosFromJson(arr: JSONArray): List<Pedido> {
         val o = arr.getJSONObject(i)
         list.add(Pedido(o.getLong("id"), o.optString("client"), o.optString("product"),
             o.optString("usd"), o.optString("cup"), o.optBoolean("wholesale", false), o.optString("createdKey"),
-            o.optString("lines")))
+            o.optString("lines"), o.optString("note")))
     }
     return list
 }
@@ -124,6 +127,7 @@ private fun pedidoTexto(p: Pedido): String = buildString {
         p.cup.takeIf { it.isNotBlank() }?.let { "$it CUP" }
     ).joinToString(" + ")
     if (montos.isNotBlank()) appendLine("Monto: $montos")
+    if (p.note.isNotBlank()) appendLine("Nota: ${p.note}")
     if (p.createdKey.isNotBlank()) appendLine("Fecha: ${p.createdKey}")
     append("Estado: Pendiente")
 }.trim()
@@ -140,6 +144,14 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
     var nuevo by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Pedido?>(null) }
     var suggestFor by remember { mutableStateOf<Pedido?>(null) }
+    var borrando by remember { mutableStateOf<Pedido?>(null) }
+    var query by remember { mutableStateOf("") }
+    val visible = remember(pedidos, query) {
+        val q = query.trim()
+        if (q.isBlank()) pedidos else pedidos.filter {
+            it.client.contains(q, true) || it.product.contains(q, true) || it.note.contains(q, true)
+        }
+    }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
@@ -157,10 +169,22 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Compartir pedidos") }
+                OutlinedTextField(
+                    query, { query = it },
+                    label = { Text("Buscar pedido") },
+                    placeholder = { Text("Cliente, producto o nota") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                )
                 Spacer(Modifier.height(8.dp))
                 if (pedidos.isEmpty()) Text("No hay pedidos pendientes.")
+                if (pedidos.isNotEmpty() && visible.isEmpty()) Text(
+                    "Ningún pedido coincide con la búsqueda.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).privacidadBlur()) {
-                    pedidos.forEach { p ->
+                    visible.forEach { p ->
                         Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(
@@ -175,6 +199,11 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                                     ).joinToString(" + "),
                                     fontSize = 13.sp
                                 )
+                                if (p.note.isNotBlank()) Text(
+                                    "📝 ${p.note}",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                                     IconButton(onClick = {
                                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
@@ -186,12 +215,7 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                                     IconButton(onClick = { editing = p }) {
                                         Icon(Icons.Default.Edit, contentDescription = "Editar ${p.client}")
                                     }
-                                    TextButton({
-                                        scope.launch {
-                                            db.pedidos().delete(p.id)
-                                            VentasWidget.actualizar(context)
-                                        }
-                                    }) { Text("Borrar") }
+                                    TextButton({ borrando = p }) { Text("Borrar") }
                                     Button({ onCobrar(p) }) { Text("Cobrar") }
                                 }
                             }
@@ -200,6 +224,38 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                 }
             }
         }
+    }
+
+    borrando?.let { p ->
+        val montos = listOfNotNull(
+            p.usd.takeIf { it.isNotBlank() }?.let { "$it USD" },
+            p.cup.takeIf { it.isNotBlank() }?.let { "$it CUP" }
+        ).joinToString(" + ")
+        AlertDialog(
+            onDismissRequest = { borrando = null },
+            title = { Text("¿Borrar este pedido?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(p.client.ifBlank { "Cliente" }, fontWeight = FontWeight.SemiBold)
+                    if (p.product.isNotBlank()) Text(p.product, fontSize = 13.sp)
+                    if (montos.isNotBlank()) Text(montos, fontSize = 13.sp)
+                    Text(
+                        "Este pedido todavía no se ha cobrado. Si lo borras, se pierde la información y no se puede recuperar.",
+                        fontSize = 13.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    scope.launch {
+                        db.pedidos().delete(p.id)
+                        VentasWidget.actualizar(context)
+                    }
+                    borrando = null
+                }) { Text("Sí, borrar") }
+            },
+            dismissButton = { TextButton({ borrando = null }) { Text("Cancelar") } }
+        )
     }
 
     if (nuevo) PedidoForm(rate, onDismiss = { nuevo = false }) { pedido ->
@@ -272,6 +328,7 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido
     var usd by remember { mutableStateOf(existing?.usd ?: "") }
     var cup by remember { mutableStateOf(existing?.cup ?: "") }
     var wholesale by remember { mutableStateOf(existing?.wholesale ?: false) }
+    var note by remember { mutableStateOf(existing?.note ?: "") }
     var catalogOpen by remember { mutableStateOf(false) }
     var lineasJson by remember { mutableStateOf(existing?.lines ?: "") }
     var catalogAmountsLocked by remember { mutableStateOf(existing?.lines?.isNotBlank() == true) }
@@ -321,6 +378,12 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 Text("Pon al menos un monto. El pedido no cuenta como venta hasta que se cobre.", fontSize = 12.sp)
+                OutlinedTextField(
+                    note, { note = it },
+                    label = { Text("Nota (opcional)") },
+                    placeholder = { Text("Color, talla, entrega, hora…") },
+                    minLines = 2
+                )
             }
         },
         confirmButton = {
@@ -334,7 +397,8 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido
                         cup = cup.trim(),
                         wholesale = wholesale,
                         createdKey = existing?.createdKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
-                        lines = lineasJson
+                        lines = lineasJson,
+                        note = note.trim()
                     ))
                 },
                 enabled = hayMonto

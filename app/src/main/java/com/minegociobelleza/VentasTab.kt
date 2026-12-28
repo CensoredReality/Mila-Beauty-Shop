@@ -117,8 +117,17 @@ fun VentasTab(
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("¿Borrar esta venta?") },
-            text = { Text("${sale.client} · ${sale.product}\n${detalleCobro(sale)}") },
-            confirmButton = { TextButton({ onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Borrar") } },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${sale.client} · ${sale.product}", fontWeight = FontWeight.SemiBold)
+                    Text(detalleCobro(sale), fontSize = 13.sp)
+                    Text(
+                        "La venta sale de la caja y de las métricas del día. Si fue un error, podrás deshacerlo durante unos segundos.",
+                        fontSize = 13.sp
+                    )
+                }
+            },
+            confirmButton = { TextButton({ onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Sí, borrar") } },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
         )
     }

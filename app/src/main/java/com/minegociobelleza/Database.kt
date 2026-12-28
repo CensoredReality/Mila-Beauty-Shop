@@ -1,6 +1,7 @@
 package com.minegociobelleza
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -101,13 +102,22 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
+/** Versión 7 -> 8: subcategoría de los productos y nota de los pedidos */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `products` ADD COLUMN `subcategory` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `pedidos` ADD COLUMN `note` TEXT NOT NULL DEFAULT ''")
+    }
+}
+
 @Entity(tableName = "products")
 data class Product(
     @PrimaryKey val id: Long,
     val category: String,
     val name: String,
     val priceUsd: String,
-    val priceCup: String
+    val priceCup: String,
+    @ColumnInfo(defaultValue = "") val subcategory: String = ""
 )
 
 @Dao
@@ -123,6 +133,14 @@ abstract class ProductDao {
 
     @Query("DELETE FROM products WHERE id = :id")
     abstract suspend fun delete(id: Long)
+
+    /** Cambia el nombre de una categoría en todos sus productos */
+    @Query("UPDATE products SET category = :nuevo WHERE category = :viejo")
+    abstract suspend fun renameCategory(viejo: String, nuevo: String)
+
+    /** Cambia el nombre de una subcategoría dentro de su categoría */
+    @Query("UPDATE products SET subcategory = :nuevo WHERE category = :categoria AND subcategory = :viejo")
+    abstract suspend fun renameSubcategory(categoria: String, viejo: String, nuevo: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertAll(list: List<Product>)
@@ -144,7 +162,7 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class], version = 7, exportSchema = false)
+@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class], version = 8, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun sales(): SaleDao
     abstract fun products(): ProductDao
@@ -158,7 +176,7 @@ abstract class AppDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "vendi.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { instance = it }
             }
     }
 }
@@ -200,7 +218,7 @@ fun productsToJson(list: List<Product>): JSONArray {
     val arr = JSONArray()
     list.forEach { p ->
         arr.put(JSONObject().put("id", p.id).put("category", p.category).put("name", p.name)
-            .put("priceUsd", p.priceUsd).put("priceCup", p.priceCup))
+            .put("priceUsd", p.priceUsd).put("priceCup", p.priceCup).put("subcategory", p.subcategory))
     }
     return arr
 }
@@ -210,7 +228,7 @@ fun productsFromJson(arr: JSONArray): List<Product> {
     for (i in 0 until arr.length()) runCatching {
         val o = arr.getJSONObject(i)
         list.add(Product(o.getLong("id"), o.optString("category"), o.getString("name"),
-            o.optString("priceUsd"), o.optString("priceCup")))
+            o.optString("priceUsd"), o.optString("priceCup"), o.optString("subcategory")))
     }
     return list
 }

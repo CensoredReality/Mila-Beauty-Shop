@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.SubdirectoryArrowRight
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -86,7 +87,12 @@ private fun orderedCategories(prefs: android.content.SharedPreferences, cats: Li
 }
 
 private fun filtered(list: List<Product>, q: String) =
-    if (q.isBlank()) list else list.filter { it.name.contains(q, true) || it.category.contains(q, true) }
+    if (q.isBlank()) list else list.filter {
+        it.name.contains(q, true) || it.category.contains(q, true) || it.subcategory.contains(q, true)
+    }
+
+/** Nombres de categoría tal como los ve el usuario; "Sin categoría" se guarda como texto vacío */
+private fun categoriaGuardada(nombre: String) = if (nombre == "Sin categoría") "" else nombre
 
 @Composable
 fun CatalogoDialog(onClose: () -> Unit) {
@@ -129,7 +135,7 @@ fun CatalogoDialog(onClose: () -> Unit) {
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.size(56.dp)
                     ) {
-                        Icon(Icons.Default.SwapVert, contentDescription = "Ordenar categorías")
+                        Icon(Icons.Default.SwapVert, contentDescription = "Categorías: renombrar y ordenar")
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -160,12 +166,26 @@ fun CatalogoDialog(onClose: () -> Unit) {
                             )
                         }
                         if (abierta) {
-                            lazyItems(list, key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
+                            val porSubcategoria = list.groupBy { it.subcategory.trim() }
+                            lazyItems(porSubcategoria[""] ?: emptyList(),
+                                key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
                                 ProductoRow(
                                     producto = p,
                                     onEdit = { editing = p },
                                     onDelete = { deleting = p }
                                 )
+                            }
+                            porSubcategoria.filterKeys { it.isNotBlank() }.forEach { (sub, suyos) ->
+                                item(key = "sub|$category|$sub", contentType = "sub") {
+                                    SubcategoriaRow(nombre = sub, cantidad = suyos.size)
+                                }
+                                lazyItems(suyos, key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
+                                    ProductoRow(
+                                        producto = p,
+                                        onEdit = { editing = p },
+                                        onDelete = { deleting = p }
+                                    )
+                                }
                             }
                         }
                     }
@@ -176,8 +196,19 @@ fun CatalogoDialog(onClose: () -> Unit) {
 
     if (showReorder) {
         val cats = products.map { it.category.ifBlank { "Sin categoría" } }.distinct()
+        val subs = products.groupBy { it.category.ifBlank { "Sin categoría" } }.mapValues { (_, lista) ->
+            lista.map { it.subcategory.trim() }.filter { it.isNotBlank() }.distinct()
+        }
         ReorderCategoriesDialog(
             categories = orderedCategories(prefs, cats),
+            subcategories = subs,
+            onRenameCategory = { viejo, nuevo ->
+                scope.launch { db.products().renameCategory(categoriaGuardada(viejo), nuevo) }
+                saveCategoryOrder(prefs, loadCategoryOrder(prefs).map { if (it == viejo) nuevo else it })
+            },
+            onRenameSubcategory = { categoria, viejo, nuevo ->
+                scope.launch { db.products().renameSubcategory(categoriaGuardada(categoria), viejo, nuevo) }
+            },
             onClose = { showReorder = false },
             onSave = { order ->
                 saveCategoryOrder(prefs, order)
@@ -203,6 +234,19 @@ fun CatalogoDialog(onClose: () -> Unit) {
                             }
                         }
                     }
+                    OutlinedTextField(p.subcategory, { p = p.copy(subcategory = it) },
+                        label = { Text("Subcategoría (opcional)") }, singleLine = true)
+                    val subs = products
+                        .filter { it.category.trim() == p.category.trim() }
+                        .map { it.subcategory.trim() }.filter { it.isNotBlank() }.distinct()
+                    if (subs.isNotEmpty()) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            subs.forEach { s ->
+                                FilterChip(selected = p.subcategory.trim() == s,
+                                    onClick = { p = p.copy(subcategory = s) }, label = { Text(s) })
+                            }
+                        }
+                    }
                     OutlinedTextField(p.name, { p = p.copy(name = it) }, label = { Text("Nombre") }, singleLine = true)
                     OutlinedTextField(p.priceUsd, { p = p.copy(priceUsd = it) }, label = { Text("Precio en USD") },
                         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
@@ -215,7 +259,8 @@ fun CatalogoDialog(onClose: () -> Unit) {
                 TextButton(
                     onClick = {
                         val clean = p.copy(category = p.category.trim(), name = p.name.trim(),
-                            priceUsd = p.priceUsd.trim(), priceCup = p.priceCup.trim())
+                            priceUsd = p.priceUsd.trim(), priceCup = p.priceCup.trim(),
+                            subcategory = p.subcategory.trim())
                         scope.launch { db.products().save(clean) }
                         editing = null
                     },
@@ -333,6 +378,32 @@ private fun ProductoRow(
     }
 }
 
+/** Encabezado de subcategoría dentro de una categoría abierta */
+@Composable
+private fun SubcategoriaRow(nombre: String, cantidad: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = nombre,
+            modifier = Modifier.weight(1f),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = "$cantidad",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+        )
+    }
+}
+
 /** Cesta de la venta en curso: se conserva al cerrar y reabrir el selector */
 object CestaVenta {
     val cart = mutableStateMapOf<Long, Int>()
@@ -398,14 +469,20 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
             ?: sCup?.takeIf { rate.signum() > 0 }?.divide(rate, 2, RoundingMode.HALF_UP)
             ?: unitUsd(p).multiply(BigDecimal(q))
         val cup = sCup ?: sUsd?.multiply(rate) ?: unitCup(p).multiply(BigDecimal(q))
-        val base = if (q > 1) "$q× ${p.name}" else p.name
+        val base = "$q× ${p.name}"
         val especial: String? = when {
             sUsd != null -> "${catalogMoney(usd)} USD"
             sCup != null -> "${catalogMoney(cup)} CUP"
             else -> null
         }
-        return Linea(p.name, q, if (especial != null) "$base (total $especial)" else base, usd, cup, especial != null,
-            unitUsd(p), unitCup(p))
+        // Total de la línea con la moneda del precio del producto (2xLabial · Total: 800 CUP)
+        val totalTexto = especial ?: when {
+            pos(p.priceUsd) != null -> "${catalogMoney(usd)} USD"
+            pos(p.priceCup) != null -> "${catalogMoney(cup)} CUP"
+            else -> null
+        }
+        val texto = if (totalTexto != null) "$base · Total: $totalTexto" else base
+        return Linea(p.name, q, texto, usd, cup, especial != null, unitUsd(p), unitCup(p))
     }
 
     val lineas = chosen.map { linea(it) }
@@ -490,8 +567,17 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
 }
 
 @Composable
-fun ReorderCategoriesDialog(categories: List<String>, onClose: () -> Unit, onSave: (List<String>) -> Unit) {
+fun ReorderCategoriesDialog(
+    categories: List<String>,
+    subcategories: Map<String, List<String>> = emptyMap(),
+    onRenameCategory: (String, String) -> Unit = { _, _ -> },
+    onRenameSubcategory: (String, String, String) -> Unit = { _, _, _ -> },
+    onClose: () -> Unit,
+    onSave: (List<String>) -> Unit
+) {
     val items = remember { mutableStateListOf(*categories.toTypedArray()) }
+    val subs = remember { mutableStateMapOf<String, List<String>>().apply { putAll(subcategories) } }
+    var renombrando by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var draggingName by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableStateOf(0f) }
     var itemHeight by remember { mutableStateOf(0f) }
@@ -499,16 +585,17 @@ fun ReorderCategoriesDialog(categories: List<String>, onClose: () -> Unit, onSav
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Ordenar categorías") },
+        title = { Text("Categorías") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Mantén presionada una categoría y arrástrala para cambiar el orden.", fontSize = 12.sp)
+                Text("Toca el lápiz para cambiar un nombre. Mantén presionada una categoría y arrástrala para cambiar el orden.", fontSize = 12.sp)
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     lazyItems(items, key = { it }) { name ->
                         val isDragging = draggingName == name
+                        Column {
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -550,16 +637,39 @@ fun ReorderCategoriesDialog(categories: List<String>, onClose: () -> Unit, onSav
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp)
+                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
                                     .onSizeChanged { itemHeight = it.height.toFloat() },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(Icons.Filled.DragHandle, contentDescription = "Arrastrar",
                                     tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(name, modifier = Modifier.padding(start = 10.dp),
+                                Text(name, modifier = Modifier.weight(1f).padding(start = 10.dp),
                                     fontWeight = if (isDragging) FontWeight.Bold else FontWeight.SemiBold,
                                     color = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                IconButton({ renombrando = name to null }, modifier = Modifier.size(40.dp)) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Renombrar $name",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp))
+                                }
                             }
+                        }
+                        subs[name]?.forEach { sub ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.SubdirectoryArrowRight, contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                                Text(sub, modifier = Modifier.weight(1f).padding(start = 8.dp),
+                                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                IconButton({ renombrando = name to sub }, modifier = Modifier.size(40.dp)) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Renombrar $sub",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
                         }
                     }
                 }
@@ -568,4 +678,38 @@ fun ReorderCategoriesDialog(categories: List<String>, onClose: () -> Unit, onSav
         confirmButton = { TextButton(onClick = { onSave(items.toList()) }) { Text("Guardar") } },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } }
     )
+
+    renombrando?.let { (categoria, sub) ->
+        var texto by remember(categoria, sub) { mutableStateOf(sub ?: categoria) }
+        AlertDialog(
+            onDismissRequest = { renombrando = null },
+            title = { Text(if (sub == null) "Renombrar categoría" else "Renombrar subcategoría") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(texto, { texto = it }, label = { Text("Nombre") }, singleLine = true)
+                    Text("El nombre nuevo se aplica a todos sus productos. Los cambios se guardan al confirmar.", fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    val nuevo = texto.trim()
+                    val viejo = sub ?: categoria
+                    if (nuevo.isNotEmpty() && nuevo != viejo) {
+                        if (sub == null) {
+                            val idx = items.indexOf(categoria)
+                            onRenameCategory(categoria, nuevo)
+                            if (idx >= 0) items[idx] = nuevo
+                            subs[nuevo] = subs.remove(categoria) ?: emptyList()
+                        } else {
+                            onRenameSubcategory(categoria, sub, nuevo)
+                            subs[categoria] = (subs[categoria] ?: emptyList())
+                                .map { if (it == sub) nuevo else it }.distinct()
+                        }
+                    }
+                    renombrando = null
+                }) { Text("Guardar") }
+            },
+            dismissButton = { TextButton({ renombrando = null }) { Text("Cancelar") } }
+        )
+    }
 }

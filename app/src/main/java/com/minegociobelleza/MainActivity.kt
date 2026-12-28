@@ -247,20 +247,16 @@ val tituloPresionado by tituloInteraction.collectIsPressedAsState()
 val tituloEscalaTap = remember { Animatable(1f) }
 val tituloCaidaTap = remember { Animatable(0f) }
 var abriendoInfo by remember { mutableStateOf(false) }
+// Mismas duraciones y mismos valores que el botón de copia de seguridad (símbolo)
 val tituloEscalaPress by animateFloatAsState(
-targetValue = if (tituloPresionado) 0.94f else 1f,
-animationSpec = tween(VendiMotion.PRESS_MS, easing = VendiMotion.easing),
+targetValue = if (tituloPresionado) 0.86f else 1f,
+animationSpec = tween(55, easing = FastOutSlowInEasing),
 label = "tituloEscalaPress"
 )
 val tituloCaidaPress by animateFloatAsState(
 targetValue = if (tituloPresionado) 2f else 0f,
-animationSpec = tween(VendiMotion.PRESS_MS, easing = VendiMotion.easing),
+animationSpec = tween(55, easing = FastOutSlowInEasing),
 label = "tituloCaidaPress"
-)
-val tituloAlpha by animateFloatAsState(
-targetValue = if (tituloPresionado) 0.8f else 1f,
-animationSpec = tween(VendiMotion.PRESS_MS, easing = VendiMotion.easing),
-label = "tituloAlpha"
 )
 Row(
 verticalAlignment = Alignment.CenterVertically,
@@ -278,7 +274,6 @@ val s = minOf(tituloEscalaPress, tituloEscalaTap.value)
 scaleX = s
 scaleY = s
 translationY = maxOf(tituloCaidaPress, tituloCaidaTap.value).dp.toPx()
-alpha = tituloAlpha
 }
 .clip(RoundedCornerShape(10.dp))
 .clickable(
@@ -290,11 +285,11 @@ if (!abriendoInfo) {
 abriendoInfo = true
 scope.launch {
 try {
-launch { tituloEscalaTap.animateTo(0.92f, tween(80, easing = FastOutSlowInEasing)) }
-tituloCaidaTap.animateTo(3f, tween(80, easing = FastOutSlowInEasing))
+launch { tituloEscalaTap.animateTo(0.85f, tween(45, easing = FastOutSlowInEasing)) }
+tituloCaidaTap.animateTo(3f, tween(45, easing = FastOutSlowInEasing))
 showInfo = true
-launch { tituloEscalaTap.animateTo(1f, tween(VendiMotion.FAST_MS, easing = FastOutSlowInEasing)) }
-tituloCaidaTap.animateTo(0f, tween(VendiMotion.FAST_MS, easing = FastOutSlowInEasing))
+launch { tituloEscalaTap.animateTo(1f, tween(90, easing = FastOutSlowInEasing)) }
+tituloCaidaTap.animateTo(0f, tween(90, easing = FastOutSlowInEasing))
 } finally {
 abriendoInfo = false
 }
