@@ -248,7 +248,7 @@ fun ToolsTab(
             .fillMaxSize()
             .vendiEdgeFade()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = VendiScroll.FadeHeight),
+            .padding(horizontal = 16.dp, vertical = VendiScroll.ContentPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SegmentedPillBar(

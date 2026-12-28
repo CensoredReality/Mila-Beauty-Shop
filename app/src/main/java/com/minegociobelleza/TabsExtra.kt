@@ -220,7 +220,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
         } else {
                         LazyColumn(
                 modifier = Modifier.fillMaxWidth().vendiEdgeFade(),
-                contentPadding = PaddingValues(top = VendiScroll.FadeHeight, bottom = VendiScroll.FadeHeight),
+                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = VendiScroll.ContentPadding),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(reminders, key = { it.id }) { item ->
                     VendiCard(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {

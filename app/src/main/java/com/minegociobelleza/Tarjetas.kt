@@ -163,8 +163,8 @@ fun TarjetasTab() {
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = VendiScroll.FadeHeight,
-            bottom = VendiScroll.FadeHeight
+            top = VendiScroll.ContentPadding,
+            bottom = VendiScroll.ContentPadding
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

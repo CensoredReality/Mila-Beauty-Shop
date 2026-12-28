@@ -49,7 +49,10 @@ import kotlinx.coroutines.launch
 
 /** Altura del difuminado en cada extremo de las listas */
 object VendiScroll {
-    val FadeHeight: Dp = 36.dp
+    /** Difuminado corto, pegado al borde de la pantalla */
+    val FadeHeight: Dp = 14.dp
+    /** Margen del contenido para que el scroll llegue casi al marco */
+    val ContentPadding: Dp = 8.dp
 }
 
 /**
