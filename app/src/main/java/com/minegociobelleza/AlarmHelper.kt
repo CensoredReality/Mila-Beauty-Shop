@@ -131,6 +131,8 @@ class BootReceiver : BroadcastReceiver() {
             intent.action == Intent.ACTION_TIMEZONE_CHANGED
         ) {
             AlarmHelper.rescheduleAll(context)
+            // Vuelve a poner el aviso de acceso rápido si el usuario lo tenía activado
+            AccesoRapido.sincronizar(context)
         }
     }
 }

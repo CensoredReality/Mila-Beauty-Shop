@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
@@ -59,6 +61,7 @@ this,
 getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
 .getBoolean("bloquear_capturas", true)
 )
+AccesoRapido.sincronizar(this)
 setContent {
 val prefs = remember { getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
 var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
@@ -106,6 +109,18 @@ revelarMenu = true
 }
 }
 }
+    // Mosaico de Ajustes rápidos o aviso: con la app ya abierta se atiende aquí
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val accion = intent.getStringExtra("accion") ?: return
+        accionRapida.value = accion
+    }
+
+    companion object {
+        /** Acción pedida desde el mosaico o desde el aviso */
+        val accionRapida = MutableStateFlow<String?>(null)
+    }
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -177,6 +192,13 @@ when ((context as? android.app.Activity)?.intent?.getStringExtra("accion")) {
 "nueva_venta" -> showSale = true
 "cierre" -> { registrarCorte(prefs); selectedTab = 2; menuAction = "cierre" }
 "pedidos" -> { selectedTab = 2; menuAction = "pedidos" }
+}
+}
+val accionRapida by MainActivity.accionRapida.collectAsState()
+LaunchedEffect(accionRapida) {
+if (accionRapida == "nueva_venta") {
+showSale = true
+MainActivity.accionRapida.value = null
 }
 }
 var showInfo by remember { mutableStateOf(false) }

@@ -1,7 +1,15 @@
 package com.minegociobelleza
 
+import android.Manifest
+import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +25,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+
+/** Busca la Activity detrás del Context (Android 13 pide una Activity para el mosaico) */
+private fun Context.actividad(): Activity? {
+    var actual: Context = this
+    while (actual is ContextWrapper) {
+        if (actual is Activity) return actual
+        actual = actual.baseContext
+    }
+    return actual as? Activity
+}
 
 private val OPCIONES_ESPERA = listOf(0 to "Al instante", 60 to "1 minuto", 300 to "5 minutos")
 
@@ -52,6 +71,39 @@ fun AjustesDialog(onClose: () -> Unit) {
     var sonidos by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_GENERAL, true)) }
     var sonidoEntrada by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_ENTRADA, true)) }
     var sonidoVenta by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VENTA, true)) }
+    var avisoVenta by remember { mutableStateOf(AccesoRapido.activo(context)) }
+
+    val permisoAviso = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        if (concedido) {
+            avisoVenta = true
+            prefs.edit().putBoolean(AccesoRapido.CLAVE_AVISO, true).apply()
+            AccesoRapido.mostrar(context)
+            Toast.makeText(context, "Notificación activada", Toast.LENGTH_SHORT).show()
+        } else {
+            avisoVenta = false
+            Toast.makeText(context, "Sin permiso de notificaciones no se puede mostrar el aviso", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun activarAviso(activar: Boolean) {
+        when {
+            !activar -> {
+                avisoVenta = false
+                prefs.edit().putBoolean(AccesoRapido.CLAVE_AVISO, false).apply()
+                AccesoRapido.ocultar(context)
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED -> permisoAviso.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> {
+                avisoVenta = true
+                prefs.edit().putBoolean(AccesoRapido.CLAVE_AVISO, true).apply()
+                AccesoRapido.mostrar(context)
+            }
+        }
+    }
 
     Dialog(
         onDismissRequest = onClose,
@@ -153,6 +205,44 @@ fun AjustesDialog(onClose: () -> Unit) {
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Text("Registrar venta sin abrir la app", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                    FilaSwitch(
+                        "Aviso fijo en la pantalla de bloqueo",
+                        "Se ve con el teléfono bloqueado y abre el registro de ventas. No muestra montos.",
+                        avisoVenta
+                    ) { activarAviso(it) }
+                    VendiCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Mosaico en Ajustes rápidos",
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                "Baja la cortina de notificaciones y toca Vendí. Un toque y pide el desbloqueo.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    val actividad = context.actividad()
+                                    if (actividad == null) return@OutlinedButton
+                                    AccesoRapido.pedirMosaico(actividad) { ok ->
+                                        val texto = if (ok) "Mosaico listo. Baja la cortina y toca Vendí."
+                                        else "Baja la cortina, toca el lápiz y arrastra Vendí a la primera fila."
+                                        Toast.makeText(context, texto, Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Añadir mosaico") }
+                        }
+                    }
                 }
             }
         }
