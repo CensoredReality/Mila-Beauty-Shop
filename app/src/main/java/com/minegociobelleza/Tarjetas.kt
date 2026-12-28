@@ -152,6 +152,7 @@ private fun share(c: Context, t: Tarjeta) = runCatching {
 fun TarjetasTab() {
     val c = LocalContext.current
     val bottomSpace = vendiBottomSpace()
+    val topSpace = vendiTopSpace()
     val prefs = remember { c.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
     val catalog = remember { loadCatalog(c) }
     var cards by remember { mutableStateOf(load(prefs)) }
@@ -160,11 +161,14 @@ fun TarjetasTab() {
     fun save(l: List<Tarjeta>) { cards = l; store(prefs, l) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
+        modifier = Modifier.fillMaxSize().vendiEdgeFade(
+            topFadeHeight = topSpace + VendiScroll.TopFadeExtra,
+            bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra
+        ),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = VendiScroll.ContentPadding,
+            top = topSpace,
             bottom = bottomSpace
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)

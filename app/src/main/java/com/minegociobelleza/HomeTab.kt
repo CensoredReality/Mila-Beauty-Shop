@@ -31,6 +31,7 @@ fun HomeTab(
     onNavigate: (Int) -> Unit
 ) {
     val bottomSpace = vendiBottomSpace()
+    val topSpace = vendiTopSpace()
     var now by remember { mutableStateOf(Date()) }
     var showRateDialog by remember { mutableStateOf(false) }
     var showRateAnomaly by remember { mutableStateOf(false) }
@@ -64,8 +65,11 @@ fun HomeTab(
     val weekCount = weekSales.size
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = VendiScroll.ContentPadding, bottom = bottomSpace),
+        modifier = Modifier.fillMaxSize().vendiEdgeFade(
+            topFadeHeight = topSpace + VendiScroll.TopFadeExtra,
+            bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra
+        ),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topSpace, bottom = bottomSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Cabecera(now, sales.filter { it.dateKey == todayKey }) }

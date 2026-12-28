@@ -337,11 +337,10 @@ val layoutDir = LocalLayoutDirection.current
 Box(
 Modifier
 .fillMaxSize()
-.padding(
-start = padding.calculateStartPadding(layoutDir),
-top = padding.calculateTopPadding(),
-end = padding.calculateEndPadding(layoutDir)
-)
+                .padding(
+                    start = padding.calculateStartPadding(layoutDir),
+                    end = padding.calculateEndPadding(layoutDir)
+                )
 ) {
 Crossfade(
 targetState = selectedTab,

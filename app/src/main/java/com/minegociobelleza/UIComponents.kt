@@ -57,7 +57,20 @@ object VendiScroll {
     val BottomBarSpace: Dp = 80.dp
     /** Difuminado extra que se sumerge por detrás de la barra de abajo */
     val BottomFadeExtra: Dp = 24.dp
+    /** Alto de la barra de arriba */
+    val TopBarSpace: Dp = 64.dp
+    /** Difuminado extra que se sumerge por detrás de la barra de arriba */
+    val TopFadeExtra: Dp = 24.dp
 }
+
+/**
+ * Espacio que ocupa la barra de arriba (barra + área del sistema).
+ * Las listas usan esta medida como margen y como difuminado superior, así el
+ * contenido pasa por detrás de la cabecera y se desvanece ahí.
+ */
+@Composable
+fun vendiTopSpace(): Dp =
+    WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + VendiScroll.TopBarSpace
 
 /**
  * Espacio que ocupa la barra de navegación de abajo (barra + área del sistema).

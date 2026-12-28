@@ -159,6 +159,7 @@ fun VentasTab(
     }
 
     val bottomSpace = vendiBottomSpace()
+    val topSpace = vendiTopSpace()
     var viewMode by remember { mutableIntStateOf(0) }
     var expandedDay by remember { mutableStateOf<String?>(todayKey) }
 
@@ -202,8 +203,11 @@ fun VentasTab(
             }
         } else if (viewMode == 0) {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
+                modifier = Modifier.fillMaxWidth().vendiEdgeFade(
+                    topFadeHeight = topSpace + VendiScroll.TopFadeExtra,
+                    bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra
+                ),
+                contentPadding = PaddingValues(top = topSpace, bottom = bottomSpace),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 groupedByDay.forEach { (dateKey, daySales) ->
@@ -296,8 +300,11 @@ fun VentasTab(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
+                modifier = Modifier.fillMaxWidth().vendiEdgeFade(
+                    topFadeHeight = topSpace + VendiScroll.TopFadeExtra,
+                    bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra
+                ),
+                contentPadding = PaddingValues(top = topSpace, bottom = bottomSpace),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
