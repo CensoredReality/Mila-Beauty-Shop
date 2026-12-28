@@ -225,7 +225,7 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                 )
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f).privacidadBlur(),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     lazyItems(visible, key = { it.id }, contentType = { "pedido" }) { p ->
@@ -580,11 +580,7 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido
         title = { Text(if (existing == null) "Nuevo pedido" else "Editar pedido") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).privacidadBlur(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
-                    Text("Activa esta opción para precios por línea. Al elegir productos del catálogo podrás poner un total especial a cada uno.",
-                        fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                }
+                MayoristaToggle(checked = wholesale, onCheckedChange = { wholesale = it })
                 OutlinedTextField(client, { client = it }, label = { Text("Cliente") }, singleLine = true)
                 OutlinedTextField(
                     value = product,

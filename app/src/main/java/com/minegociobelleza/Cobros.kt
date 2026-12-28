@@ -286,11 +286,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 if (otra && !valid) Text("Completa todos los datos para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 AmountInput(client, { client = it }, label = "Cliente (opcional)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = wholesale, onClick = { wholesale = !wholesale }, label = { Text("Mayorista") })
-                    Text("Activa esta opción para precios por línea. Al elegir productos del catálogo podrás poner un total especial a cada uno.",
-                        fontSize = 12.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                }
+                MayoristaToggle(checked = wholesale, onCheckedChange = { wholesale = it })
                 AmountInput(
                     value = product,
                     onValueChange = { if (!wholesale) product = it },

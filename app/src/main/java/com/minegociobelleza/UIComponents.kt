@@ -510,3 +510,53 @@ fun AmountText(
     )
 }
 
+/**
+ * Opción Mayorista: misma pieza en venta, pedido y cualquier formulario que la ofrezca.
+ * La descripción ocupa su propio espacio para que no se apriete ni se corte.
+ */
+@Composable
+fun MayoristaToggle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = if (checked) c.primaryContainer.copy(alpha = 0.55f) else c.surfaceContainerHigh,
+        border = BorderStroke(
+            1.dp,
+            if (checked) c.primary.copy(alpha = 0.45f) else c.outlineVariant.copy(alpha = 0.6f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Mayorista",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (checked) c.onPrimaryContainer else c.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "Precios por línea: al elegir productos del catálogo podrás poner un total especial a cada uno.",
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = if (checked) c.onPrimaryContainer.copy(alpha = 0.85f) else c.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
+    }
+}
+
