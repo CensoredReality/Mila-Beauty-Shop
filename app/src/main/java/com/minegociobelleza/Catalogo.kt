@@ -498,54 +498,124 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(16.dp)) {
-                Text("Elegir productos", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Tu cesta se conserva: puedes cerrar y volver a sumar o quitar productos.", fontSize = 12.sp)
-                OutlinedTextField(query, { query = it }, label = { Text("Buscar producto") }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth())
-                if (products.isEmpty()) Text("El catálogo está vacío. Agrega productos desde Ventas › Catálogo.")
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    val groupedSel = groups(filtered(products, query))
-                    orderedCategories(prefs, groupedSel.keys.toList()).forEach { category ->
+            Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Elegir productos", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "Tu cesta se conserva: puedes cerrar y volver a sumar o quitar productos.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    TextButton(
+                        onDismiss,
+                        contentPadding = PaddingValues(horizontal = 12.dp)
+                    ) { Text("Cerrar") }
+                }
+                OutlinedTextField(
+                    query, { query = it },
+                    label = { Text("Buscar producto") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                )
+                Spacer(Modifier.height(10.dp))
+                if (products.isEmpty()) Text(
+                    "El catálogo está vacío. Agrega productos desde Ventas › Catálogo.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val groupedSel = groups(filtered(products, query))
+                val categoriasSel = orderedCategories(prefs, groupedSel.keys.toList())
+                if (products.isNotEmpty() && groupedSel.isEmpty()) Text(
+                    "Ningún producto coincide con la búsqueda.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categoriasSel.forEach { category ->
                         val list = groupedSel[category] ?: return@forEach
-                        Text("$category (${list.size})", fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.fillMaxWidth().clickable { open = if (open == category) null else category }
-                                .padding(top = 12.dp, bottom = 4.dp))
-                        if (query.isNotBlank() || open == category) list.forEach { p ->
-                            val q = cart[p.id] ?: 0
-                            Card(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                                Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                                        Text(p.name, fontWeight = FontWeight.SemiBold)
-                                        Text(priceLine(p), fontSize = 13.sp)
-                                        if (q > 0 && mayorista) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                OutlinedTextField(especialUsd[p.id] ?: "", { especialUsd[p.id] = it },
-                                                    label = { Text("Total USD ($q u.)") }, singleLine = true,
-                                                    modifier = Modifier.weight(1f),
-                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                                                OutlinedTextField(especialCup[p.id] ?: "", { especialCup[p.id] = it },
-                                                    label = { Text("Total CUP ($q u.)") }, singleLine = true,
-                                                    modifier = Modifier.weight(1f),
-                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                                            }
-                                        }
-                                    }
-                                    IconButton(onClick = { if (q > 0) cart[p.id] = q - 1 }, enabled = q > 0) {
-                                        Icon(Icons.Default.Remove, "Quitar uno de ${p.name}")
-                                    }
-                                    Text("$q", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
-                                    IconButton(onClick = { cart[p.id] = q + 1 }) {
-                                        Icon(Icons.Default.Add, "Agregar uno de ${p.name}")
-                                    }
+                        val abierta = query.isNotBlank() || open == category
+                        item(key = "categoria|$category", contentType = "categoria") {
+                            CategoriaRow(
+                                nombre = category,
+                                cantidad = list.size,
+                                abierta = abierta,
+                                onToggle = { open = if (open == category) null else category }
+                            )
+                        }
+                        if (abierta) {
+                            val porSubcategoria = list.groupBy { it.subcategory.trim() }
+                            lazyItems(porSubcategoria[""] ?: emptyList(),
+                                key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
+                                ProductoSelectorRow(
+                                    producto = p,
+                                    cantidad = cart[p.id] ?: 0,
+                                    mayorista = mayorista,
+                                    especialUsd = especialUsd[p.id] ?: "",
+                                    especialCup = especialCup[p.id] ?: "",
+                                    onEspecialUsd = { especialUsd[p.id] = it },
+                                    onEspecialCup = { especialCup[p.id] = it },
+                                    onMenos = { if ((cart[p.id] ?: 0) > 0) cart[p.id] = (cart[p.id] ?: 0) - 1 },
+                                    onMas = { cart[p.id] = (cart[p.id] ?: 0) + 1 }
+                                )
+                            }
+                            porSubcategoria.filterKeys { it.isNotBlank() }.forEach { (sub, suyos) ->
+                                item(key = "sub|$category|$sub", contentType = "sub") {
+                                    SubcategoriaRow(nombre = sub, cantidad = suyos.size)
+                                }
+                                lazyItems(suyos, key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
+                                    ProductoSelectorRow(
+                                        producto = p,
+                                        cantidad = cart[p.id] ?: 0,
+                                        mayorista = mayorista,
+                                        especialUsd = especialUsd[p.id] ?: "",
+                                        especialCup = especialCup[p.id] ?: "",
+                                        onEspecialUsd = { especialUsd[p.id] = it },
+                                        onEspecialCup = { especialCup[p.id] = it },
+                                        onMenos = { if ((cart[p.id] ?: 0) > 0) cart[p.id] = (cart[p.id] ?: 0) - 1 },
+                                        onMas = { cart[p.id] = (cart[p.id] ?: 0) + 1 }
+                                    )
                                 }
                             }
                         }
                     }
                 }
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("Cesta: ${catalogMoney(usdAll)} USD · ${catalogMoney(cupAll)} CUP", fontWeight = FontWeight.Bold)
+                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Cesta",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                        Text(
+                            "${catalogMoney(usdAll)} USD · ${catalogMoney(cupAll)} CUP",
+                            modifier = Modifier.weight(1f),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = {
@@ -558,9 +628,98 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
                         )
                     },
                     enabled = chosen.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Usar en la venta") }
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) { Text("Usar en la venta", fontWeight = FontWeight.SemiBold) }
                 TextButton(onDismiss, Modifier.fillMaxWidth()) { Text("Volver a la venta") }
+            }
+        }
+    }
+}
+
+/** Fila de producto del selector de venta: misma estética que el catálogo, con la cesta */
+@Composable
+private fun ProductoSelectorRow(
+    producto: Product,
+    cantidad: Int,
+    mayorista: Boolean,
+    especialUsd: String,
+    especialCup: String,
+    onEspecialUsd: (String) -> Unit,
+    onEspecialCup: (String) -> Unit,
+    onMenos: () -> Unit,
+    onMas: () -> Unit
+) {
+    val enCesta = cantidad > 0
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = if (enCesta) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (enCesta) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(
+                    producto.name,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (enCesta) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    priceLine(producto),
+                    fontSize = 13.sp,
+                    color = if (enCesta) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (enCesta && mayorista) {
+                    Row(
+                        modifier = Modifier.padding(top = 6.dp, end = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutlinedTextField(
+                            especialUsd, onEspecialUsd,
+                            label = { Text("Total USD ($cantidad u.)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
+                        OutlinedTextField(
+                            especialCup, onEspecialCup,
+                            label = { Text("Total CUP ($cantidad u.)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                        )
+                    }
+                }
+            }
+            IconButton(onClick = onMenos, enabled = enCesta, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Remove, "Quitar uno de ${producto.name}", modifier = Modifier.size(18.dp))
+            }
+            Text(
+                text = "$cantidad",
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 4.dp),
+                color = if (enCesta) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+            )
+            IconButton(onClick = onMas, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Add, "Agregar uno de ${producto.name}", modifier = Modifier.size(18.dp))
             }
         }
     }

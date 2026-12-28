@@ -1,10 +1,14 @@
 package com.minegociobelleza
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
@@ -13,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -155,20 +160,41 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(16.dp)) {
+            Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("Pedidos pendientes", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClose) { Text("Cerrar") }
+                    Column(Modifier.weight(1f)) {
+                        Text("Pedidos pendientes", fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (pedidos.isEmpty()) "No cuentan como venta hasta que se cobran"
+                            else "${pedidos.size} ${if (pedidos.size == 1) "pedido" else "pedidos"} · no cuentan como venta hasta cobrarse",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    TextButton(onClose, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Cerrar") }
                 }
-                Button(onClick = { nuevo = true }, modifier = Modifier.fillMaxWidth()) { Text("+ Nuevo pedido") }
-                OutlinedButton(
-                    onClick = {
-                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(android.content.Intent.EXTRA_TEXT, pedidosCompartirTexto(pedidos))
-                        runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir pedidos")) }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Compartir pedidos") }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { nuevo = true },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) { Text("Nuevo pedido", maxLines = 1) }
+                    OutlinedButton(
+                        onClick = {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, pedidosCompartirTexto(pedidos))
+                            runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir pedidos")) }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        enabled = pedidos.isNotEmpty(),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) { Text("Compartir", maxLines = 1) }
+                }
                 OutlinedTextField(
                     query, { query = it },
                     label = { Text("Buscar pedido") },
@@ -178,48 +204,42 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
                 )
                 Spacer(Modifier.height(8.dp))
-                if (pedidos.isEmpty()) Text("No hay pedidos pendientes.")
-                if (pedidos.isNotEmpty() && visible.isEmpty()) Text(
+                val vacio = pedidos.isEmpty()
+                if (vacio) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            "Aún no hay pedidos pendientes. Crea uno para apartar el producto y cobrarlo después.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
+                }
+                if (!vacio && visible.isEmpty()) Text(
                     "Ningún pedido coincide con la búsqueda.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).privacidadBlur()) {
-                    visible.forEach { p ->
-                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(
-                                    (if (p.wholesale) "MAYORISTA · " else "") + p.client.ifBlank { "Cliente" },
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                if (p.product.isNotBlank()) Text(p.product, fontSize = 13.sp)
-                                Text(
-                                    listOfNotNull(
-                                        p.usd.takeIf { it.isNotBlank() }?.let { "$it USD" },
-                                        p.cup.takeIf { it.isNotBlank() }?.let { "$it CUP" }
-                                    ).joinToString(" + "),
-                                    fontSize = 13.sp
-                                )
-                                if (p.note.isNotBlank()) Text(
-                                    "📝 ${p.note}",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                                    IconButton(onClick = {
-                                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                            .putExtra(android.content.Intent.EXTRA_TEXT, pedidoTexto(p))
-                                        runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir pedido")) }
-                                    }) {
-                                        Icon(Icons.Default.Share, contentDescription = "Compartir ${p.client}")
-                                    }
-                                    IconButton(onClick = { editing = p }) {
-                                        Icon(Icons.Default.Edit, contentDescription = "Editar ${p.client}")
-                                    }
-                                    TextButton({ borrando = p }) { Text("Borrar") }
-                                    Button({ onCobrar(p) }) { Text("Cobrar") }
-                                }
-                            }
-                        }
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f).privacidadBlur(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    lazyItems(visible, key = { it.id }, contentType = { "pedido" }) { p ->
+                        PedidoCard(
+                            pedido = p,
+                            onShare = {
+                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                    .putExtra(android.content.Intent.EXTRA_TEXT, pedidoTexto(p))
+                                runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir pedido")) }
+                            },
+                            onEdit = { editing = p },
+                            onDelete = { borrando = p },
+                            onCobrar = { onCobrar(p) }
+                        )
                     }
                 }
             }
@@ -294,6 +314,218 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
             wholesale = pedido.wholesale
         )
         SugerirProductos(pseudo) { suggestFor = null }
+    }
+}
+
+/** Montos del pedido tal como están guardados: "X USD + Y CUP" */
+private fun montosPedido(p: Pedido): String = listOfNotNull(
+    p.usd.takeIf { it.isNotBlank() }?.let { "$it USD" },
+    p.cup.takeIf { it.isNotBlank() }?.let { "$it CUP" }
+).joinToString(" + ")
+
+private const val PEDIDO_ITEMS_VISIBLES = 4
+
+/**
+ * Tarjeta de un pedido pendiente. Solo dibujo: sin sombras, sin animaciones por ítem.
+ * Cabecera (cliente + contador), cuerpo de ítems, franja de total y fila de acciones.
+ */
+@Composable
+private fun PedidoCard(
+    pedido: Pedido,
+    onShare: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onCobrar: () -> Unit
+) {
+    // Ítems guardados: nombre y cantidad se muestran tal cual, sin tocarlos
+    val items = remember(pedido.lines, pedido.product) {
+        val guardadas = parseLineas(pedido.lines)
+        if (guardadas.isNotEmpty()) guardadas.map { l -> l.cant to l.nombre }
+        else pedido.product.split("\n").map { it.trim() }.filter { it.isNotBlank() }.map { null to it }
+    }
+    var abierto by remember(pedido.id) { mutableStateOf(false) }
+    val plegable = items.size > PEDIDO_ITEMS_VISIBLES
+    val mostrados = if (plegable && !abierto) items.take(PEDIDO_ITEMS_VISIBLES) else items
+    val montos = montosPedido(pedido)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            // Cabecera: cliente a la izquierda, contador de productos a la derecha
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        pedido.client.ifBlank { "Cliente" },
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (pedido.wholesale) Text(
+                        "Mayorista",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        maxLines = 1
+                    )
+                }
+                if (items.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = if (items.size == 1) "1 producto" else "${items.size} productos",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            style = LocalTextStyle.current.tnum
+                        )
+                    }
+                }
+            }
+
+            // Cuerpo: nombres y cantidades guardados, con sangría y divisor sutil
+            if (mostrados.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp)) {
+                    mostrados.forEachIndexed { index, (cant, nombre) ->
+                        if (index > 0) HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (cant != null) Text(
+                                "${cant}×",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = LocalTextStyle.current.tnum
+                            )
+                            Text(
+                                nombre,
+                                modifier = Modifier.weight(1f),
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (plegable) TextButton(
+                        onClick = { abierto = !abierto },
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                        modifier = Modifier.heightIn(min = 36.dp)
+                    ) {
+                        Text(
+                            if (abierto) "Ver menos" else "Ver los ${items.size} productos",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+
+            if (pedido.note.isNotBlank()) Text(
+                "📝 ${pedido.note}",
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 4.dp),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            // Total: franja con cifras tabulares, una sola línea
+            if (montos.isNotBlank()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Total",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                        Text(
+                            montos,
+                            modifier = Modifier.weight(1f),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            style = LocalTextStyle.current.tnum
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+            // Acciones: secundarias a la izquierda, el cobro a la derecha
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilledTonalIconButton(
+                    onClick = onShare,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(40.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                ) { Icon(Icons.Default.Share, "Compartir pedido", Modifier.size(18.dp)) }
+                FilledTonalIconButton(
+                    onClick = onEdit,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(40.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                ) { Icon(Icons.Default.Edit, "Editar pedido", Modifier.size(18.dp)) }
+                FilledTonalIconButton(
+                    onClick = onDelete,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(40.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                ) { Icon(Icons.Default.Delete, "Borrar pedido", Modifier.size(18.dp)) }
+                Spacer(Modifier.weight(1f))
+                Button(
+                    onClick = onCobrar,
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 40.dp)
+                ) { Text("Cobrar", fontWeight = FontWeight.SemiBold) }
+            }
+        }
     }
 }
 
