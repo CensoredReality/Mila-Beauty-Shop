@@ -13,6 +13,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.core.app.NotificationCompat
+import androidx.core.graphics.drawable.toBitmap
 
 /**
  * Acceso rápido a "Nueva venta" con el teléfono bloqueado.
@@ -28,7 +29,8 @@ object AccesoRapido {
     /** Clave de preferencias: el aviso está activado */
     const val CLAVE_AVISO = "acceso_aviso"
 
-    private const val CANAL = "vendi_acceso_rapido"
+    private const val CANAL = "vendi_acceso_rapido_2"
+    private const val CANAL_VIEJO = "vendi_acceso_rapido"
     private const val AVISO_ID = 4101
 
     fun intentVenta(context: Context): Intent =
@@ -54,15 +56,20 @@ object AccesoRapido {
     private fun canal(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            // El canal anterior era de importancia baja y el teléfono lo ocultaba en la pantalla
+            // de bloqueo. Se borra y se crea uno nuevo, sin sonido pero visible al bloquear.
+            runCatching { nm.deleteNotificationChannel(CANAL_VIEJO) }
             if (nm.getNotificationChannel(CANAL) == null) {
                 val ch = NotificationChannel(
                     CANAL,
                     "Registrar venta",
-                    NotificationManager.IMPORTANCE_LOW
+                    NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
                     description = "Acceso rápido al registro de ventas"
                     setShowBadge(false)
                     enableVibration(false)
+                    setSound(null, null)
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 }
                 nm.createNotificationChannel(ch)
             }
@@ -79,14 +86,19 @@ object AccesoRapido {
         canal(context)
         val pi = pendienteVenta(context)
         val aviso = NotificationCompat.Builder(context, CANAL)
-            .setSmallIcon(R.drawable.ic_logo)
+            .setSmallIcon(R.drawable.ic_mosaico)
+            .setLargeIcon(
+                Icon.createWithResource(context, R.drawable.ic_logo)
+                    .loadDrawable(context)
+                    ?.toBitmap()
+            )
             .setContentTitle("Vendí · Registrar venta")
             .setContentText("Toca para abrir el registro de ventas.")
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
-            .setSilent(true)
+            .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setContentIntent(pi)
             .addAction(0, "Registrar venta", pi)
@@ -120,7 +132,7 @@ object AccesoRapido {
             return
         }
         val comp = ComponentName(activity, MosaicoVendi::class.java)
-        val icono = Icon.createWithResource(activity, R.drawable.ic_logo)
+        val icono = Icon.createWithResource(activity, R.drawable.ic_mosaico)
         try {
             barra.requestAddTileService(comp, "Vendí", icono, activity.mainExecutor) { codigo ->
                 val ok = codigo == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||

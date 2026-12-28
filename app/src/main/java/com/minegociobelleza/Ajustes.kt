@@ -10,10 +10,13 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -57,6 +60,28 @@ private fun FilaSwitch(
     }
 }
 
+/** Fila que abre un grupo de ajustes */
+@Composable
+private fun FilaGrupo(titulo: String, detalle: String, onAbrir: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onAbrir() }
+            .padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(titulo, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+            Text(detalle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(
+            Icons.Default.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 @Composable
 fun AjustesDialog(onClose: () -> Unit) {
     val context = LocalContext.current
@@ -72,6 +97,9 @@ fun AjustesDialog(onClose: () -> Unit) {
     var sonidoEntrada by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_ENTRADA, true)) }
     var sonidoVenta by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VENTA, true)) }
     var avisoVenta by remember { mutableStateOf(AccesoRapido.activo(context)) }
+
+    // 0 = lista de grupos, 1 = sonidos, 2 = seguridad, 3 = registrar venta sin abrir la app
+    var seccion by remember { mutableIntStateOf(0) }
 
     val permisoAviso = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -105,19 +133,40 @@ fun AjustesDialog(onClose: () -> Unit) {
         }
     }
 
+    val titulo = when (seccion) {
+        1 -> "Sonidos"
+        2 -> "Seguridad y privacidad"
+        3 -> "Registrar venta"
+        else -> "Ajustes"
+    }
+
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize()) {
-                // Cabecera limpia con X: no compite con la barra inferior
+                // Cabecera: vuelta atrás en los grupos, X siempre para cerrar
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Ajustes", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                    if (seccion != 0) IconButton(onClick = { seccion = 0 }) {
+                        Icon(
+                            Icons.Default.ArrowBack,
+                            contentDescription = "Volver",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Text(
+                        titulo,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f)
+                    )
                     IconButton(onClick = onClose) {
                         Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -129,118 +178,127 @@ fun AjustesDialog(onClose: () -> Unit) {
                         .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("Sonidos", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
-                    FilaSwitch(
-                        "Sonidos de la app", "Entrada y venta guardada.", sonidos
-                    ) { on ->
-                        sonidos = on
-                        prefs.edit().putBoolean(Sonidos.CLAVE_GENERAL, on).apply()
-                    }
-                    FilaSwitch(
-                        "Entrada", "Al abrir la app.", sonidoEntrada, sonidos
-                    ) { on ->
-                        sonidoEntrada = on
-                        prefs.edit().putBoolean(Sonidos.CLAVE_ENTRADA, on).apply()
-                    }
-                    FilaSwitch(
-                        "Venta guardada", "Sonido de impresora al guardar una venta.", sonidoVenta, sonidos
-                    ) { on ->
-                        sonidoVenta = on
-                        prefs.edit().putBoolean(Sonidos.CLAVE_VENTA, on).apply()
-                    }
+                    when (seccion) {
+                        0 -> {
+                            FilaGrupo("Sonidos", "Entrada y venta guardada.") { seccion = 1 }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            FilaGrupo("Seguridad y privacidad", "Bloqueo, modo privacidad y capturas.") { seccion = 2 }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            FilaGrupo("Registrar venta sin abrir la app", "Aviso fijo y mosaico de Ajustes rápidos.") { seccion = 3 }
+                        }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    Text("Seguridad y privacidad", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
-                    FilaSwitch(
-                        "Pedir el bloqueo del teléfono al abrir", "Usa tu PIN, patrón o huella.", lock && secure, secure
-                    ) { on ->
-                        lock = on
-                        prefs.edit().putBoolean("lock", on).apply()
-                    }
-                    if (lock && secure) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Al salir y volver a la app, pedir bloqueo:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            OPCIONES_ESPERA.forEach { (valor, texto) ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(
-                                        selected = espera == valor,
-                                        onClick = {
-                                            espera = valor
-                                            prefs.edit().putInt("lock_timeout", valor).apply()
-                                        }
-                                    )
-                                    Text(texto, color = MaterialTheme.colorScheme.onSurface)
-                                }
+                        1 -> {
+                            FilaSwitch(
+                                "Sonidos de la app", "Entrada y venta guardada.", sonidos
+                            ) { on ->
+                                sonidos = on
+                                prefs.edit().putBoolean(Sonidos.CLAVE_GENERAL, on).apply()
+                            }
+                            FilaSwitch(
+                                "Entrada", "Al abrir la app.", sonidoEntrada, sonidos
+                            ) { on ->
+                                sonidoEntrada = on
+                                prefs.edit().putBoolean(Sonidos.CLAVE_ENTRADA, on).apply()
+                            }
+                            FilaSwitch(
+                                "Venta guardada", "Sonido de impresora al guardar una venta.", sonidoVenta, sonidos
+                            ) { on ->
+                                sonidoVenta = on
+                                prefs.edit().putBoolean(Sonidos.CLAVE_VENTA, on).apply()
                             }
                         }
-                    }
-                    FilaSwitch(
-                        "Modo privacidad",
-                        "Cubre con un velo las ventas, el cierre, las tarjetas y las notas.",
-                        privacy && secure, secure
-                    ) { on ->
-                        if (on) pedirPrivacidad = true
-                        else {
-                            privacy = false
-                            prefs.edit().putBoolean("privacy", false).apply()
-                            Privacidad.oculto = false
-                            Privacidad.velado = false
-                        }
-                    }
-                    FilaSwitch(
-                        "Impedir capturas de pantalla",
-                        "Bloquea las capturas y grabaciones dentro de Vendí.",
-                        capturas
-                    ) { on ->
-                        if (on) pedirCapturas = true
-                        else {
-                            capturas = false
-                            prefs.edit().putBoolean("bloquear_capturas", false).apply()
-                            aplicarBloqueoCapturas(context, false)
-                        }
-                    }
-                    if (!secure) Text(
-                        "Para el bloqueo y el modo privacidad, primero pon un PIN, patrón o huella en tu teléfono.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    Text("Registrar venta sin abrir la app", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
-                    FilaSwitch(
-                        "Aviso fijo en la pantalla de bloqueo",
-                        "Se ve con el teléfono bloqueado y abre el registro de ventas. No muestra montos.",
-                        avisoVenta
-                    ) { activarAviso(it) }
-                    VendiCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                "Mosaico en Ajustes rápidos",
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                "Baja la cortina de notificaciones y toca Vendí. Un toque y pide el desbloqueo.",
+                        2 -> {
+                            FilaSwitch(
+                                "Pedir el bloqueo del teléfono al abrir", "Usa tu PIN, patrón o huella.", lock && secure, secure
+                            ) { on ->
+                                lock = on
+                                prefs.edit().putBoolean("lock", on).apply()
+                            }
+                            if (lock && secure) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Al salir y volver a la app, pedir bloqueo:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    OPCIONES_ESPERA.forEach { (valor, texto) ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            RadioButton(
+                                                selected = espera == valor,
+                                                onClick = {
+                                                    espera = valor
+                                                    prefs.edit().putInt("lock_timeout", valor).apply()
+                                                }
+                                            )
+                                            Text(texto, color = MaterialTheme.colorScheme.onSurface)
+                                        }
+                                    }
+                                }
+                            }
+                            FilaSwitch(
+                                "Modo privacidad",
+                                "Cubre con un velo las ventas, el cierre, las tarjetas y las notas.",
+                                privacy && secure, secure
+                            ) { on ->
+                                if (on) pedirPrivacidad = true
+                                else {
+                                    privacy = false
+                                    prefs.edit().putBoolean("privacy", false).apply()
+                                    Privacidad.oculto = false
+                                    Privacidad.velado = false
+                                }
+                            }
+                            FilaSwitch(
+                                "Impedir capturas de pantalla",
+                                "Bloquea las capturas y grabaciones dentro de Vendí.",
+                                capturas
+                            ) { on ->
+                                if (on) pedirCapturas = true
+                                else {
+                                    capturas = false
+                                    prefs.edit().putBoolean("bloquear_capturas", false).apply()
+                                    aplicarBloqueoCapturas(context, false)
+                                }
+                            }
+                            if (!secure) Text(
+                                "Para el bloqueo y el modo privacidad, primero pon un PIN, patrón o huella en tu teléfono.",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            OutlinedButton(
-                                onClick = {
-                                    val actividad = context.actividad()
-                                    if (actividad == null) return@OutlinedButton
-                                    AccesoRapido.pedirMosaico(actividad) { ok ->
-                                        val texto = if (ok) "Mosaico listo. Baja la cortina y toca Vendí."
-                                        else "Baja la cortina, toca el lápiz y arrastra Vendí a la primera fila."
-                                        Toast.makeText(context, texto, Toast.LENGTH_LONG).show()
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Añadir mosaico") }
+                        }
+
+                        else -> {
+                            FilaSwitch(
+                                "Aviso fijo en la pantalla de bloqueo",
+                                "Se ve con el teléfono bloqueado y abre el registro de ventas. No muestra montos.",
+                                avisoVenta
+                            ) { activarAviso(it) }
+                            VendiCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        "Mosaico en Ajustes rápidos",
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        "Baja la cortina de notificaciones y toca Vendí. Un toque y pide el desbloqueo.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            val actividad = context.actividad()
+                                            if (actividad == null) return@OutlinedButton
+                                            AccesoRapido.pedirMosaico(actividad) { ok ->
+                                                val texto = if (ok) "Mosaico listo. Baja la cortina y toca Vendí."
+                                                else "Baja la cortina, toca el lápiz y arrastra Vendí a la primera fila."
+                                                Toast.makeText(context, texto, Toast.LENGTH_LONG).show()
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Añadir mosaico") }
+                                }
+                            }
                         }
                     }
                 }
