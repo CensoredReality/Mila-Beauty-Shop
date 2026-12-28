@@ -201,6 +201,8 @@ fun VentasTab(
             }
         } else if (viewMode == 0) {
             LazyColumn(
+                modifier = Modifier.fillMaxWidth().vendiEdgeFade(),
+                contentPadding = PaddingValues(top = VendiScroll.FadeHeight, bottom = VendiScroll.FadeHeight),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 groupedByDay.forEach { (dateKey, daySales) ->
@@ -293,6 +295,8 @@ fun VentasTab(
             }
         } else {
             LazyColumn(
+                modifier = Modifier.fillMaxWidth().vendiEdgeFade(),
+                contentPadding = PaddingValues(top = VendiScroll.FadeHeight, bottom = VendiScroll.FadeHeight),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {

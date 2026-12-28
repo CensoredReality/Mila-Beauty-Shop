@@ -28,8 +28,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +46,50 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
+
+/** Altura del difuminado en cada extremo de las listas */
+object VendiScroll {
+    val FadeHeight: Dp = 36.dp
+}
+
+/**
+ * Difumina el contenido al llegar a los bordes superior e inferior del área de scroll.
+ * No pinta ningún color por encima del contenido: baja la opacidad del propio contenido,
+ * así que el fondo de la app se sigue viendo igual en toda la pantalla.
+ * Solo dibuja; no bloquea toques ni gestos.
+ */
+@Composable
+fun Modifier.vendiEdgeFade(
+    topFadeHeight: Dp = VendiScroll.FadeHeight,
+    bottomFadeHeight: Dp = VendiScroll.FadeHeight
+): Modifier {
+    val density = LocalDensity.current
+    val topPx = with(density) { topFadeHeight.toPx() }
+    val bottomPx = with(density) { bottomFadeHeight.toPx() }
+    return this.drawWithContent {
+        val h = size.height
+        val topStop = (topPx / h).coerceIn(0f, 1f)
+        val bottomStop = (1f - bottomPx / h).coerceIn(0f, 1f)
+        if (h <= 0f || topStop >= bottomStop) {
+            drawContent()
+        } else {
+            drawIntoCanvas { canvas ->
+                canvas.saveLayer(Rect(Offset.Zero, size), Paint())
+            }
+            drawContent()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    topStop to Color.Black,
+                    bottomStop to Color.Black,
+                    1f to Color.Transparent
+                ),
+                blendMode = BlendMode.DstIn
+            )
+            drawIntoCanvas { canvas -> canvas.restore() }
+        }
+    }
+}
 
 /** Tarjeta base de Vendí: 24dp por defecto, borde fino y color de superficie */
 @Composable

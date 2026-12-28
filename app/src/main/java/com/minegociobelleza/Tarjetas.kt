@@ -159,7 +159,13 @@ fun TarjetasTab() {
     fun save(l: List<Tarjeta>) { cards = l; store(prefs, l) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().vendiEdgeFade(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = VendiScroll.FadeHeight,
+            bottom = VendiScroll.FadeHeight
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
