@@ -66,6 +66,15 @@ class ClientesTest {
         assertEquals("Mila", fichas.first().nombre)
     }
 
+    @Test fun un_cliente_con_ventas_pagadas_sigue_en_la_lista() {
+        // Un cliente con todo pagado aparece en la lista, sin deuda
+        val fichas = fichasDeClientes(listOf(venta(1, "Yeni", "8", pagada = true)), emptyList())
+        assertEquals(1, fichas.size)
+        assertEquals("Yeni", fichas[0].nombre)
+        assertEquals(BigDecimal.ZERO, fichas[0].deudaUsd)
+        assertEquals(0, fichas[0].pendientes)
+    }
+
     @Test fun el_aviso_de_fiado_cambia_con_el_limite() {
         assertNull(avisoFiado("", ventas, null))
         assertNull(avisoFiado("Yeni", ventas, null))

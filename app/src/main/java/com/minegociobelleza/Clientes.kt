@@ -3,8 +3,6 @@ package com.minegociobelleza
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
@@ -57,25 +55,28 @@ private fun sumaUsd(sales: List<LocalSale>): BigDecimal =
     sales.fold(BigDecimal.ZERO) { a, s -> a.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
 
 /**
- * Une los clientes guardados con los que solo aparecen en ventas por cobrar.
+ * Une los clientes guardados con los que aparecen en cualquier venta, pagada o no.
+ * Así un cliente ya registrado sigue en la lista aunque no deba nada.
  * Primero los que deben, y dentro de cada grupo el más reciente.
  */
 fun fichasDeClientes(sales: List<LocalSale>, clientes: List<Cliente>): List<FichaCliente> {
     val guardados = clientes.associateBy { it.nombreNorm }
-    val conDeuda = sales
-        .filter { !it.isPaid && !esClienteGenerico(it.client) }
+    val enVentas = sales
+        .filter { !esClienteGenerico(it.client) }
         .groupBy { normCliente(it.client) }
 
-    val nombres = (guardados.keys + conDeuda.keys).filter { it.isNotBlank() }
+    val nombres = (guardados.keys + enVentas.keys).filter { it.isNotBlank() }
     return nombres.map { norm ->
         val c = guardados[norm]
+        val delCliente = enVentas[norm].orEmpty()
         val pendientes = pendientesDe(sales, norm)
         FichaCliente(
-            nombre = c?.nombre ?: pendientes.firstOrNull()?.client?.trim() ?: norm,
+            nombre = c?.nombre ?: delCliente.firstOrNull()?.client?.trim() ?: norm,
             deudaUsd = sumaUsd(pendientes),
             pendientes = pendientes.size,
             limiteUsd = c?.let { MoneyHelper.parse(it.limiteUsd) }?.takeIf { it.signum() > 0 },
-            ultimoUso = c?.ultimoUso ?: (pendientes.maxOfOrNull { it.id } ?: 0L)
+            ultimoUso = c?.ultimoUso
+                ?: (pendientes.maxOfOrNull { it.id } ?: delCliente.maxOfOrNull { it.id } ?: 0L)
         )
     }.sortedWith(
         compareByDescending<FichaCliente> { it.deudaUsd.signum() > 0 }
@@ -215,12 +216,12 @@ fun ClientesDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {
-                LazyColumn(
+                // Sin LazyColumn: la pantalla completa ya tiene scroll vertical.
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 12.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(visibles, key = { it.nombre }) { f ->
+                    visibles.forEach { f ->
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
