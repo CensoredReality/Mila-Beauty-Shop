@@ -89,6 +89,7 @@ var intentosClave by remember { mutableStateOf(0) }
 var pidiendoClave by remember { mutableStateOf(false) }
 var textoParaCompartir by remember { mutableStateOf<String?>(null) }
 var claveGuardar by remember { mutableStateOf("") }
+var restaurando by remember { mutableStateOf<File?>(null) }
 val scope = rememberCoroutineScope()
 val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -253,7 +254,65 @@ append(" te pedirá la contraseña (si la tiene) y después si quieres unir la c
 },
 color = MaterialTheme.colorScheme.onSurfaceVariant
 )
+val hoy = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+val copias = remember(show) { copiasAuto(context) }
+HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+Text(
+"Copia automática",
+fontWeight = FontWeight.Bold,
+color = MaterialTheme.colorScheme.onSurface
+)
+if (copias.isEmpty()) {
+Text(
+"Vendí guarda una copia por día dentro de la app, sin que tengas que hacer nada. Todavía no hay ninguna: aparece cuando abres la app con ventas anotadas.",
+fontSize = 12.sp,
+color = MaterialTheme.colorScheme.onSurfaceVariant
+)
+} else {
+Text(
+"Una por día, dentro de la app. Se guardan las últimas ${DIAS_COPIAS_AUTO}.",
+fontSize = 12.sp,
+color = MaterialTheme.colorScheme.onSurfaceVariant
+)
+copias.forEach { archivo ->
+Row(
+modifier = Modifier.fillMaxWidth(),
+verticalAlignment = Alignment.CenterVertically
+) {
+Text(
+"Copia del ${etiquetaCopiaAuto(archivo.name, hoy)}",
+fontSize = 13.sp,
+color = MaterialTheme.colorScheme.onSurface,
+modifier = Modifier.weight(1f),
+maxLines = 1
+)
+TextButton(onClick = { restaurando = archivo }) { Text("Restaurar") }
 }
+}
+}
+}
+}
+restaurando?.let { archivo ->
+val hoyDia = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+AlertDialog(
+onDismissRequest = { restaurando = null },
+title = { Text("¿Restaurar esta copia?") },
+text = {
+Text(
+"Copia del ${etiquetaCopiaAuto(archivo.name, hoyDia)}. Se agregan las ventas, productos, pedidos y notas que falten. Lo que ya tienes no cambia."
+)
+},
+confirmButton = {
+TextButton({
+restaurando = null
+scope.launch {
+val ok = restaurarCopiaAuto(context, archivo)
+toast(if (ok) "Copia restaurada ✓" else "No se pudo restaurar la copia")
+}
+}) { Text("Restaurar") }
+},
+dismissButton = { TextButton({ restaurando = null }) { Text("Cancelar") } }
+)
 }
 if (pidiendoClave) PasswordDialog(
 titulo = "Contraseña de la copia",

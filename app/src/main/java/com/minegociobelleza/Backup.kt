@@ -57,7 +57,8 @@ import java.util.Date
 import java.util.Locale
 internal const val PREFS = "belleza_prefs"
 internal class Copia(val data: JSONObject, val total: Int, val nuevas: Int)
-internal suspend fun exportBackup(context: Context, uri: Uri, clave: String) = withContext(Dispatchers.IO) {
+/** Todo el contenido de la copia, sin cifrar */
+private suspend fun jsonDeCopia(context: Context): String = withContext(Dispatchers.IO) {
 val data = JSONObject()
 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.forEach { (k, v) ->
 if (k != "sales_json") data.put(k, v)
@@ -67,10 +68,91 @@ data.put("sales", salesToJson(db.sales().all()))
 data.put("products", productsToJson(db.products().all()))
 data.put("pedidos", pedidosToJson(db.pedidos().all()))
 data.put("notas", notasToJson(db.notas().all()))
-val json = JSONObject().put("app", "MiNegocioBelleza").put("data", data).toString()
-val texto = if (clave.isNotBlank()) cifrarTexto(json, clave) else json
+JSONObject().put("app", "MiNegocioBelleza").put("data", data).toString()
+}
+
+/** Texto de la copia listo para guardar; cifrado si hay contraseña */
+internal suspend fun textoCopia(context: Context, clave: String): String {
+val json = jsonDeCopia(context)
+return if (clave.isNotBlank()) cifrarTexto(json, clave) else json
+}
+
+internal suspend fun exportBackup(context: Context, uri: Uri, clave: String): String {
+val texto = textoCopia(context, clave)
+withContext(Dispatchers.IO) {
 context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(texto.toByteArray()) }
-texto
+}
+return texto
+}
+
+// ---------- Copia automática: una por día, dentro de la app ----------
+
+/** Copias automáticas que se conservan; las más viejas se borran solas */
+internal const val DIAS_COPIAS_AUTO = 7
+
+/** Día de la última copia automática guardada */
+internal const val CLAVE_ULTIMA_AUTO = "copia_auto_dia"
+
+/** Carpeta privada de la app: nadie fuera de ella puede abrir estas copias */
+internal fun carpetaCopiasAuto(context: Context): File =
+File(File(context.filesDir, "copias"), "auto").apply { mkdirs() }
+
+/** Nombre de la copia automática de un momento dado */
+internal fun nombreCopiaAuto(ms: Long): String =
+"auto-" + SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date(ms)) + ".json"
+
+/** Día (yyyy-MM-dd) de una copia automática; vacío si el nombre no es de una copia */
+internal fun diaDeCopiaAuto(nombre: String): String =
+if (nombre.startsWith("auto-") && nombre.length >= 20) nombre.substring(5, 15) else ""
+
+/** Etiqueta corta de una copia automática, para la lista del panel */
+internal fun etiquetaCopiaAuto(nombre: String, hoyDia: String): String {
+val dia = diaDeCopiaAuto(nombre)
+if (dia.isBlank()) return nombre
+val hora = nombre.substring(16, 18) + ":" + nombre.substring(18, 20)
+val partes = dia.split("-")
+if (partes.size != 3) return "$dia, $hora"
+val fecha = "${partes[2]}/${partes[1]}/${partes[0]}"
+return if (dia == hoyDia) "Hoy, $hora" else "$fecha, $hora"
+}
+
+/** Verdadero si toca guardar la copia automática de hoy */
+internal fun tocaCopiaAuto(ultimaDia: String?, hoy: String, ventas: Int): Boolean =
+ventas > 0 && ultimaDia != hoy
+
+/** Nombres que sobran: se borran para dejar solo las [conservar] más nuevas */
+internal fun copiasAutoSobrantes(nombres: List<String>, conservar: Int = DIAS_COPIAS_AUTO): List<String> =
+if (conservar <= 0) emptyList() else nombres.sortedDescending().drop(conservar)
+
+/** Copias automáticas guardadas, de la más nueva a la más vieja */
+internal fun copiasAuto(context: Context): List<File> =
+(carpetaCopiasAuto(context).listFiles() ?: emptyArray())
+.filter { it.isFile && diaDeCopiaAuto(it.name).isNotEmpty() }
+.sortedByDescending { it.name }
+
+/** Guarda la copia de hoy y borra las sobrantes. Devuelve el archivo, o null si falló */
+internal suspend fun guardarCopiaAuto(context: Context): File? = withContext(Dispatchers.IO) {
+runCatching {
+val ahora = System.currentTimeMillis()
+val carpeta = carpetaCopiasAuto(context)
+val file = File(carpeta, nombreCopiaAuto(ahora))
+file.writeText(textoCopia(context, ""), Charsets.UTF_8)
+context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+.putString(CLAVE_ULTIMA_AUTO, diaDeCopiaAuto(file.name))
+.apply()
+copiasAutoSobrantes(carpeta.listFiles()?.map { it.name } ?: emptyList())
+.forEach { File(carpeta, it).delete() }
+file
+}.getOrNull()
+}
+
+/** Une una copia automática con los datos actuales: no borra nada */
+internal suspend fun restaurarCopiaAuto(context: Context, archivo: File): Boolean = withContext(Dispatchers.IO) {
+runCatching {
+val texto = archivo.readText(Charsets.UTF_8)
+unirCopia(context, abrirCopia(texto, null))
+true
+}.getOrDefault(false)
 }
 internal fun abrirCopia(texto: String, clave: String?): JSONObject {
 val raw = JSONObject(texto)

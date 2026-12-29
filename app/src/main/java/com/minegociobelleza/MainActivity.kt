@@ -169,6 +169,13 @@ val legacy = legacySales(prefs.getString("sales_json", "[]") ?: "[]")
 if (legacy.isNotEmpty()) db.sales().insertAll(legacy)
 prefs.edit().putBoolean("room_migrated", true).remove("sales_json").apply()
 }
+// Copia automática: una por día, sin pedir permiso de almacenamiento
+if (!Demo.activo) {
+val hoy = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+if (tocaCopiaAuto(prefs.getString(CLAVE_ULTIMA_AUTO, null), hoy, db.sales().count())) {
+guardarCopiaAuto(context)
+}
+}
 }
 fun saveReminders(newList: List<LocalReminder>) {
 reminders = newList

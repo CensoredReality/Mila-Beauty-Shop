@@ -68,4 +68,38 @@ class BackupTest {
         assertEquals(0, ventasDe(JSONObject()).size)
         assertEquals(0, ventasDe(JSONObject().put("sales", JSONArray())).size)
     }
+
+    @Test fun copia_automatica_una_por_dia() {
+        assertEquals(false, tocaCopiaAuto("2026-12-29", "2026-12-29", 3))
+        assertEquals(true, tocaCopiaAuto("2026-12-28", "2026-12-29", 3))
+        assertEquals(true, tocaCopiaAuto(null, "2026-12-29", 3))
+        // Sin ventas no hay nada que copiar
+        assertEquals(false, tocaCopiaAuto(null, "2026-12-29", 0))
+    }
+
+    @Test fun nombre_y_dia_de_la_copia_automatica() {
+        val ms = java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US)
+            .parse("2026-12-29-2114")!!.time
+        val nombre = nombreCopiaAuto(ms)
+        assertEquals("auto-2026-12-29-2114.json", nombre)
+        assertEquals("2026-12-29", diaDeCopiaAuto(nombre))
+        assertEquals("", diaDeCopiaAuto("copia-2026-12-29.json"))
+        assertEquals("Hoy, 21:14", etiquetaCopiaAuto(nombre, "2026-12-29"))
+        assertEquals("29/12/2026, 21:14", etiquetaCopiaAuto(nombre, "2026-12-30"))
+    }
+
+    @Test fun conserva_solo_las_ultimas_copias() {
+        val nombres = listOf(
+            "auto-2026-12-01-0900.json", "auto-2026-12-02-0900.json",
+            "auto-2026-12-03-0900.json", "auto-2026-12-04-0900.json",
+            "auto-2026-12-05-0900.json", "auto-2026-12-06-0900.json",
+            "auto-2026-12-07-0900.json", "auto-2026-12-08-0900.json",
+            "auto-2026-12-09-0900.json"
+        )
+        assertEquals(
+            listOf("auto-2026-12-01-0900.json", "auto-2026-12-02-0900.json"),
+            copiasAutoSobrantes(nombres).sorted()
+        )
+        assertEquals(emptyList<String>(), copiasAutoSobrantes(nombres.take(3)))
+    }
 }
