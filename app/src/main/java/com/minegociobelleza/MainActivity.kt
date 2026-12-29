@@ -70,9 +70,11 @@ var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) 
 var mostrarSplash by rememberSaveable {
 mutableStateOf(savedInstanceState == null && intent?.getStringExtra("accion") == null)
 }
-var revelarMenu by remember { mutableStateOf(false) }
-val alphaMenu = remember { Animatable(0f) }
-val desplazamientoMenu = remember { Animatable(28f) }
+// Si no hay entrada animada (app restaurada, venta desde el widget), el menú
+// debe verse de una vez. Antes quedaba con alfa 0 y solo se veía el fondo verde.
+var revelarMenu by remember { mutableStateOf(!mostrarSplash) }
+val alphaMenu = remember { Animatable(if (mostrarSplash) 0f else 1f) }
+val desplazamientoMenu = remember { Animatable(if (mostrarSplash) 28f else 0f) }
 LaunchedEffect(revelarMenu) {
 if (revelarMenu) {
 launch { alphaMenu.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }

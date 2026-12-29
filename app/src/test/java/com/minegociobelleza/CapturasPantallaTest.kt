@@ -135,12 +135,29 @@ class CapturasPantallaTest {
     /** Pantalla de cierre sola: el botón real de cerrar caja, sin navegar el menú */
     @Test
     fun cierre_de_caja_con_boton() {
-        val venta = LocalSale(
-            id = System.currentTimeMillis(), client = "Ana", product = "Labial",
-            amountUsd = "10.00", dateKey = hoy(), isPaid = true
+        val base = System.currentTimeMillis()
+        val ventas = listOf(
+            LocalSale(
+                id = base, client = "Ana", product = "Labial",
+                amountUsd = "10.00", dateKey = hoy(), isPaid = true,
+                paidUsd = "10.00", viaUsd = "", paidCup = "",
+                viaCup = "", otherCur = "", otherAmt = "", viaOther = ""
+            ),
+            LocalSale(
+                id = base + 1, client = "Yeni", product = "Crema",
+                amountUsd = "12.50", dateKey = hoy(), isPaid = true,
+                paidUsd = "", viaUsd = "", paidCup = "5000",
+                viaCup = "BPA", otherCur = "", otherAmt = "", viaOther = ""
+            ),
+            LocalSale(
+                id = base + 2, client = "Mila", product = "Set",
+                amountUsd = "20.00", dateKey = hoy(), isPaid = true,
+                paidUsd = "20.00", viaUsd = "Transferencia", paidCup = "",
+                viaCup = "", otherCur = "", otherAmt = "", viaOther = ""
+            )
         )
         compose.setContent {
-            VendiTheme(darkTheme = false) { CierreCaja(listOf(venta), hoy(), {}) }
+            VendiTheme(darkTheme = false) { CierreCaja(ventas, hoy(), {}) }
         }
         compose.waitForIdle()
         guardarDialogo("pantalla-cierre")

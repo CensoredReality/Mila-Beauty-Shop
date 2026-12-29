@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
@@ -122,6 +123,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var viaUsd by remember { mutableStateOf(borrador?.viaUsd ?: existing?.viaUsd ?: "") }
     var viaCup by remember { mutableStateOf(borrador?.viaCup ?: existing?.viaCup ?: "") }
     var viaOther by remember { mutableStateOf(borrador?.viaOther ?: existing?.viaOther ?: "") }
+    // Fiado: la venta queda como no cobrada y se suma a la deuda del cliente
+    var fiado by remember(existing?.id) { mutableStateOf(existing?.let { !it.isPaid } ?: false) }
 
     // El borrador se guarda solo, con una pausa corta para no escribir en cada tecla
     LaunchedEffect(
@@ -155,7 +158,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         "Mixto" -> usd.signum() > 0 && cup.signum() > 0
         else -> cur.isNotBlank() && other.signum() > 0 && num(curRate).signum() > 0 &&
             (plus != "USD" || usd.signum() > 0) && (plus != "CUP" || cup.signum() > 0)
-    }
+    } && (!fiado || !esClienteGenerico(client))
 
     @Composable
     fun monto(value: String, label: String, readOnly: Boolean = false, onChange: (String) -> Unit) =
@@ -252,7 +255,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
             lines = lineasJson,
             amountUsd = if (same) existing!!.amountUsd else total.setScale(2, RoundingMode.HALF_UP).toPlainString(),
             dateKey = existing?.dateKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
-            isPaid = existing?.isPaid ?: true,
+            isPaid = !fiado,
             paidUsd = plain(usd),
             paidCup = plain(cup),
             otherCur = if (otra) cur.trim() else "",
@@ -445,6 +448,11 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                         }
                     }
                 }
+                FiadoToggle(
+                    checked = fiado,
+                    onCheckedChange = { fiado = it },
+                    faltaNombre = fiado && esClienteGenerico(client)
+                )
                 if (avisoDeFiado != null) AvisoFiado(avisoDeFiado)
                 MayoristaToggle(checked = wholesale, onCheckedChange = { wholesale = it })
                 AmountInput(
@@ -570,6 +578,53 @@ private fun AvisoSugerencia(
                     Text("Usar", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+    }
+}
+
+/**
+ * Interruptor de fiado: la venta se guarda sin cobrar y se suma a la deuda
+ * del cliente. Pide el nombre porque una deuda sin nombre no se puede cobrar.
+ */
+@Composable
+private fun FiadoToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, faltaNombre: Boolean) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = if (checked) c.tertiaryContainer.copy(alpha = 0.6f) else c.surfaceContainerHigh,
+        border = BorderStroke(
+            1.dp,
+            if (checked) c.tertiary.copy(alpha = 0.55f) else c.outlineVariant.copy(alpha = 0.6f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Fiado · queda debiendo",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (checked) c.onTertiaryContainer else c.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    if (faltaNombre) "Escribe el nombre del cliente para guardar la deuda."
+                    else if (checked) "No entra en la caja de hoy. Se suma a la deuda del cliente."
+                    else "Apágalo si el cliente paga ahora y la venta entra en la caja.",
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = if (faltaNombre) c.error
+                    else if (checked) c.onTertiaryContainer.copy(alpha = 0.85f) else c.onSurfaceVariant,
+                    maxLines = 3
+                )
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
     }
 }

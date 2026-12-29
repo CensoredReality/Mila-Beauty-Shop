@@ -14,11 +14,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -43,6 +46,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.math.BigDecimal
@@ -488,60 +492,316 @@ internal fun cierreTexto(sales: List<LocalSale>): String {
         "\n\nVentas: ${sales.size}"
 }
 
+/** Monto con dos decimales y separadores de miles; nunca deja un cero suelto */
+private fun montoCierre(v: BigDecimal): String =
+    conMiles(v.setScale(2, RoundingMode.HALF_UP).toPlainString())
+
+/** Desglose del día: efectivo por divisa y cobros con transferencia o tarjeta por emisor */
+private class DesgloseCierre(
+    val totalUsd: BigDecimal,
+    val ventas: Int,
+    val efectivo: Map<String, BigDecimal>,
+    val porVia: Map<String, Map<String, BigDecimal>>
+)
+
+private fun desglosarCierre(delDia: List<LocalSale>): DesgloseCierre {
+    val efectivo = linkedMapOf<String, BigDecimal>()
+    val porVia = linkedMapOf<String, LinkedHashMap<String, BigDecimal>>()
+    fun add(destino: MutableMap<String, BigDecimal>, cur: String, valor: String) {
+        val v = MoneyHelper.parse(valor) ?: return
+        if (v.signum() == 0) return
+        destino[cur] = (destino[cur] ?: BigDecimal.ZERO).add(v)
+    }
+    delDia.forEach { s ->
+        val antigua = s.paidUsd.isEmpty() && s.paidCup.isEmpty() && s.otherAmt.isEmpty()
+        fun via(via: String, cur: String, monto: String) {
+            if (cur.isBlank()) return
+            if (via.isBlank()) add(efectivo, cur, monto)
+            else add(porVia.getOrPut(via.trim()) { linkedMapOf() }, cur, monto)
+        }
+        via(s.viaUsd, "USD", if (antigua) s.amountUsd else s.paidUsd)
+        via(s.viaCup, "CUP", s.paidCup)
+        via(s.viaOther, s.otherCur.trim(), s.otherAmt)
+        // El vuelto sale del efectivo en CUP
+        MoneyHelper.parse(s.vueltoCup)?.takeIf { it.signum() > 0 }?.let {
+            efectivo["CUP"] = (efectivo["CUP"] ?: BigDecimal.ZERO).subtract(it)
+        }
+    }
+    return DesgloseCierre(
+        totalUsd = delDia.fold(BigDecimal.ZERO) { a, s -> a.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) },
+        ventas = delDia.size,
+        efectivo = efectivo.filterValues { it.signum() != 0 },
+        porVia = porVia.filterValues { m -> m.values.any { it.signum() != 0 } }
+    )
+}
+
+/**
+ * Cierre de caja: corte contable con cabecera y acciones fijas, tarjeta héroe
+ * del día y desglose en tarjetas opacas. Sin blur ni animación infinita.
+ */
 @Composable
 internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val days = (sales.map { it.dateKey } + todayKey).distinct().sortedDescending()
+    val prefs = remember { context.getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE) }
+    val days = remember(sales, todayKey) { (sales.map { it.dateKey } + todayKey).distinct().sortedDescending() }
     var index by remember { mutableIntStateOf(days.indexOf(todayKey)) }
     var verDetalle by remember { mutableStateOf(false) }
     val day = days[index.coerceIn(0, days.lastIndex)]
     val label = day.split("-").reversed().joinToString("/")
     // Las ventas antiguas sin cobrar no son dinero en caja
-    val text = cierreTexto(sales.filter { it.dateKey == day && it.isPaid })
-    val prefs = context.getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
+    val pagos = remember(sales, day) { sales.filter { it.dateKey == day && it.isPaid } }
+    val desglose = remember(pagos) { desglosarCierre(pagos) }
+    val texto = remember(pagos) { cierreTexto(pagos) }
     var cerrada by remember { mutableStateOf(cerradaHoy(prefs)) }
+    val tasa = remember(prefs) { prefs.getString("rate", "") ?: "" }
+    val tarjetas = remember(prefs) { tarjetasGuardadas(prefs) }
+    val catalogo = remember { runCatching { loadCatalog(context) }.getOrNull() }
+    val c = MaterialTheme.colorScheme
 
-    VendiFullScreen(
-        title = "Cierre de caja",
-        onClose = onClose,
-        bottomBar = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = {
-                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(android.content.Intent.EXTRA_TEXT, "Cierre de caja $label\n\n$text")
-                        runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir cierre")) }
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                ) { Text("Compartir") }
-                PrimaryActionButton("Detalles", { verDetalle = true }, Modifier.weight(1f))
-            }
-        }
+    fun compartir() {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(android.content.Intent.EXTRA_TEXT, "Cierre de caja $label\n\n$texto")
+        runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir cierre")) }
+    }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
-        Column(Modifier.fillMaxWidth().privacidadBlur(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                TextButton({ index++ }, enabled = index < days.lastIndex) { Text("‹") }
-                Text(label, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                TextButton({ index-- }, enabled = index > 0) { Text("›") }
-            }
-            Text(
-                text,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-            )
-            // Solo el día de hoy se puede cerrar: abre la caja del próximo corte
-            if (day == todayKey) {
-                Spacer(Modifier.height(4.dp))
-                PrimaryActionButton(
-                    if (cerrada) "Caja cerrada hoy" else "Cerrar caja de hoy",
-                    { registrarCorte(prefs); cerrada = true },
-                    Modifier.fillMaxWidth()
-                )
+        Surface(Modifier.fillMaxSize(), color = c.background) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                // Cabecera opaca y fija: título, cierre y selector de fecha
+                Surface(color = c.surface, tonalElevation = 0.dp) {
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 6.dp, top = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Cierre de caja",
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = c.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = onClose) {
+                                Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = c.onSurfaceVariant)
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton({ index++ }, enabled = index < days.lastIndex) { Text("‹", fontSize = 24.sp) }
+                            Text(
+                                label,
+                                modifier = Modifier.weight(1f),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.onSurface,
+                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                            )
+                            TextButton({ index-- }, enabled = index > 0) { Text("›", fontSize = 24.sp) }
+                        }
+                        HorizontalDivider(color = c.outlineVariant)
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
+                        .privacidadBlur(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Tarjeta héroe: total consolidado del día
+                    Surface(shape = RoundedCornerShape(18.dp), color = c.primary) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Total cobrado del día",
+                                    fontSize = 12.sp,
+                                    color = c.onPrimary.copy(alpha = 0.85f),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (Demo.activo) {
+                                    Surface(color = c.tertiary, shape = RoundedCornerShape(50.dp)) {
+                                        Text(
+                                            "DEMO",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = c.onTertiary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                "≈ ${montoCierre(desglose.totalUsd)} USD",
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = c.onPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                            )
+                            Text(
+                                buildString {
+                                    append(if (desglose.ventas == 1) "1 venta" else "${desglose.ventas} ventas")
+                                    if (tasa.isNotBlank()) append(" · 1 USD = ${conMiles(tasa)} CUP")
+                                },
+                                fontSize = 12.sp,
+                                color = c.onPrimary.copy(alpha = 0.8f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                            )
+                        }
+                    }
+
+                    if (desglose.ventas == 0) {
+                        TarjetaCierre(titulo = "Sin cobros") {
+                            Text(
+                                "No hay ventas cobradas en este día. Las ventas fiadas no entran en la caja.",
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                color = c.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        TarjetaCierre(titulo = "Efectivo") {
+                            if (desglose.efectivo.isEmpty()) {
+                                Text("Sin cobros en efectivo.", fontSize = 13.sp, color = c.onSurfaceVariant)
+                            } else {
+                                desglose.efectivo.forEach { (cur, v) ->
+                                    FilaCierre(nombre = cur, valor = montoCierre(v) + " $cur")
+                                }
+                            }
+                        }
+
+                        TarjetaCierre(titulo = "Transferencia y tarjetas") {
+                            if (desglose.porVia.isEmpty()) {
+                                Text("Sin transferencias ni tarjetas.", fontSize = 13.sp, color = c.onSurfaceVariant)
+                            } else {
+                                desglose.porVia.entries.forEachIndexed { i, (via, montos) ->
+                                    if (i > 0) HorizontalDivider(color = c.outlineVariant.copy(alpha = 0.6f))
+                                    val tema = tarjetas.firstOrNull { it.name.equals(via, ignoreCase = true) }
+                                        ?.let { t -> catalogo?.themes?.get(t.themeId) }
+                                    val punto = when {
+                                        via == "Transferencia" -> c.tertiary
+                                        tema != null -> tema.color(tema.accent)
+                                        else -> c.secondary
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(8.dp).clip(CircleShape).background(punto))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            if (via == "Transferencia") via else "Tarjeta $via",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = c.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            montos.entries.joinToString(" · ") { "${montoCierre(it.value)} ${it.key}" },
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = c.onSurface,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Solo el día de hoy se puede cerrar: abre la caja del próximo corte
+                    if (day == todayKey) {
+                        PrimaryActionButton(
+                            if (cerrada) "Caja cerrada hoy" else "Cerrar caja de hoy",
+                            { registrarCorte(prefs); cerrada = true },
+                            Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                // Acciones ancladas abajo, sin huecos
+                Surface(color = c.surface, tonalElevation = 0.dp) {
+                    Column {
+                        HorizontalDivider(color = c.outlineVariant)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { compartir() },
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                            ) { Text("Compartir") }
+                            PrimaryActionButton("Detalles", { verDetalle = true }, Modifier.weight(1f))
+                        }
+                    }
+                }
             }
         }
     }
     if (verDetalle) DetalleCierre(sales.filter { it.dateKey == day && it.isPaid }, label) { verDetalle = false }
+}
+
+/** Tarjeta opaca del cierre con su título y un separador fino */
+@Composable
+private fun TarjetaCierre(titulo: String, contenido: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = c.surface,
+        border = BorderStroke(1.dp, c.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(titulo, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.onSurfaceVariant)
+            HorizontalDivider(color = c.outlineVariant.copy(alpha = 0.7f))
+            contenido()
+        }
+    }
+}
+
+/** Fila de monto: nombre a la izquierda, cifra con tnum a la derecha */
+@Composable
+private fun FilaCierre(nombre: String, valor: String) {
+    val c = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            nombre,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = c.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            valor,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = c.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+        )
+    }
 }
 
 /** Texto de las transferencias de una venta; vacío si todo fue en efectivo */
