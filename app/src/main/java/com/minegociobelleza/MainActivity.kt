@@ -214,7 +214,7 @@ var showMetricas by remember { mutableStateOf(false) }
 var showTraspaso by remember { mutableStateOf(false) }
 var exitoVisible by remember { mutableStateOf(false) }
 if (showMetricas) MetricasDialog(sales) { showMetricas = false }
-if (showTasa) HistorialTasaDialog { showTasa = false }
+if (showTasa) HistorialTasaDialog(onClose = { showTasa = false }, onAplicar = { updateRate(it) })
 if (showInfo) InfoNegocioDialog { showInfo = false }
 if (showAjustes) AjustesDialog { showAjustes = false }
 fun goTo(tab: Int, action: String?) {

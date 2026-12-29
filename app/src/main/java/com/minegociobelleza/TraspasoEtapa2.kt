@@ -33,6 +33,9 @@ internal fun Etapa2Traspaso(progreso: ProgresoTransferencia, onCancelar: () -> U
         verticalArrangement = Arrangement.spacedBy(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Colores leídos en la composición; el Canvas no puede leer el tema
+        val colorPista = SuperficieMasAltaT
+        val colorArco = EsmeraldaClaroT
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(210.dp)) {
             Canvas(Modifier.fillMaxSize()) {
                 val grosor = 12.dp.toPx()
@@ -40,12 +43,12 @@ internal fun Etapa2Traspaso(progreso: ProgresoTransferencia, onCancelar: () -> U
                 val arcoTam = Size(size.width - grosor, size.height - grosor)
                 val inicio = Offset(inset, inset)
                 drawArc(
-                    color = SuperficieMasAltaT, startAngle = -90f, sweepAngle = 360f,
+                    color = colorPista, startAngle = -90f, sweepAngle = 360f,
                     useCenter = false, topLeft = inicio, size = arcoTam,
                     style = Stroke(width = grosor, cap = StrokeCap.Round)
                 )
                 drawArc(
-                    color = EsmeraldaClaroT, startAngle = -90f,
+                    color = colorArco, startAngle = -90f,
                     sweepAngle = 360f * (progreso.porcentaje.coerceIn(0, 100) / 100f),
                     useCenter = false, topLeft = inicio, size = arcoTam,
                     style = Stroke(width = grosor, cap = StrokeCap.Round)

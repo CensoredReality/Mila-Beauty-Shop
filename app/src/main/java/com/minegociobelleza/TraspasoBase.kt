@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -17,20 +20,34 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 internal const val PUERTO_TRASPASO = 47821
 internal const val MAX_BYTES_TRASPASO = 50_000_000
-// Paleta oscura esmeralda del traspaso, alineada con VendíTheme (oscuro)
-internal val FondoT = Color(0xFF080E0C)
-internal val SuperficieT = Color(0xFF111C18)
-internal val SuperficieAltaT = Color(0xFF17251F)
-internal val SuperficieMasAltaT = Color(0xFF1D2E27)
-internal val BordeT = Color(0xFF20352D)
-internal val EsmeraldaT = Color(0xFF1E7B60)
-internal val EsmeraldaSuaveT = Color(0xFF0F3B2E)
-internal val EsmeraldaClaroT = Color(0xFF7EF0D4)
-internal val TextoT = Color(0xFFE3EDE8)
-internal val TextoSecT = Color(0xFFA4B8AF)
-internal val AmbarT = Color(0xFFFFD37A)
-internal val AmbarContT = Color(0xFF4A3410)
-internal val ErrorT = Color(0xFFFFB4AB)
+// Paleta del traspaso tomada del tema: cambia con el modo claro y oscuro.
+// Son getters de composición, así que deben leerse dentro de un @Composable.
+internal val FondoT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.background
+internal val SuperficieT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surface
+internal val SuperficieAltaT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainerHigh
+internal val SuperficieMasAltaT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surfaceContainerHighest
+internal val BordeT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.outlineVariant
+internal val EsmeraldaT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primary
+internal val EsmeraldaSuaveT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primaryContainer
+internal val EsmeraldaClaroT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.secondary
+internal val TextoT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurface
+internal val TextoSecT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.onSurfaceVariant
+internal val AmbarT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.tertiary
+internal val AmbarContT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.tertiaryContainer
+internal val ErrorT: Color
+  @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
 internal data class ProgresoTransferencia(
   val porcentaje: Int = 0,
   val enviados: Long = 0L,

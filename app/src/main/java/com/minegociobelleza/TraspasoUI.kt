@@ -112,16 +112,19 @@ internal fun RadarCircular(activo: Boolean) {
         animationSpec = infiniteRepeatable(tween(4500, easing = LinearEasing), RepeatMode.Restart),
         label = "giroRadar"
     )
+    // Los colores se leen aquí: dentro del Canvas ya no hay composición
+    val colorBorde = BordeT
+    val colorPulso = EsmeraldaClaroT
     Canvas(Modifier.size(190.dp)) {
         val centro = Offset(size.width / 2f, size.height / 2f)
         val radioMax = size.minDimension / 2f
         listOf(0.35f, 0.6f, 0.85f, 0.98f).forEach { f ->
-            drawCircle(color = BordeT, radius = radioMax * f, center = centro, style = Stroke(1.dp.toPx()))
+            drawCircle(color = colorBorde, radius = radioMax * f, center = centro, style = Stroke(1.dp.toPx()))
         }
         if (activo) {
-            drawCircle(color = EsmeraldaClaroT.copy(alpha = (1f - pulso) * 0.22f), radius = radioMax * pulso, center = centro)
+            drawCircle(color = colorPulso.copy(alpha = (1f - pulso) * 0.22f), radius = radioMax * pulso, center = centro)
             drawArc(
-                color = EsmeraldaClaroT.copy(alpha = 0.55f),
+                color = colorPulso.copy(alpha = 0.55f),
                 startAngle = giro,
                 sweepAngle = 55f,
                 useCenter = true,
@@ -129,7 +132,7 @@ internal fun RadarCircular(activo: Boolean) {
                 size = Size(radioMax * 1.96f, radioMax * 1.96f)
             )
         }
-        drawCircle(color = EsmeraldaClaroT.copy(alpha = if (activo) 0.9f else 0.5f), radius = 4.dp.toPx(), center = centro)
+        drawCircle(color = colorPulso.copy(alpha = if (activo) 0.9f else 0.5f), radius = 4.dp.toPx(), center = centro)
     }
 }
 
