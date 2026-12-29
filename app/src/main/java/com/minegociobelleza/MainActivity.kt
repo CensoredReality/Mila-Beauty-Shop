@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -365,50 +366,70 @@ containerColor = MaterialTheme.colorScheme.surface,
 titleContentColor = MaterialTheme.colorScheme.onSurface
 )
 )
-},
-bottomBar = {
-Column {
-// Aviso sobrio y simétrico: una cinta fina sobre la barra de pestañas
-if (Demo.activo) CintaDemo(onSalir = { Demo.salir(context) })
-// Fondo opaco y área del sistema incluida: ninguna tarjeta se solapa con los iconos
-NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Inicio", fontSize = 12.sp) })
-NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("Cálculo", fontSize = 12.sp) })
-NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Ventas", fontSize = 12.sp) })
-NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Default.Notifications, null) }, label = { Text("Alarmas", fontSize = 12.sp) })
-NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 }, icon = { Icon(Icons.Default.CreditCard, null) }, label = { Text("Tarjetas", fontSize = 12.sp) })
-}
-}
 }
 ) { padding ->
 val layoutDir = LocalLayoutDirection.current
+Column(Modifier.fillMaxSize()) {
+Row(Modifier.weight(1f).fillMaxWidth()) {
 Box(
 Modifier
-.fillMaxSize()
-                .padding(
-                    start = padding.calculateStartPadding(layoutDir),
-                    end = padding.calculateEndPadding(layoutDir)
-                )
+.weight(1f)
+.fillMaxHeight()
+.padding(start = padding.calculateStartPadding(layoutDir))
+.navigationBarsPadding()
 ) {
 Crossfade(
 targetState = selectedTab,
 animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
 label = "tabContent"
-            ) { tab ->
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(top = if (tab == 0) 0.dp else padding.calculateTopPadding())
-                ) {
-                when (tab) {
-                    0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
+) { tab ->
+Box(
+Modifier
+.fillMaxSize()
+.padding(top = if (tab == 0) 0.dp else padding.calculateTopPadding())
+) {
+when (tab) {
+0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
 1 -> ToolsTab(rate, roundingStep, ::updateRounding)
 2 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
 3 -> RemindersTab(reminders, ::saveReminders)
-                    4 -> TarjetasTab()
-                }
-                }
-            }
+4 -> TarjetasTab()
+}
+}
+}
+}
+// Barra de navegación lateral derecha: transparente y anclada abajo para alcance del pulgar
+Column(
+Modifier
+.fillMaxHeight()
+.width(72.dp)
+.padding(end = padding.calculateEndPadding(layoutDir))
+.statusBarsPadding()
+.navigationBarsPadding()
+.padding(vertical = 8.dp),
+verticalArrangement = Arrangement.Bottom,
+horizontalAlignment = Alignment.CenterHorizontally
+) {
+val navItems = listOf(
+0 to ("Inicio" to Icons.Default.Home),
+1 to ("Cálculo" to Icons.Default.Calculate),
+2 to ("Ventas" to Icons.Default.ReceiptLong),
+3 to ("Alarmas" to Icons.Default.Notifications),
+4 to ("Tarjetas" to Icons.Default.CreditCard)
+)
+navItems.forEach { (idx, pair) ->
+val (label, icon) = pair
+NavigationRailItem(
+selected = selectedTab == idx,
+onClick = { selectedTab = idx },
+icon = { Icon(icon, contentDescription = label) },
+label = { Text(label, fontSize = 10.sp) },
+alwaysShowLabel = false
+)
+}
+}
+}
+if (Demo.activo) CintaDemo(onSalir = { Demo.salir(context) })
 }
 var suggestFor by remember { mutableStateOf<LocalSale?>(null) }
 if (showSale) NuevaVenta(rate, { showSale = false }) { saveSales(listOf(it) + sales); showSale = false; suggestFor = it; exitoVisible = true }
