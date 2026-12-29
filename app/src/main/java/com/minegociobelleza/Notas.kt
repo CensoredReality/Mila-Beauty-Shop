@@ -115,7 +115,7 @@ fun NotasPanel() {
 
     // La nota rápida de la versión anterior pasa a ser una nota normal
     LaunchedEffect(Unit) {
-        val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+        val prefs = Demo.prefs(context)
         val old = prefs.getString("quick_notes", "") ?: ""
         if (old.isNotBlank()) {
             db.notas().save(Nota(System.currentTimeMillis(), "Nota rápida", old, false, System.currentTimeMillis()))

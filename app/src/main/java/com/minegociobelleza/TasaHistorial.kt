@@ -42,7 +42,7 @@ private fun leerHistorial(prefs: SharedPreferences): List<Pair<String, String>> 
 
 @Composable
 fun HistorialTasaDialog(onClose: () -> Unit) {
-    val prefs = LocalContext.current.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+    val prefs = Demo.prefs(LocalContext.current)
     val lista = remember { leerHistorial(prefs) }
     val actual = prefs.getString("rate", "400") ?: "400"
 

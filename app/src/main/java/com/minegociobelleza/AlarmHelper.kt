@@ -35,6 +35,8 @@ object AlarmHelper {
     }
 
     fun schedule(context: Context, id: Long, title: String, category: String, triggerAtMillis: Long): Boolean {
+        // En modo demo no se programan alarmas reales del sistema
+        if (Demo.activo) return false
         if (triggerAtMillis <= System.currentTimeMillis()) return false
         ensureChannel(context)
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -74,7 +76,8 @@ object AlarmHelper {
     }
 
     fun rescheduleAll(context: Context) {
-        val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+        if (Demo.activo) return
+        val prefs = Demo.prefs(context)
         val raw = prefs.getString("reminders_json", "[]") ?: "[]"
         runCatching {
             val arr = JSONArray(raw)
@@ -92,6 +95,7 @@ object AlarmHelper {
 
 class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (Demo.activo) return
         AlarmHelper.ensureChannel(context)
         val id = intent.getLongExtra("id", System.currentTimeMillis())
         val reqCode = ((id xor (id ushr 32)).toInt() and Int.MAX_VALUE).let { if (it == 0) 1 else it }

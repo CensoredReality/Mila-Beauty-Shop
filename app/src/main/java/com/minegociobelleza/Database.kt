@@ -172,12 +172,23 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         @Volatile private var instance: AppDatabase? = null
 
+        /** Base según el modo: en modo demo es una base en memoria, nunca el archivo real */
         fun get(context: Context): AppDatabase =
+            if (Demo.activo) Demo.db(context) else real(context)
+
+        /** Base real del negocio, en el archivo "vendi.db" */
+        fun real(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "vendi.db"
                 ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { instance = it }
             }
+
+        /** Base vacía en memoria: se usa en modo demo y se descarta al salir */
+        fun enMemoria(context: Context): AppDatabase =
+            Room.inMemoryDatabaseBuilder(context.applicationContext, AppDatabase::class.java)
+                .allowMainThreadQueries()
+                .build()
     }
 }
 

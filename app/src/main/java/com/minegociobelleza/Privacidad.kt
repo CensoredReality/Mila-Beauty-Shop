@@ -31,7 +31,7 @@ fun Modifier.privacidadBlur(): Modifier =
 @Composable
 fun CapaPrivacidad() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+    val prefs = remember { Demo.prefs(context) }
     // Al abrir la app, si el modo estaba activado, la información arranca tapada
     remember {
         Privacidad.oculto = prefs.getBoolean("privacy", false)

@@ -94,6 +94,8 @@ val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 fun today() = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 LaunchedEffect(Unit) {
+// En modo demo no se piden copias: los datos son de prueba
+if (Demo.activo) return@LaunchedEffect
 val last = prefs.getString("last_backup", "")?.toLongOrNull() ?: 0L
 val hasSales = AppDatabase.get(context).sales().count() > 0
 if (hasSales && System.currentTimeMillis() - last >= 7L * 24 * 60 * 60 * 1000 &&
@@ -196,7 +198,10 @@ OpcionRespaldo(
 Icons.Default.Backup,
 "Copia de seguridad",
 "Guardar o restaurar todos tus datos."
-) { menu = false; late = false; show = true }
+) {
+if (Demo.activo) toast("El Modo demo no guarda copias de seguridad")
+else { menu = false; late = false; show = true }
+}
 OpcionRespaldo(
 Icons.Default.Share,
 "Exportar ventas (Excel)",
@@ -206,7 +211,10 @@ OpcionRespaldo(
 Icons.Default.SwapHoriz,
 "Traspaso rápido (sin conexión)",
 "Pasa ventas, catálogo y pedidos a otro teléfono."
-) { menu = false; onTraspaso() }
+) {
+if (Demo.activo) toast("El Modo demo no pasa datos a otro teléfono")
+else { menu = false; onTraspaso() }
+}
 }
 }
 if (show) {

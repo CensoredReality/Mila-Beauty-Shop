@@ -111,7 +111,7 @@ fun ventasParaAlcance(
     else sales.filter { it.dateKey == hoy }
 }
 fun dispositivoId(context: Context): String {
-  val prefs = context.getSharedPreferences(PREFS_VENDI, Context.MODE_PRIVATE)
+  val prefs = Demo.prefs(context)
   val guardado = prefs.getString(CLAVE_DISPOSITIVO, null)
   if (!guardado.isNullOrBlank()) return guardado
   val id = runCatching {
@@ -153,7 +153,7 @@ fun categoriasFaltantes(productosFaltantes: List<Product>, actuales: List<Produc
 /** Lee la caja actual y la empaqueta según el alcance */
 suspend fun crearPaqueteTraspaso(context: Context, alcance: AlcanceTraspaso): PaqueteTraspaso =
   withContext(Dispatchers.IO) {
-    val prefs = context.getSharedPreferences(PREFS_VENDI, Context.MODE_PRIVATE)
+    val prefs = Demo.prefs(context)
     val hoy = hoyKey()
     val corte = prefs.getLong(CLAVE_ULTIMO_CORTE, 0L)
     val db = AppDatabase.get(context)
@@ -353,7 +353,7 @@ suspend fun reemplazarCajaConPaquete(
   seleccion: SeleccionTraspaso = SeleccionTraspaso.TODO
 ): Boolean = withContext(Dispatchers.IO) {
   val db = AppDatabase.get(context)
-  val prefs = context.getSharedPreferences(PREFS_VENDI, Context.MODE_PRIVATE)
+  val prefs = Demo.prefs(context)
   val actuales = db.sales().all()
   val actualesProductos = db.products().all()
   val actualesPedidos = db.pedidos().all()

@@ -99,7 +99,7 @@ fun CatalogoDialog(onClose: () -> Unit) {
     val context = LocalContext.current
     val db = remember { AppDatabase.get(context) }
     val scope = rememberCoroutineScope()
-    val prefs = remember { context.getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE) }
+    val prefs = remember { Demo.prefs(context) }
     val products by db.products().observeAll().collectAsState(initial = emptyList())
     var editing by remember { mutableStateOf<Product?>(null) }
     var deleting by remember { mutableStateOf<Product?>(null) }
@@ -444,7 +444,7 @@ private class Linea(val name: String, val qty: Int, val text: String, val usd: B
 fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit,
                      onUse: (String, String, String, Boolean, String) -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE) }
+    val prefs = remember { Demo.prefs(context) }
     val products by AppDatabase.get(context).products().observeAll().collectAsState(initial = emptyList())
     val cart = CestaVenta.cart
     val especialUsd = CestaVenta.especialUsd

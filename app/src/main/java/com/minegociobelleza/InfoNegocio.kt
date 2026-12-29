@@ -148,7 +148,7 @@ internal fun miniaturaBase64(texto: String, maxPx: Int): ImageBitmap? = runCatch
 @Composable
 fun InfoNegocioDialog(onClose: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+    val prefs = remember { Demo.prefs(context) }
     val inicial = remember { leerDatosNegocio(prefs) }
     var form by remember { mutableStateOf(inicial) }
     var guardado by remember { mutableStateOf(inicial) }

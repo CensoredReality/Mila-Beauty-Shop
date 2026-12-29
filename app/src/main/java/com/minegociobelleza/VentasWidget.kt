@@ -29,6 +29,8 @@ class VentasWidget : AppWidgetProvider() {
     companion object {
         /** Se llama cuando cambian las ventas o los pedidos */
         fun actualizar(context: Context) {
+            // En modo demo el widget real no se toca
+            if (Demo.activo) return
             Thread { pintar(context, null) }.start()
         }
 
@@ -53,7 +55,7 @@ class VentasWidget : AppWidgetProvider() {
         }
 
         private fun recopilar(context: Context): DatosWidget {
-            val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+            val prefs = Demo.prefs(context)
             val tasa = MoneyHelper.parse(prefs.getString("rate", "") ?: "") ?: BigDecimal.ZERO
             val db = AppDatabase.get(context)
             val todas = runCatching { runBlocking { db.sales().all() } }.getOrDefault(emptyList())

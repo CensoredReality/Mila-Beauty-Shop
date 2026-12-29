@@ -43,6 +43,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -62,6 +63,7 @@ getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
 .getBoolean("bloquear_capturas", true)
 )
 AccesoRapido.sincronizar(this)
+Demo.limpiarAlIniciar(this)
 setContent {
 val prefs = remember { getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
 var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
@@ -88,6 +90,9 @@ translationY = desplazamientoMenu.value.dp.toPx()
 }
 ) {
 Puerta(splashActivo = mostrarSplash) {
+// Al entrar o salir del modo demo se reconstruye todo: cada pantalla vuelve a
+// leer su origen de datos y no queda ningún estado temporal en memoria.
+key(Demo.activo) {
 BellezaMainApp(
 darkMode = darkMode,
 onToggleDarkMode = {
@@ -95,6 +100,7 @@ darkMode = !darkMode
 prefs.edit().putBoolean("dark_mode", darkMode).apply()
 }
 )
+}
 }
 }
 if (mostrarSplash) {
@@ -126,7 +132,7 @@ revelarMenu = true
 @Composable
 fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {}) {
 val context = LocalContext.current
-val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+val prefs = remember { Demo.prefs(context) }
 var selectedTab by remember { mutableIntStateOf(0) }
 var showExtrasSheet by remember { mutableStateOf(false) }
 var showSale by remember { mutableStateOf(false) }
@@ -328,7 +334,10 @@ Text("Mi Negocio", fontWeight = FontWeight.Bold)
 actions = {
 BackupButton(
 onExportar = { exportarVentasXlsx(context, sales) },
-onTraspaso = { showTraspaso = true }
+onTraspaso = {
+if (Demo.activo) Toast.makeText(context, "El Modo demo no pasa datos a otro teléfono", Toast.LENGTH_LONG).show()
+else showTraspaso = true
+}
 )
 IconButton(onClick = { showAjustes = true }) {
 Icon(Icons.Default.Settings, contentDescription = "Ajustes")
@@ -341,12 +350,16 @@ titleContentColor = MaterialTheme.colorScheme.onSurface
 )
 },
 bottomBar = {
+Column {
+// Aviso sobrio y simétrico: una cinta fina sobre la barra de pestañas
+if (Demo.activo) CintaDemo(onSalir = { Demo.salir(context) })
 NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
 NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Inicio", fontSize = 12.sp) })
 NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("Cálculo", fontSize = 12.sp) })
 NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Ventas", fontSize = 12.sp) })
 NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Default.Notifications, null) }, label = { Text("Alarmas", fontSize = 12.sp) })
 NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 }, icon = { Icon(Icons.Default.CreditCard, null) }, label = { Text("Tarjetas", fontSize = 12.sp) })
+}
 }
 }
 ) { padding ->
@@ -396,4 +409,38 @@ ExtraToolsSheet(prefs = prefs, roundingStep = roundingStep)
 }
 }
 if (exitoVisible) ExitoVenta { exitoVisible = false }
+}
+
+/** Cinta fina, de ancho completo, que avisa que la app está en modo demostración */
+@Composable
+internal fun CintaDemo(onSalir: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 6.dp)
+                .heightIn(min = 30.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Modo demo · datos de prueba",
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(
+                onClick = onSalir,
+                contentPadding = PaddingValues(horizontal = 10.dp),
+                modifier = Modifier.heightIn(min = 30.dp)
+            ) {
+                Text(
+                    "Salir",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
+        }
+    }
 }

@@ -155,7 +155,7 @@ private fun share(c: Context, t: Tarjeta) = runCatching {
 fun TarjetasTab() {
     val c = LocalContext.current
     val bottomSpace = vendiBottomSpace()
-    val prefs = remember { c.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+    val prefs = remember { Demo.prefs(c) }
     val catalog = remember { loadCatalog(c) }
     var cards by remember { mutableStateOf(load(prefs)) }
     var open by remember { mutableStateOf<Tarjeta?>(null) }

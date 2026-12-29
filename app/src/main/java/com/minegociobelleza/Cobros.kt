@@ -90,7 +90,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     }
     DisposableEffect(existing?.id) { onDispose { CestaVenta.limpiar() } }
     var wholesale by remember { mutableStateOf(existing?.wholesale ?: false) }
-    val prefs = LocalContext.current.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+    val prefs = Demo.prefs(LocalContext.current)
     var cur by remember { mutableStateOf(existing?.otherCur?.takeIf { it.isNotEmpty() } ?: prefs.getString("otra_nombre", "EUR") ?: "EUR") }
     var curText by remember { mutableStateOf(oldOther) }
     var curRate by remember { mutableStateOf(prefs.getString("otra_tasa", "") ?: "") }

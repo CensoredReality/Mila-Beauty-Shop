@@ -26,7 +26,7 @@ private const val TIPO_XLSX = "application/vnd.openxmlformats-officedocument.spr
  */
 fun exportarVentasXlsx(context: Context, sales: List<LocalSale>) {
     val app = context.applicationContext
-    val prefs = app.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+    val prefs = Demo.prefs(app)
     val tasa = MoneyHelper.parse(prefs.getString("rate", "") ?: "") ?: BigDecimal.ZERO
     val negocio = prefs.getString("biz_name", "")?.trim().orEmpty()
 
@@ -34,7 +34,9 @@ fun exportarVentasXlsx(context: Context, sales: List<LocalSale>) {
         try {
             val bytes = construirXlsxVentas(sales, ConfigExportacion(negocio = negocio, tasa = tasa))
             val dir = File(app.cacheDir, "exportar").apply { mkdirs() }
-            val nombre = "Ventas-Vendi-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.xlsx"
+            // En modo demo el nombre del archivo avisa que los datos son de prueba
+            val marca = if (Demo.activo) "DEMO-" else ""
+            val nombre = "Ventas-Vendi-$marca${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.xlsx"
             val file = File(dir, nombre)
             file.writeBytes(bytes)
 

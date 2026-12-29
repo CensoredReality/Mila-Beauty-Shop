@@ -51,7 +51,7 @@ private object Candado {
 @Composable
 fun Puerta(splashActivo: Boolean = false, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+    val prefs = remember { Demo.prefs(context) }
     var welcome by remember {
         mutableStateOf(!prefs.getBoolean("welcomed", false) &&
             !prefs.getBoolean("room_migrated", false) && prefs.getString("biz_name", "").isNullOrEmpty())

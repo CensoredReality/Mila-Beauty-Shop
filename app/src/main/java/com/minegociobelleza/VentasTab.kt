@@ -141,7 +141,7 @@ fun VentasTab(
     val pctx = androidx.compose.ui.platform.LocalContext.current
     val db = remember { AppDatabase.get(pctx) }
     val pscope = androidx.compose.runtime.rememberCoroutineScope()
-    val rateP = MoneyHelper.parse(pctx.getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
+    val rateP = MoneyHelper.parse(Demo.prefs(pctx)
         .getString("rate", "400") ?: "400") ?: BigDecimal("400")
     // Acciones que llegan desde el menú lateral
     LaunchedEffect(action) {

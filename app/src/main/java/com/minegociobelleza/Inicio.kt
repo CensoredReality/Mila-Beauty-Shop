@@ -56,7 +56,7 @@ internal fun montoUsd(valor: BigDecimal): String =
 @Composable
 fun Cabecera(hoy: List<LocalSale>) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+    val prefs = remember { Demo.prefs(context) }
     var name by remember { mutableStateOf(prefs.getString("biz_name", "") ?: "") }
     var draft by remember { mutableStateOf<String?>(null) }
     var ahora by remember { mutableStateOf(Date()) }
@@ -399,7 +399,7 @@ fun BloqueCambio(
                         modifier = Modifier.weight(1.5f),
                         onClick = {
                             val parsedRate = MoneyHelper.parse(input)
-                            val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+                            val prefs = Demo.prefs(context)
                             if (parsedRate != null && esAnomaloTasa(parsedRate, tasasRecientes(prefs, 30), MoneyHelper.parse(rateText))) {
                                 pendingRate = input.trim().replace(",", ".")
                                 anomalyMsg = "¿Seguro que son ${catalogMoney(parsedRate)} CUP por 1 USD?"

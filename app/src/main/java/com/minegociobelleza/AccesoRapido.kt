@@ -50,7 +50,7 @@ object AccesoRapido {
         )
 
     fun activo(context: Context): Boolean =
-        context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+        Demo.prefs(context)
             .getBoolean(CLAVE_AVISO, false)
 
     private fun canal(context: Context) {
@@ -78,10 +78,14 @@ object AccesoRapido {
 
     /** Pone o quita el aviso según lo que el usuario eligió en Ajustes */
     fun sincronizar(context: Context) {
+        // En modo demo no se tocan notificaciones reales
+        if (Demo.activo) return
         if (activo(context)) mostrar(context) else ocultar(context)
     }
 
     fun mostrar(context: Context) {
+        // En modo demo no se publican avisos del sistema
+        if (Demo.activo) return
         if (!activo(context)) return
         canal(context)
         val pi = pendienteVenta(context)

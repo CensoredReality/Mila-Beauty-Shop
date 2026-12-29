@@ -57,7 +57,7 @@ fun base64ABitmap(texto: String): Bitmap? = runCatching {
 /** Texto del ticket, igual para WhatsApp y para el PDF */
 fun ticketLineas(context: Context, cliente: String, productos: String, lineas: List<TicketLinea>,
                  pagos: List<String>, vuelto: String, totalUsd: String, totalCup: String): List<String> {
-    val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+    val prefs = Demo.prefs(context)
     fun ajuste(k: String) = prefs.getString(k, "")?.trim().orEmpty()
     val fecha = SimpleDateFormat("dd/MM/yyyy  h:mm a", Locale.US).format(Date())
     val sep = "-".repeat(40)
@@ -113,7 +113,7 @@ fun compartirTicketTexto(context: Context, lines: List<String>) {
 
 /** Imagen del ticket (PNG): logo arriba y texto. Se comparte como foto */
 fun compartirTicketImagen(context: Context, lines: List<String>) {
-    val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+    val prefs = Demo.prefs(context)
     val logo = prefs.getString("biz_logo", "")?.takeIf { it.isNotBlank() }?.let { base64ABitmap(it) }
     val ancho = 600
     val margen = 28f

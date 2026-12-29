@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.launch
 
 /** Busca la Activity detrás del Context (Android 13 pide una Activity para el mosaico) */
 private fun Context.actividad(): Activity? {
@@ -85,7 +86,8 @@ private fun FilaGrupo(titulo: String, detalle: String, onAbrir: () -> Unit) {
 @Composable
 fun AjustesDialog(onClose: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+    val prefs = remember { Demo.prefs(context) }
+    val alcanceDemo = rememberCoroutineScope()
     val secure = (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure
     var lock by remember { mutableStateOf(prefs.getBoolean("lock", false)) }
     var espera by remember { mutableIntStateOf(prefs.getInt("lock_timeout", 60)) }
@@ -185,6 +187,20 @@ fun AjustesDialog(onClose: () -> Unit) {
                             FilaGrupo("Seguridad y privacidad", "Bloqueo, modo privacidad y capturas.") { seccion = 2 }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             FilaGrupo("Registrar venta sin abrir la app", "Aviso fijo y mosaico de Ajustes rápidos.") { seccion = 3 }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            FilaSwitch(
+                                "Modo demostración",
+                                "Prueba la app con datos falsos. Tus ventas reales no cambian.",
+                                Demo.activo
+                            ) { on ->
+                                if (on) alcanceDemo.launch { Demo.entrar(context) }
+                                else Demo.salir(context)
+                            }
+                            if (Demo.activo) Text(
+                                "Al salir se borran los datos de prueba y vuelven los tuyos.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
 
                         1 -> {

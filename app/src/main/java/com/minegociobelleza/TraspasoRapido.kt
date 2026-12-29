@@ -39,7 +39,7 @@ import java.net.ServerSocket
 @Composable
 fun TraspasoRapido(onClose: () -> Unit) {
 val context = LocalContext.current
-val prefs = remember { context.getSharedPreferences(PREFS_VENDI, Context.MODE_PRIVATE) }
+val prefs = remember { Demo.prefs(context) }
 val scope = rememberCoroutineScope()
 val db = remember { AppDatabase.get(context) }
 val sales by db.sales().observeAll().collectAsState(initial = emptyList())

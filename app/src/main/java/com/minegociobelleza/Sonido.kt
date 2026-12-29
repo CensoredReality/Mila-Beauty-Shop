@@ -19,7 +19,7 @@ object Sonidos {
 
     /** Un sonido suena solo si el interruptor general y el suyo propio están encendidos */
     fun activo(context: Context, clave: String): Boolean {
-        val prefs = context.getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+        val prefs = Demo.prefs(context)
         return prefs.getBoolean(CLAVE_GENERAL, true) && prefs.getBoolean(clave, true)
     }
 }
