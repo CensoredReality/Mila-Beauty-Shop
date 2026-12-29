@@ -196,7 +196,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
             )
             Text(
-                lineaDeJornada(hora),
+                lineaDeJornada(hora, cerradaHoy(prefs)),
                 fontSize = 11.sp,
                 color = c.onPrimary.copy(alpha = 0.68f),
                 maxLines = 1,

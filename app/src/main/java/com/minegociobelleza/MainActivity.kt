@@ -203,7 +203,7 @@ var menuAction by remember { mutableStateOf<String?>(null) }
 LaunchedEffect(Unit) {
 when ((context as? android.app.Activity)?.intent?.getStringExtra("accion")) {
 "nueva_venta" -> showSale = true
-"cierre" -> { registrarCorte(prefs); selectedTab = 2; menuAction = "cierre" }
+"cierre" -> { selectedTab = 2; menuAction = "cierre" }
 "pedidos" -> { selectedTab = 2; menuAction = "pedidos" }
 }
 }
@@ -229,7 +229,6 @@ if (showTasa) HistorialTasaDialog(onClose = { showTasa = false }, onAplicar = { 
 if (showInfo) InfoNegocioDialog { showInfo = false }
 if (showAjustes) AjustesDialog { showAjustes = false }
 fun goTo(tab: Int, action: String?) {
-if (action == "cierre") registrarCorte(prefs)
 selectedTab = tab
 menuAction = action
 drawerScope.launch { drawerState.close() }

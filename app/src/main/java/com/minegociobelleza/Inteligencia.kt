@@ -387,10 +387,13 @@ fun franjaDeJornada(hora: Int): FranjaDia = when (hora.coerceIn(0, 23)) {
 }
 
 /** Una línea corta que dice en qué parte de la jornada está la caja */
-fun lineaDeJornada(hora: Int): String = when (franjaDeJornada(hora)) {
-    FranjaDia.MANANA -> "Apertura · revisa la tasa antes de cobrar"
-    FranjaDia.TARDE -> "Media jornada · la caja sigue abierta"
-    FranjaDia.NOCHE -> "Cierre del día · revisa la caja al terminar"
+fun lineaDeJornada(hora: Int, cerradaHoy: Boolean = false): String {
+    if (cerradaHoy) return "Caja cerrada hoy · revisa el cierre"
+    return when (franjaDeJornada(hora)) {
+        FranjaDia.MANANA -> "Apertura · revisa la tasa antes de cobrar"
+        FranjaDia.TARDE -> "Media jornada · la caja sigue abierta"
+        FranjaDia.NOCHE -> "Cierre del día · revisa la caja al terminar"
+    }
 }
 
 // ---------- 6. Meta del día ----------

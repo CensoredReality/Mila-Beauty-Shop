@@ -31,14 +31,19 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** True si la caja se cerró hoy con el botón «Cerrar caja» */
+internal fun cerradaHoy(prefs: SharedPreferences, ahora: Date = Date()): Boolean {
+    val ts = prefs.getLong(CLAVE_ULTIMO_CORTE, 0L)
+    if (ts <= 0L) return false
+    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    return fmt.format(Date(ts)) == fmt.format(ahora)
+}
+
 /** Texto del estado de caja que se muestra en la cabecera del menú */
 internal fun estadoCaja(prefs: SharedPreferences, ahora: Date = Date()): String {
     val ts = prefs.getLong(CLAVE_ULTIMO_CORTE, 0L)
     if (ts <= 0L) return "Sin cierre"
-    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    val hoy = fmt.format(ahora)
-    val dia = fmt.format(Date(ts))
-    return if (dia == hoy) "Cerrada hoy" else "Cierre pendiente"
+    return if (cerradaHoy(prefs, ahora)) "Cerrada hoy" else "Cierre pendiente"
 }
 
 /** Hay red si el teléfono tiene una red activa con salida a internet */

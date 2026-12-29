@@ -6,6 +6,9 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.semantics.SemanticsActions
@@ -103,5 +106,47 @@ class CapturasPantallaTest {
         abrirApp(oscuro = true)
         desplazarAbajo()
         guardar("pantalla-inicio-abajo-oscuro.png")
+    }
+
+    /** La pantalla completa se abre en un diálogo: se dibuja su ventana */
+    private fun guardarDialogo(nombre: String) {
+        compose.waitForIdle()
+        val dialogo = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        val vista: View = dialogo.window!!.decorView
+        val ancho = if (vista.width > 0) vista.width else 720
+        val alto = if (vista.height > 0) vista.height else 1480
+        if (vista.width == 0 || vista.height == 0) {
+            vista.measure(
+                View.MeasureSpec.makeMeasureSpec(ancho, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(alto, View.MeasureSpec.EXACTLY)
+            )
+            vista.layout(0, 0, ancho, alto)
+        }
+        val mapa = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+        vista.draw(Canvas(mapa))
+        val destino = File("build/capturas/$nombre.png").apply { parentFile?.mkdirs() }
+        FileOutputStream(destino).use { mapa.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("captura: ${destino.absolutePath} (${mapa.width}x${mapa.height})")
+    }
+
+    private fun hoy(): String =
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
+    /** Pantalla de cierre sola: el botón real de cerrar caja, sin navegar el menú */
+    @Test
+    fun cierre_de_caja_con_boton() {
+        val venta = LocalSale(
+            id = System.currentTimeMillis(), client = "Ana", product = "Labial",
+            amountUsd = "10.00", dateKey = hoy(), isPaid = true
+        )
+        compose.setContent {
+            VendiTheme(darkTheme = false) { CierreCaja(listOf(venta), hoy(), {}) }
+        }
+        compose.waitForIdle()
+        guardarDialogo("pantalla-cierre")
+        compose.onNodeWithText("Cerrar caja de hoy").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Caja cerrada hoy").assertExists()
+        guardarDialogo("pantalla-cierre-cerrada")
     }
 }

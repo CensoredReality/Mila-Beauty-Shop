@@ -489,7 +489,7 @@ internal fun cierreTexto(sales: List<LocalSale>): String {
 }
 
 @Composable
-private fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> Unit) {
+internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val days = (sales.map { it.dateKey } + todayKey).distinct().sortedDescending()
     var index by remember { mutableIntStateOf(days.indexOf(todayKey)) }
@@ -498,6 +498,8 @@ private fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> 
     val label = day.split("-").reversed().joinToString("/")
     // Las ventas antiguas sin cobrar no son dinero en caja
     val text = cierreTexto(sales.filter { it.dateKey == day && it.isPaid })
+    val prefs = context.getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
+    var cerrada by remember { mutableStateOf(cerradaHoy(prefs)) }
 
     VendiFullScreen(
         title = "Cierre de caja",
@@ -528,6 +530,15 @@ private fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> 
                 color = MaterialTheme.colorScheme.onSurface,
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
             )
+            // Solo el día de hoy se puede cerrar: abre la caja del próximo corte
+            if (day == todayKey) {
+                Spacer(Modifier.height(4.dp))
+                PrimaryActionButton(
+                    if (cerrada) "Caja cerrada hoy" else "Cerrar caja de hoy",
+                    { registrarCorte(prefs); cerrada = true },
+                    Modifier.fillMaxWidth()
+                )
+            }
         }
     }
     if (verDetalle) DetalleCierre(sales.filter { it.dateKey == day && it.isPaid }, label) { verDetalle = false }
