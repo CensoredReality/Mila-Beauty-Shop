@@ -198,7 +198,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(2.dp))
             if (meta == null) {
                 TextButton(
                     onClick = { editandoMeta = true },
