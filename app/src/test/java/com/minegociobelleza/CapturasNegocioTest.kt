@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import java.io.File
 import java.io.FileOutputStream
 import org.junit.Before
@@ -115,11 +116,19 @@ class CapturasNegocioTest {
     }
 
     @Test
-    fun el_pie_solo_lleva_guardar() {
+    fun captura_del_final_con_los_dos_botones() {
         abrir(oscuro = true)
+        compose.onNodeWithText("Guardar").performScrollTo()
+        compose.waitForIdle()
+        guardarCaptura("negocio-botones.png")
+    }
+
+    @Test
+    fun guardar_va_junto_a_whatsapp() {
+        abrir(oscuro = true)
+        // Los dos botones viven dentro del scroll, no en un pie fijo
         compose.onNodeWithText("Guardar").assertExists()
-        // Enviar por WhatsApp vive dentro del scroll, no en el pie
-        compose.onNodeWithText("Enviar por WhatsApp").assertExists()
+        compose.onNodeWithText("WhatsApp").assertExists()
         compose.onNodeWithText("Cerrar sin guardar").assertExists()
     }
 }

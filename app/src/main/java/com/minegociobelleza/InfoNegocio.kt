@@ -342,12 +342,21 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
                     )
 
                     Spacer(Modifier.height(2.dp))
-                    VendiSecondaryButton(
-                        text = "Enviar por WhatsApp",
-                        onClick = { guardar(); compartir() },
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Default.Share
-                    )
+                    // Guardar va aquí, junto a WhatsApp: así siempre se llega a él con scroll
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        VendiSecondaryButton(
+                            text = "WhatsApp",
+                            onClick = { guardar(); compartir() },
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Default.Share
+                        )
+                        VendiPrimaryButton(
+                            text = "Guardar",
+                            onClick = { guardar(); onClose() },
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Default.Check
+                        )
+                    }
                     TextButton(
                         onClick = { if (hayCambios) confirmarSalida = true else onClose() },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp)
@@ -358,22 +367,8 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
-                }
-
-                // El pie solo lleva Guardar: en pantallas pequeñas nada queda fuera del marco
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
-                ) {
-                    VendiPrimaryButton(
-                        text = "Guardar",
-                        onClick = { guardar(); onClose() },
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Default.Check
-                    )
+                    // Aire al final del scroll: deja subir los botones sobre el borde inferior
+                    Spacer(Modifier.height(80.dp))
                 }
             }
         }
