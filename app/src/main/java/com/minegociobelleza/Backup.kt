@@ -68,6 +68,7 @@ data.put("sales", salesToJson(db.sales().all()))
 data.put("products", productsToJson(db.products().all()))
 data.put("pedidos", pedidosToJson(db.pedidos().all()))
 data.put("notas", notasToJson(db.notas().all()))
+data.put("clientes", clientesToJson(db.clientes().all()))
 JSONObject().put("app", "MiNegocioBelleza").put("data", data).toString()
 }
 
@@ -194,6 +195,14 @@ val nuevos = notasFromJson(data.getJSONArray("notas"))
 val ids = db.notas().all().map { it.id }.toSet()
 db.notas().insertAll(nuevos.filter { it.id !in ids })
 }
+if (data.has("clientes")) {
+// Un cliente se reconoce por su nombre: si ya está en el teléfono, no se toca
+val dao = db.clientes()
+val existentes = dao.all().map { it.nombreNorm }.toSet()
+clientesFromJson(data.getJSONArray("clientes"))
+.filter { it.nombreNorm !in existentes }
+.forEach { dao.save(it) }
+}
 VentasWidget.actualizar(context)
 }
 internal suspend fun importBackup(context: Context, data: JSONObject) = withContext(Dispatchers.IO) {
@@ -202,6 +211,7 @@ val sales = ventasDe(data)
 val products = if (data.has("products")) productsFromJson(data.getJSONArray("products")) else null
 val pedidos = if (data.has("pedidos")) pedidosFromJson(data.getJSONArray("pedidos")) else null
 val notas = if (data.has("notas")) notasFromJson(data.getJSONArray("notas")) else null
+val clientes = if (data.has("clientes")) clientesFromJson(data.getJSONArray("clientes")) else null
 val old = JSONArray(prefs.getString("reminders_json", "[]"))
 for (i in 0 until old.length()) AlarmHelper.cancel(context, old.getJSONObject(i).getLong("id"))
 val db = AppDatabase.get(context)
@@ -209,9 +219,10 @@ db.sales().replaceAll(sales)
 products?.let { db.products().replaceAll(it) }
 pedidos?.let { db.pedidos().replaceAll(it) }
 notas?.let { db.notas().replaceAll(it) }
+clientes?.let { db.clientes().replaceAll(it) }
 val editor = prefs.edit().clear()
 data.keys().forEach { k ->
-if (k == "sales" || k == "sales_json" || k == "products" || k == "pedidos" || k == "notas") return@forEach
+if (k == "sales" || k == "sales_json" || k == "products" || k == "pedidos" || k == "notas" || k == "clientes") return@forEach
 when (val v = data.get(k)) {
 is String -> editor.putString(k, v)
 is Boolean -> editor.putBoolean(k, v)

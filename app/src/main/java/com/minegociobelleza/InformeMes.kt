@@ -52,11 +52,6 @@ private val MESES = listOf(
 /** Nombre del mes en minúscula; 1 = enero */
 internal fun nombreMes(mes: Int): String = MESES[(mes - 1).coerceIn(0, 11)]
 
-private fun esClienteGenerico(nombre: String): Boolean {
-    val n = nombre.trim()
-    return n.isEmpty() || n.equals("Cliente", ignoreCase = true)
-}
-
 /**
  * Resumen de un mes a partir de la lista completa de ventas.
  * [mes] va de 1 a 12 y [anio] es el año completo, por ejemplo 2026.

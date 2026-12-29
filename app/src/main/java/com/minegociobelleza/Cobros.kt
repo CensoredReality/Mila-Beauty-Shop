@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
@@ -89,6 +90,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var sugerenciaOculta by remember { mutableStateOf(false) }
     val products by AppDatabase.get(ctx0).products().observeAll().collectAsState(initial = emptyList())
     val sales by AppDatabase.get(ctx0).sales().observeAll().collectAsState(initial = emptyList())
+    val clientesAgenda by AppDatabase.get(ctx0).clientes().observeAll().collectAsState(initial = emptyList())
+    val scopeCliente = rememberCoroutineScope()
     var lineasJson by remember { mutableStateOf(borrador?.lines ?: existing?.lines ?: "") }
     var catalogAmountsLocked by remember {
         mutableStateOf((borrador?.lines ?: existing?.lines)?.isNotBlank() == true)
@@ -213,6 +216,19 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         else esCasiDuplicado(totalUsdPreview, product, sales)
     }
 
+    // Clientes con memoria: chips con los nombres que empiezan por lo escrito
+    val sugerenciasCliente = remember(client, clientesAgenda, sales) {
+        sugerenciasDeClientes(client, clientesAgenda, sales)
+    }
+
+    // Fiado: avisa cuánto debe el cliente, sin bloquear la venta
+    val limiteCliente = remember(client, clientesAgenda) {
+        clientesAgenda.firstOrNull { it.nombreNorm == normCliente(client) }?.limiteUsd
+    }
+    val avisoDeFiado = remember(client, sales, limiteCliente, existing?.id) {
+        if (existing != null) null else avisoFiado(client, sales, limiteCliente)
+    }
+
     // Sugerencia de lo último usado: se calla 14 días después de «Ahora no»
     val sugerencia = remember(sales, sugerenciaOculta, existing?.id) {
         if (existing != null || sugerenciaOculta || sugerenciaSilenciada(prefs)) null
@@ -245,6 +261,11 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
             viaCup = if (cup.signum() > 0) viaCup else "",
             viaOther = if (otra) viaOther else ""
         ))
+        // La agenda recuerda al cliente para la próxima venta
+        if (!esClienteGenerico(client)) {
+            val nombre = client.trim()
+            scopeCliente.launch { runCatching { recordarCliente(AppDatabase.get(ctx0), nombre) } }
+        }
     }
 
     // Guarda con los mismos avisos de siempre. El cobro repetido solo informa:
@@ -413,6 +434,18 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 if (otra && !valid) Text("Completa todos los datos para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 AmountInput(client, { client = it }, label = "Cliente (opcional)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
+                if (sugerenciasCliente.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(sugerenciasCliente) { nombre ->
+                            FilterChip(
+                                selected = false,
+                                onClick = { client = nombre },
+                                label = { Text(nombre, maxLines = 1) }
+                            )
+                        }
+                    }
+                }
+                if (avisoDeFiado != null) AvisoFiado(avisoDeFiado)
                 MayoristaToggle(checked = wholesale, onCheckedChange = { wholesale = it })
                 AmountInput(
                     value = product,
@@ -537,6 +570,35 @@ private fun AvisoSugerencia(
                     Text("Usar", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+    }
+}
+
+/**
+ * Aviso de fiado: dice cuánto debe el cliente y si llegó a su límite.
+ * Solo informa; la venta se guarda igual.
+ */
+@Composable
+private fun AvisoFiado(texto: String) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = c.surfaceVariant,
+        border = BorderStroke(1.5.dp, c.tertiary),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Info,
+                contentDescription = null,
+                tint = c.tertiary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(texto, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurface)
         }
     }
 }

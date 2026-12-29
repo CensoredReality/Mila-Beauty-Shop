@@ -220,8 +220,10 @@ var showTasa by remember { mutableStateOf(false) }
 var showMetricas by remember { mutableStateOf(false) }
 var showTraspaso by remember { mutableStateOf(false) }
 var showInforme by remember { mutableStateOf(false) }
+var showClientes by remember { mutableStateOf(false) }
 var exitoVisible by remember { mutableStateOf(false) }
 if (showInforme) InformeMesDialog(sales) { showInforme = false }
+if (showClientes) ClientesDialog(sales, ::saveSales) { showClientes = false }
 if (showMetricas) MetricasDialog(sales) { showMetricas = false }
 if (showTasa) HistorialTasaDialog(onClose = { showTasa = false }, onAplicar = { updateRate(it) })
 if (showInfo) InfoNegocioDialog { showInfo = false }
@@ -259,6 +261,9 @@ onClick = { drawerScope.launch { drawerState.close() }; showTasa = true })
 NavigationDrawerItem(label = { Text("Métricas") }, selected = false,
 icon = { Icon(Icons.Default.Star, null) },
 onClick = { drawerScope.launch { drawerState.close() }; showMetricas = true })
+NavigationDrawerItem(label = { Text("Clientes y fiado") }, selected = false,
+icon = { Icon(Icons.Default.Person, null) },
+onClick = { drawerScope.launch { drawerState.close() }; showClientes = true })
 NavigationDrawerItem(label = { Text("Informe del mes (imagen)") }, selected = false,
 icon = { Icon(Icons.Default.Share, null) },
 onClick = { drawerScope.launch { drawerState.close() }; showInforme = true })

@@ -5,6 +5,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
@@ -102,6 +103,14 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
+/** Versión 8 -> 9: tabla de clientes con límite de fiado */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `clientes` (`id` INTEGER NOT NULL, `nombre` TEXT NOT NULL, `nombreNorm` TEXT NOT NULL, `limiteUsd` TEXT NOT NULL DEFAULT '', `ultimoUso` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_clientes_nombreNorm` ON `clientes` (`nombreNorm`)")
+    }
+}
+
 /** Versión 7 -> 8: subcategoría de los productos y nota de los pedidos */
 val MIGRATION_7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -162,12 +171,50 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class], version = 8, exportSchema = false)
+/** Cliente con memoria: nombre, límite de fiado y cuándo se usó por última vez */
+@Entity(tableName = "clientes", indices = [Index(value = ["nombreNorm"], unique = true)])
+data class Cliente(
+    @PrimaryKey val id: Long,
+    val nombre: String,
+    val nombreNorm: String,
+    @ColumnInfo(defaultValue = "") val limiteUsd: String = "",
+    val ultimoUso: Long = 0L
+)
+
+@Dao
+abstract class ClienteDao {
+    @Query("SELECT * FROM clientes ORDER BY ultimoUso DESC")
+    abstract fun observeAll(): Flow<List<Cliente>>
+
+    @Query("SELECT * FROM clientes ORDER BY ultimoUso DESC")
+    abstract suspend fun all(): List<Cliente>
+
+    @Query("SELECT * FROM clientes WHERE nombreNorm = :norm LIMIT 1")
+    abstract suspend fun porNombre(norm: String): Cliente?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun save(c: Cliente)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertAll(list: List<Cliente>)
+
+    @Query("DELETE FROM clientes")
+    abstract suspend fun clear()
+
+    @Transaction
+    open suspend fun replaceAll(list: List<Cliente>) {
+        clear()
+        insertAll(list)
+    }
+}
+
+@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class, Cliente::class], version = 9, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun sales(): SaleDao
     abstract fun products(): ProductDao
     abstract fun pedidos(): PedidoDao
     abstract fun notas(): NotaDao
+    abstract fun clientes(): ClienteDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
@@ -181,7 +228,7 @@ abstract class AppDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "vendi.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { instance = it }
             }
 
         /** Base vacía en memoria: se usa en modo demo y se descarta al salir */
@@ -240,6 +287,27 @@ fun productsFromJson(arr: JSONArray): List<Product> {
         val o = arr.getJSONObject(i)
         list.add(Product(o.getLong("id"), o.optString("category"), o.getString("name"),
             o.optString("priceUsd"), o.optString("priceCup"), o.optString("subcategory")))
+    }
+    return list
+}
+
+fun clientesToJson(list: List<Cliente>): JSONArray {
+    val arr = JSONArray()
+    list.forEach { c ->
+        arr.put(JSONObject().put("id", c.id).put("nombre", c.nombre).put("nombreNorm", c.nombreNorm)
+            .put("limiteUsd", c.limiteUsd).put("ultimoUso", c.ultimoUso))
+    }
+    return arr
+}
+
+fun clientesFromJson(arr: JSONArray): List<Cliente> {
+    val list = mutableListOf<Cliente>()
+    for (i in 0 until arr.length()) runCatching {
+        val o = arr.getJSONObject(i)
+        val nombre = o.getString("nombre")
+        val norm = o.optString("nombreNorm").ifBlank { normCliente(nombre) }
+        if (norm.isBlank()) return@runCatching
+        list.add(Cliente(o.getLong("id"), nombre, norm, o.optString("limiteUsd"), o.optLong("ultimoUso")))
     }
     return list
 }
