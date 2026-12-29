@@ -68,6 +68,13 @@ android {
     }
 }
 
+// Robolectric baja su runtime de Android a ~/.m2 en la primera corrida.
+// Al declararlo como dependencia, Gradle lo descarga y lo guarda en su caché:
+// la CI deja de depender de la red del runner en cada prueba.
+// Una configuración por versión: son el mismo módulo y Gradle se quedaría solo con una.
+val runtimeRobolectric34: Configuration by configurations.creating
+val runtimeRobolectric35: Configuration by configurations.creating
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -90,11 +97,26 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // Runtime de Android para las pruebas de Robolectric (SDK 34 y 35)
+    runtimeRobolectric34("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    runtimeRobolectric35("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+}
+
+val carpetaRobolectric = layout.buildDirectory.dir("robolectric-runtime")
+
+val copiarRuntimeRobolectric = tasks.register<Sync>("copiarRuntimeRobolectric") {
+    description = "Copia el runtime de Android de Robolectric sin depender de ~/.m2"
+    from(runtimeRobolectric34, runtimeRobolectric35)
+    into(carpetaRobolectric)
 }
 
 // Las capturas necesitan que Robolectric descargue su runtime de Android.
 // En GitHub Actions no hay red para eso: allí se saltan y no rompen la CI.
 tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach {
+    dependsOn(copiarRuntimeRobolectric)
+    // Lee el runtime ya descargado: si no hay red, las pruebas siguen corriendo
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", carpetaRobolectric.get().asFile.absolutePath)
     if (System.getenv("GITHUB_ACTIONS") != null) {
         exclude("**/Capturas*Test.class")
     }
