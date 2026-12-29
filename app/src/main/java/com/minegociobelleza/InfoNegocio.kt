@@ -324,14 +324,33 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
                             Toast.makeText(context, "Texto copiado", Toast.LENGTH_SHORT).show()
                         }
                     )
+
+                    Spacer(Modifier.height(2.dp))
+                    VendiSecondaryButton(
+                        text = "Enviar por WhatsApp",
+                        onClick = { guardar(); compartir() },
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = Icons.Default.Share
+                    )
+                    TextButton(
+                        onClick = { if (hayCambios) confirmarSalida = true else onClose() },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp)
+                    ) {
+                        Text(
+                            "Cerrar sin guardar",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
                 }
 
+                // El pie solo lleva Guardar: en pantallas pequeñas nada queda fuera del marco
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(
-                    modifier = Modifier
+                Box(
+                    Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
                 ) {
                     VendiPrimaryButton(
                         text = "Guardar",
@@ -339,24 +358,6 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                         icon = Icons.Default.Check
                     )
-                    VendiSecondaryButton(
-                        text = "Enviar por WhatsApp",
-                        onClick = { guardar(); compartir() },
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = Icons.Default.Share
-                    )
-                    if (hayCambios) {
-                        TextButton(
-                            onClick = { confirmarSalida = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp)
-                        ) {
-                            Text(
-                                "Cerrar sin guardar",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
                 }
             }
         }
