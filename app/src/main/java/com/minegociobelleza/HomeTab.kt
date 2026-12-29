@@ -73,8 +73,7 @@ fun HomeTab(
         // Corazón de Inicio: el CTA va primero, en el eje central y a un toque
         item(key = "cta") { Accesos(onNavigate) }
 
-        // 16 dp entre secciones: 12 dp del ritmo + este separador de 4 dp
-        item(key = "separador-cambio") { SeparadorSeccion() }
+        // El CTA queda a 12 dp de la tarjeta de tasa, como el resto del ritmo
         item(key = "cambio") { BloqueCambio(rate, rateText, roundingStep, onUpdateRate) }
 
         item(key = "separador-periodos") { SeparadorSeccion() }

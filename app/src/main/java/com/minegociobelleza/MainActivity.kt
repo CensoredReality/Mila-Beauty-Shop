@@ -359,7 +359,8 @@ Icon(Icons.Default.Settings, contentDescription = "Ajustes")
 }
 },
 colors = TopAppBarDefaults.topAppBarColors(
-containerColor = Color.Transparent,
+// Fondo opaco: la tarjeta verde nunca se ve por detrás del título
+containerColor = MaterialTheme.colorScheme.surface,
 titleContentColor = MaterialTheme.colorScheme.onSurface
 )
 )
@@ -368,7 +369,8 @@ bottomBar = {
 Column {
 // Aviso sobrio y simétrico: una cinta fina sobre la barra de pestañas
 if (Demo.activo) CintaDemo(onSalir = { Demo.salir(context) })
-NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
+// Fondo opaco y área del sistema incluida: ninguna tarjeta se solapa con los iconos
+NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
 NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("Inicio", fontSize = 12.sp) })
 NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Calculate, null) }, label = { Text("Cálculo", fontSize = 12.sp) })
 NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.ReceiptLong, null) }, label = { Text("Ventas", fontSize = 12.sp) })

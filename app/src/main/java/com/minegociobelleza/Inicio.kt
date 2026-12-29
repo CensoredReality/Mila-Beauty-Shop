@@ -611,45 +611,43 @@ fun BloqueCambio(
 /**
  * Corazón de Inicio: la acción de nueva venta.
  *
- * Una sola figura de la pantalla con esta forma y este color: cápsula de 60 dp
- * centrada en el eje, sin sombra. Un toque abre el formulario, sin pasos de más.
+ * Botón ancho, igual que las tarjetas: fondo dorado, texto verde oscuro y
+ * 52 dp de alto. Sin sombra. Un toque abre el formulario, sin pasos de más.
  */
 @Composable
 fun Accesos(onNavigate: (Int) -> Unit) {
     val oro = Color(0xFFF6C344)
-    val tinta = Color(0xFF102A22)
-    val forma = RoundedCornerShape(26.dp)
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(
-            modifier = Modifier
-                .height(60.dp)
-                .widthIn(min = 196.dp, max = 260.dp)
-                .clip(forma)
-                .background(oro)
-                .clickable(onClickLabel = "Abrir nueva venta") { onNavigate(5) }
-                .padding(horizontal = 22.dp),
-            contentAlignment = Alignment.Center
+    val tinta = Color(0xFF0B2E1E)
+    val forma = RoundedCornerShape(16.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(forma)
+            .background(oro)
+            .clickable(onClickLabel = "Abrir nueva venta") { onNavigate(5) }
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = null,
-                    tint = tinta,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "Nueva venta",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = tinta,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Icon(
+                Icons.Default.Add,
+                contentDescription = null,
+                tint = tinta,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Nueva venta",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = tinta,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
