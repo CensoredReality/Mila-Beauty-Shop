@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,10 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -66,6 +69,36 @@ data class LocalSale(
     @ColumnInfo(defaultValue = "0") val wholesale: Boolean = false,
     @ColumnInfo(defaultValue = "") val lines: String = ""
 )
+
+/** Filtros rápidos de la lista de ventas */
+enum class FiltroVentas(val etiqueta: String) {
+    TODAS("Todas"),
+    COBRADAS("Cobradas"),
+    POR_COBRAR("Por cobrar")
+}
+
+/**
+ * Ventas que coinciden con el texto y el filtro. El texto mira cliente, producto
+ * y monto; no distingue mayúsculas de minúsculas.
+ */
+internal fun filtrarVentas(
+    ventas: List<LocalSale>,
+    texto: String,
+    filtro: FiltroVentas = FiltroVentas.TODAS
+): List<LocalSale> {
+    val q = texto.trim()
+    return ventas.filter { s ->
+        val pasaFiltro = when (filtro) {
+            FiltroVentas.TODAS -> true
+            FiltroVentas.COBRADAS -> s.isPaid
+            FiltroVentas.POR_COBRAR -> !s.isPaid
+        }
+        pasaFiltro && (q.isEmpty() ||
+            s.client.contains(q, ignoreCase = true) ||
+            s.product.contains(q, ignoreCase = true) ||
+            s.amountUsd.contains(q, ignoreCase = true))
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,9 +203,14 @@ fun VentasTab(
     val bottomSpace = vendiBottomSpace()
     var viewMode by remember { mutableIntStateOf(0) }
     var expandedDay by remember { mutableStateOf<String?>(todayKey) }
+    var query by remember { mutableStateOf("") }
+    var filtro by remember { mutableIntStateOf(0) }
 
-    val groupedByDay = remember(sales) {
-        sales.groupBy { it.dateKey }.toSortedMap(compareByDescending { it })
+    val filtroActual = FiltroVentas.entries[filtro.coerceIn(0, FiltroVentas.entries.lastIndex)]
+    val lista = remember(sales, query, filtroActual) { filtrarVentas(sales, query, filtroActual) }
+
+    val groupedByDay = remember(lista) {
+        lista.groupBy { it.dateKey }.toSortedMap(compareByDescending { it })
     }
 
     Column(
@@ -197,6 +235,41 @@ fun VentasTab(
         ) { Text("Pedidos pendientes") }
 
         if (sales.isNotEmpty()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text("Buscar venta") },
+                placeholder = { Text("Cliente, producto o monto") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = if (query.isEmpty()) null else {
+                    { IconButton({ query = "" }) { Icon(Icons.Default.Close, contentDescription = "Borrar búsqueda") } }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FiltroVentas.entries.forEachIndexed { i, f ->
+                    FilterChip(
+                        selected = filtro == i,
+                        onClick = { filtro = i },
+                        label = { Text(f.etiqueta) }
+                    )
+                }
+            }
+            if (query.isNotBlank() || filtroActual != FiltroVentas.TODAS) {
+                Text(
+                    "${lista.size} de ${sales.size} ventas",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        if (sales.isNotEmpty()) {
             SegmentedPillBar(
                 options = listOf("Día a día", "Todas"),
                 selectedIndex = viewMode,
@@ -209,6 +282,12 @@ fun VentasTab(
             VendiEmptyState(
                 titulo = "Aún no hay ventas anotadas.",
                 detalle = "Toca «+ Nueva venta» y la primera aparece aquí, con su fecha y su monto.",
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else if (lista.isEmpty()) {
+            VendiEmptyState(
+                titulo = "Ninguna venta coincide.",
+                detalle = "Prueba con otro texto o quita el filtro.",
                 modifier = Modifier.fillMaxWidth()
             )
         } else if (viewMode == 0) {
@@ -312,14 +391,14 @@ fun VentasTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
-                    val mayoristas = sales.count { it.wholesale }
-                    if (sales.isNotEmpty()) Text(
-                        "Regulares: ${sales.size - mayoristas} · Mayoristas: $mayoristas",
+                    val mayoristas = lista.count { it.wholesale }
+                    Text(
+                        "Regulares: ${lista.size - mayoristas} · Mayoristas: $mayoristas",
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
-                items(sales, key = { it.id }) { sale ->
+                items(lista, key = { it.id }) { sale ->
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
