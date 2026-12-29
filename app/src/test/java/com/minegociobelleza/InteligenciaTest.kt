@@ -241,6 +241,66 @@ class InteligenciaTest {
         assertEquals(franjaDeJornada(0), franjaDeJornada(-5))
     }
 
+    // ---------- Sugerencia de cobro ----------
+
+    @Test
+    fun con_pocas_ventas_no_sugiere_nada() {
+        val dos = listOf(venta(1), venta(2))
+        assertNull(sugerenciaDeCobro(dos))
+        assertNotNull(sugerenciaDeCobro(dos, minimo = 2))
+    }
+
+    @Test
+    fun sugiere_la_moneda_y_la_tarjeta_mas_usadas() {
+        val lista = listOf(
+            venta(4),
+            venta(3).copy(viaUsd = "BPA"),
+            venta(2).copy(viaUsd = "BPA"),
+            venta(1).copy(paidUsd = "", paidCup = "500")
+        )
+        assertEquals(SugerenciaCobro("USD", "BPA", ""), sugerenciaDeCobro(lista))
+    }
+
+    @Test
+    fun en_empate_gana_la_mas_reciente() {
+        val lista = listOf(
+            venta(4).copy(viaUsd = "BPA"),
+            venta(3),
+            venta(2).copy(viaUsd = "BPA"),
+            venta(1)
+        )
+        assertEquals("BPA", sugerenciaDeCobro(lista)?.viaUsd)
+    }
+
+    @Test
+    fun otra_moneda_y_las_ventas_pendientes_no_sugieren() {
+        val otra = listOf(
+            venta(3).copy(paidUsd = "", otherCur = "EUR", otherAmt = "10"),
+            venta(2).copy(paidUsd = "", otherCur = "EUR", otherAmt = "10"),
+            venta(1).copy(paidUsd = "", otherCur = "EUR", otherAmt = "10")
+        )
+        assertNull(sugerenciaDeCobro(otra))
+        assertNull(sugerenciaDeCobro(listOf(venta(1), venta(2), venta(3, pagada = false))))
+    }
+
+    @Test
+    fun el_detalle_junta_moneda_y_pago() {
+        assertEquals("USD · Efectivo", SugerenciaCobro("USD", "", "").detalle)
+        assertEquals("CUP · Transferencia", SugerenciaCobro("CUP", "", "Transferencia").detalle)
+        assertEquals("USD + CUP · Efectivo", SugerenciaCobro("Mixto", "", "").detalle)
+    }
+
+    @Test
+    fun el_aviso_se_calla_por_un_tiempo() {
+        val ahora = 1_000_000L
+        val dia = 24L * 60L * 60L * 1000L
+        assertFalse(sugerenciaSilenciada(prefs(), ahora))
+        silenciarSugerencia(prefs(), ahora)
+        assertTrue(sugerenciaSilenciada(prefs(), ahora))
+        assertTrue(sugerenciaSilenciada(prefs(), ahora + 13 * dia))
+        assertFalse(sugerenciaSilenciada(prefs(), ahora + 15 * dia))
+    }
+
     @Test
     fun la_jornada_tiene_su_propia_linea() {
         assertTrue(lineaDeJornada(9).startsWith("Apertura"))

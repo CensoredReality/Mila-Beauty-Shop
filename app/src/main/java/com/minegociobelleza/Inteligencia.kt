@@ -392,3 +392,75 @@ fun lineaDeJornada(hora: Int): String = when (franjaDeJornada(hora)) {
     FranjaDia.TARDE -> "Media jornada · la caja sigue abierta"
     FranjaDia.NOCHE -> "Cierre del día · revisa la caja al terminar"
 }
+
+// ---------- 6. Sugerencia de cobro: lo último usado ----------
+
+/** Cuántas ventas pagadas hacen falta para sugerir algo */
+const val MIN_VENTAS_SUGERENCIA = 3
+
+/** Ventas que se miran hacia atrás */
+private const val VENTAS_MIRADAS = 20
+
+/** Días que el aviso queda callado después de «Ahora no» */
+private const val DIAS_SILENCIO_SUGERENCIA = 14L
+
+private const val CLAVE_SUGERENCIA = "sugerencia_cobro_hasta"
+
+/** Moneda y tarjeta que más se repiten en las últimas ventas */
+data class SugerenciaCobro(val mode: String, val viaUsd: String, val viaCup: String) {
+    val detalle: String
+        get() {
+            val moneda = when (mode) {
+                "Mixto" -> "USD + CUP"
+                "CUP" -> "CUP"
+                else -> "USD"
+            }
+            val pago = when {
+                mode == "CUP" && viaCup.isNotBlank() -> viaCup
+                viaUsd.isNotBlank() -> viaUsd
+                viaCup.isNotBlank() -> viaCup
+                else -> "Efectivo"
+            }
+            return "$moneda · $pago"
+        }
+}
+
+private fun positivo(t: String): Boolean = (MoneyHelper.parse(t)?.signum() ?: 0) > 0
+
+private fun modoDeVenta(s: LocalSale): String = when {
+    // Otra moneda no se repite sola: habría que volver a pedir la tasa
+    positivo(s.otherAmt) -> "Otra"
+    positivo(s.paidUsd) && positivo(s.paidCup) -> "Mixto"
+    positivo(s.paidCup) -> "CUP"
+    else -> "USD"
+}
+
+/**
+ * Sugiere moneda y tarjeta mirando las últimas ventas, no al cliente: la app no
+ * tiene clientes identificables. Devuelve null si hay menos de [minimo] ventas
+ * pagadas o si todas fueron en otra moneda. En empate gana la más reciente.
+ */
+fun sugerenciaDeCobro(previas: List<LocalSale>, minimo: Int = MIN_VENTAS_SUGERENCIA): SugerenciaCobro? {
+    val ultimas = previas.filter { it.isPaid }.sortedByDescending { it.id }.take(VENTAS_MIRADAS)
+    if (ultimas.size < minimo) return null
+    return ultimas
+        .map { SugerenciaCobro(modoDeVenta(it), it.viaUsd.trim(), it.viaCup.trim()) }
+        .filter { it.mode != "Otra" }
+        .groupingBy { it }
+        .eachCount()
+        .entries
+        .maxByOrNull { it.value }
+        ?.key
+}
+
+/** El aviso está callado hasta esta marca, después de «Ahora no» */
+fun sugerenciaSilenciada(prefs: SharedPreferences, ahoraMs: Long = System.currentTimeMillis()): Boolean =
+    prefs.getLong(CLAVE_SUGERENCIA, 0L) > ahoraMs
+
+fun silenciarSugerencia(
+    prefs: SharedPreferences,
+    ahoraMs: Long = System.currentTimeMillis(),
+    dias: Long = DIAS_SILENCIO_SUGERENCIA
+) {
+    prefs.edit().putLong(CLAVE_SUGERENCIA, ahoraMs + dias * 24L * 60L * 60L * 1000L).apply()
+}

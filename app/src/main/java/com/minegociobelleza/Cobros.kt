@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -84,6 +85,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var showQr by remember { mutableStateOf(false) }
     // Firma del aviso de cobro repetido que el usuario ya dio por bueno
     var duplicadoIgnorado by remember { mutableStateOf("") }
+    // La sugerencia se oculta en esta hoja cuando se usa o se dice «Ahora no»
+    var sugerenciaOculta by remember { mutableStateOf(false) }
     val products by AppDatabase.get(ctx0).products().observeAll().collectAsState(initial = emptyList())
     val sales by AppDatabase.get(ctx0).sales().observeAll().collectAsState(initial = emptyList())
     var lineasJson by remember { mutableStateOf(borrador?.lines ?: existing?.lines ?: "") }
@@ -210,6 +213,12 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         else esCasiDuplicado(totalUsdPreview, product, sales)
     }
 
+    // Sugerencia de lo último usado: se calla 14 días después de «Ahora no»
+    val sugerencia = remember(sales, sugerenciaOculta, existing?.id) {
+        if (existing != null || sugerenciaOculta || sugerenciaSilenciada(prefs)) null
+        else sugerenciaDeCobro(sales)
+    }
+
     val doSave: () -> Unit = {
         vibrarOk(ctx)
         limpiarBorrador(prefs)
@@ -290,6 +299,24 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         }
     ) {
         Column(Modifier.fillMaxWidth().privacidadBlur(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Solo con el formulario vacío: nunca cambia lo que ya escribiste
+                val formularioVacio = product.isBlank() && !hayMontos && lineasJson.isBlank()
+                val sug = sugerencia
+                if (sug != null && casiDuplicado == null && formularioVacio) {
+                    AvisoSugerencia(
+                        detalle = "Como tus últimas ventas · ${sug.detalle}",
+                        onUsar = {
+                            mode = sug.mode
+                            if (sug.viaUsd.isNotBlank()) viaUsd = sug.viaUsd
+                            if (sug.viaCup.isNotBlank()) viaCup = sug.viaCup
+                            sugerenciaOculta = true
+                        },
+                        onAhoraNo = {
+                            silenciarSugerencia(prefs)
+                            sugerenciaOculta = true
+                        }
+                    )
+                }
                 if (casiDuplicado != null) {
                     val montoTexto = catalogMoney(totalUsdPreview)
                     AvisoDuplicado(
@@ -468,6 +495,46 @@ private fun AvisoDuplicado(
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onOtroCliente) {
                     Text("Es otro cliente", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.primary)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Sugerencia de lo que ya se usó en las últimas ventas. Se aplica en un toque
+ * o se calla por un tiempo.
+ */
+@Composable
+private fun AvisoSugerencia(
+    detalle: String,
+    onUsar: () -> Unit,
+    onAhoraNo: () -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = c.surfaceVariant,
+        border = BorderStroke(1.dp, c.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.History,
+                    contentDescription = null,
+                    tint = c.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(detalle, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurface)
+            }
+            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onAhoraNo) {
+                    Text("Ahora no", fontSize = 13.sp, color = c.onSurfaceVariant)
+                }
+                TextButton(onClick = onUsar) {
+                    Text("Usar", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
