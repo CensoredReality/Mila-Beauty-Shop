@@ -70,8 +70,14 @@ fun HomeTab(
     ) {
         item(key = "cabecera") { Cabecera(ventasHoy) }
 
+        // Corazón de Inicio: el CTA va primero, en el eje central y a un toque
+        item(key = "cta") { Accesos(onNavigate) }
+
+        // 16 dp entre secciones: 12 dp del ritmo + este separador de 4 dp
+        item(key = "separador-cambio") { SeparadorSeccion() }
         item(key = "cambio") { BloqueCambio(rate, rateText, roundingStep, onUpdateRate) }
 
+        item(key = "separador-periodos") { SeparadorSeccion() }
         item(key = "periodos") {
             TarjetaPeriodos(
                 semana = ventasSemana,
@@ -81,9 +87,8 @@ fun HomeTab(
             )
         }
 
-        item(key = "accesos") { Accesos(onNavigate) }
-
         item(key = "credito") {
+            SeparadorSeccion()
             Spacer(Modifier.height(4.dp))
             Text(
                 "Creado por J.A.P.M",
@@ -164,6 +169,12 @@ fun HomeTab(
     }
 }
 
+/** Aire extra entre secciones: completa los 16 dp sin tocar el ritmo de 12 dp */
+@Composable
+private fun SeparadorSeccion() {
+    Spacer(Modifier.fillMaxWidth().height(4.dp))
+}
+
 /** Semana y mes en una sola tarjeta, con filas simétricas y separador fino */
 @Composable
 private fun TarjetaPeriodos(
@@ -172,7 +183,7 @@ private fun TarjetaPeriodos(
     onSemana: () -> Unit,
     onMes: () -> Unit
 ) {
-    VendiCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    VendiCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         FilaPeriodo("Semana (7 días)", semana, onSemana)
         HorizontalDivider(
             Modifier.padding(horizontal = 16.dp),
@@ -188,7 +199,7 @@ private fun FilaPeriodo(titulo: String, lista: List<LocalSale>, onClick: () -> U
     val total = remember(lista) { totalUsd(lista) }
     val detalle = remember(lista) { conMiles(cobrado(lista)) }
     val ventas = remember(lista) { lista.count { it.isPaid } }
-    val forma = RoundedCornerShape(20.dp)
+    val forma = RoundedCornerShape(18.dp)
 
     Column(
         modifier = Modifier

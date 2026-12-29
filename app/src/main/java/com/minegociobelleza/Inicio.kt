@@ -1,6 +1,8 @@
 package com.minegociobelleza
 
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,11 +14,13 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -148,7 +152,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = c.primary,
             contentColor = c.onPrimary
@@ -321,7 +325,7 @@ fun BloqueCambio(
         conMiles(MoneyHelper.usdToCup(monto, rate, roundingStep).toPlainString()) + " CUP"
     }
 
-    VendiCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    VendiCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -604,13 +608,48 @@ fun BloqueCambio(
     }
 }
 
-/** Acción principal de Inicio. Las demás secciones ya están en la barra inferior. */
+/**
+ * Corazón de Inicio: la acción de nueva venta.
+ *
+ * Una sola figura de la pantalla con esta forma y este color: cápsula de 60 dp
+ * centrada en el eje, sin sombra. Un toque abre el formulario, sin pasos de más.
+ */
 @Composable
 fun Accesos(onNavigate: (Int) -> Unit) {
-    VendiPrimaryButton(
-        text = "Nueva venta",
-        onClick = { onNavigate(5) },
-        modifier = Modifier.fillMaxWidth(),
-        icon = Icons.Default.Add
-    )
+    val oro = Color(0xFFF6C344)
+    val tinta = Color(0xFF102A22)
+    val forma = RoundedCornerShape(26.dp)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .height(60.dp)
+                .widthIn(min = 196.dp, max = 260.dp)
+                .clip(forma)
+                .background(oro)
+                .clickable(onClickLabel = "Abrir nueva venta") { onNavigate(5) }
+                .padding(horizontal = 22.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = null,
+                    tint = tinta,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Nueva venta",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = tinta,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
 }
