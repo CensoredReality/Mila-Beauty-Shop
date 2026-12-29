@@ -327,7 +327,7 @@ Text("Mi Negocio", fontWeight = FontWeight.Bold)
 },
 actions = {
 BackupButton(
-onExportar = { exportarVentasCsv(context, sales) },
+onExportar = { exportarVentasXlsx(context, sales) },
 onTraspaso = { showTraspaso = true }
 )
 IconButton(onClick = { showAjustes = true }) {
