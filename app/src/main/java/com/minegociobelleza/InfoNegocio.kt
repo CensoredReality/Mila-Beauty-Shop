@@ -110,23 +110,51 @@ internal fun leerDatosNegocio(prefs: android.content.SharedPreferences): DatosNe
     )
 }
 
+/** Las tres variantes del mensaje de WhatsApp */
+enum class MensajeWhatsApp(val etiqueta: String, val sello: String) {
+    HORARIO("Horario", ""),
+    PAGO("Pago", "Datos para el pago"),
+    CONFIRMACION("Confirmación", "Pago confirmado. ¡Gracias!")
+}
+
 /**
- * Mensaje que se envía por WhatsApp con la información del negocio.
- * Es el mismo texto de siempre: solo aparecen los campos que tienen contenido.
+ * Mensaje que se envía por WhatsApp. Solo aparecen los campos con contenido y
+ * nunca cifras internas. La variante «Horario» es el texto de siempre.
  */
-internal fun mensajeNegocio(d: DatosNegocio): String = buildString {
-    if (d.nombre.isNotBlank()) appendLine(d.nombre.trim().uppercase())
-    if (d.direccion.isNotBlank()) appendLine("📍 ${d.direccion.trim()}")
-    if (d.telefono.isNotBlank()) appendLine("📞 ${d.telefono.trim()}")
-    if (d.horario.isNotBlank()) appendLine("🕒 Atención: ${d.horario.trim()}")
-    if (d.mensajeria.isNotBlank()) appendLine("🚚 Mensajería a domicilio: ${d.mensajeria.trim()}")
-    if (d.finDeSemana.isNotBlank()) appendLine("📅 Fin de semana: ${d.finDeSemana.trim()}")
-    if (d.ubicacion.isNotBlank()) appendLine("🗺️ ${d.ubicacion.trim()}")
-    if (d.extra.isNotBlank()) {
-        appendLine()
-        append(d.extra.trim())
+internal fun mensajeNegocio(d: DatosNegocio, variante: MensajeWhatsApp = MensajeWhatsApp.HORARIO): String {
+    val campos = when (variante) {
+        MensajeWhatsApp.HORARIO -> listOf(
+            "📍 " to d.direccion,
+            "📞 " to d.telefono,
+            "🕒 Atención: " to d.horario,
+            "🚚 Mensajería a domicilio: " to d.mensajeria,
+            "📅 Fin de semana: " to d.finDeSemana,
+            "🗺️ " to d.ubicacion
+        )
+        MensajeWhatsApp.PAGO -> listOf(
+            "📍 " to d.direccion,
+            "📞 " to d.telefono,
+            "🗺️ " to d.ubicacion
+        )
+        MensajeWhatsApp.CONFIRMACION -> listOf(
+            "📞 " to d.telefono,
+            "🕒 Atención: " to d.horario
+        )
     }
-}.trim()
+    val lineas = buildList {
+        d.nombre.trim().uppercase().takeIf { it.isNotEmpty() }?.let { add(it) }
+        variante.sello.takeIf { it.isNotEmpty() }?.let { add(it) }
+        campos.forEach { (prefijo, valor) ->
+            valor.trim().takeIf { it.isNotEmpty() }?.let { add(prefijo + it) }
+        }
+        val notas = d.extra.trim()
+        if (notas.isNotEmpty() && variante != MensajeWhatsApp.CONFIRMACION) {
+            add("")
+            add(notas)
+        }
+    }
+    return lineas.joinToString("\n").trim()
+}
 
 /**
  * Decodifica una imagen guardada en base64 con tamaño acotado.
@@ -154,6 +182,7 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
     var guardado by remember { mutableStateOf(inicial) }
     var confirmarSalida by remember { mutableStateOf(false) }
     var previaAbierta by remember { mutableStateOf(false) }
+    var variante by remember { mutableStateOf(MensajeWhatsApp.HORARIO) }
     val hayCambios = form != guardado
 
     val elegirLogo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -172,7 +201,7 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
         else withContext(Dispatchers.Default) { miniaturaBase64(form.mapa, 320) }
     }
 
-    val mensaje = remember(form) { mensajeNegocio(form) }
+    val mensaje = remember(form, variante) { mensajeNegocio(form, variante) }
 
     fun guardar() {
         val limpio = form.limpio()
@@ -190,7 +219,7 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
 
     fun compartir() {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, mensajeNegocio(form))
+            .putExtra(Intent.EXTRA_TEXT, mensajeNegocio(form, variante))
         runCatching { context.startActivity(Intent.createChooser(send, "Enviar info del negocio")) }
     }
 
@@ -332,6 +361,8 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
 
                     TarjetaVistaPrevia(
                         mensaje = mensaje,
+                        variante = variante,
+                        onVariante = { variante = it },
                         abierta = previaAbierta,
                         onAlternar = { previaAbierta = !previaAbierta },
                         onCopiar = {
@@ -643,6 +674,8 @@ private fun HorarioCampo(titulo: String, valor: String, onCambio: (String) -> Un
 @Composable
 private fun TarjetaVistaPrevia(
     mensaje: String,
+    variante: MensajeWhatsApp,
+    onVariante: (MensajeWhatsApp) -> Unit,
     abierta: Boolean,
     onAlternar: () -> Unit,
     onCopiar: () -> Unit
@@ -695,6 +728,15 @@ private fun TarjetaVistaPrevia(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 HorizontalDivider(color = c.outlineVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MensajeWhatsApp.values().forEach { v ->
+                        FilterChip(
+                            selected = variante == v,
+                            onClick = { onVariante(v) },
+                            label = { Text(v.etiqueta, fontSize = 12.sp) }
+                        )
+                    }
+                }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = c.surfaceVariant,

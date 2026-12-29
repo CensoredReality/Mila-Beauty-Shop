@@ -55,6 +55,35 @@ class InfoNegocioTest {
     }
 
     @Test
+    fun la_variante_de_pago_pide_los_datos_para_pagar() {
+        val esperado = """
+            BELLEZA MILA
+            Datos para el pago
+            📍 Calle 23 #456
+            📞 5555 1234
+            🗺️ https://maps.google.com/x
+
+            Aceptamos transferencia
+        """.trimIndent()
+        assertEquals(esperado, mensajeNegocio(lleno(), MensajeWhatsApp.PAGO))
+    }
+
+    @Test
+    fun la_variante_de_confirmacion_es_corta() {
+        assertEquals(
+            "BELLEZA MILA\nPago confirmado. ¡Gracias!\n📞 5555 1234\n🕒 Atención: 08:00 - 17:00",
+            mensajeNegocio(lleno(), MensajeWhatsApp.CONFIRMACION)
+        )
+    }
+
+    @Test
+    fun las_variantes_no_muestran_campos_vacios() {
+        val corto = DatosNegocio(nombre = "Mila")
+        assertEquals("MILA\nDatos para el pago", mensajeNegocio(corto, MensajeWhatsApp.PAGO))
+        assertEquals("MILA\nPago confirmado. ¡Gracias!", mensajeNegocio(corto, MensajeWhatsApp.CONFIRMACION))
+    }
+
+    @Test
     fun el_formulario_limpio_no_marca_cambios() {
         val sucio = DatosNegocio(nombre = " Mila ", telefono = " 123 ", logo = "abc")
         assertEquals(sucio, sucio)

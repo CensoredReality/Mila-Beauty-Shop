@@ -5,7 +5,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -15,10 +17,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -78,7 +82,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var catalogOpen by remember { mutableStateOf(false) }
     var borradorRestaurado by remember { mutableStateOf(borrador != null) }
     var showQr by remember { mutableStateOf(false) }
-    var showDuplicado by remember { mutableStateOf(false) }
+    // Firma del aviso de cobro repetido que el usuario ya dio por bueno
+    var duplicadoIgnorado by remember { mutableStateOf("") }
     val products by AppDatabase.get(ctx0).products().observeAll().collectAsState(initial = emptyList())
     val sales by AppDatabase.get(ctx0).sales().observeAll().collectAsState(initial = emptyList())
     var lineasJson by remember { mutableStateOf(borrador?.lines ?: existing?.lines ?: "") }
@@ -197,6 +202,14 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     val totalUsdPreview = if (rate.signum() > 0) usd.add(cup.add(otherCupPreview).divide(rate, 2, RoundingMode.HALF_UP)) else BigDecimal.ZERO
     val hayMontos = usd.signum() > 0 || cup.signum() > 0 || other.signum() > 0
 
+    // Aviso de cobro repetido: se calcula mientras escribes y nunca bloquea el guardado.
+    // Al editar una venta guardada no se muestra: la propia venta aparecería como repetida.
+    val firmaDuplicado = "$product\u0000$usdText\u0000$cupText\u0000$curText"
+    val casiDuplicado = remember(firmaDuplicado, totalUsdPreview, valid, existing?.id, duplicadoIgnorado, sales) {
+        if (!valid || existing != null || duplicadoIgnorado == firmaDuplicado) null
+        else esCasiDuplicado(totalUsdPreview, product, sales)
+    }
+
     val doSave: () -> Unit = {
         vibrarOk(ctx)
         limpiarBorrador(prefs)
@@ -225,6 +238,35 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         ))
     }
 
+    // Guarda con los mismos avisos de siempre. El cobro repetido solo informa:
+    // ya se ve en el banner y no frena la venta.
+    fun intentarGuardar() {
+        val hist = montosRecientes(sales, 30)
+        val totalUsd = if (rate.signum() > 0) usd.add(cup.add(if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO).divide(rate, 2, RoundingMode.HALF_UP)) else BigDecimal.ZERO
+        var anomalo = false
+        var msg = ""
+        if (totalUsd.signum() > 0 && esAnomaloMonto(totalUsd, hist)) {
+            anomalo = true
+            msg = "¿Seguro que son ${catalogMoney(totalUsd)} USD?"
+        }
+        if (!anomalo && otra && curRate.isNotBlank()) {
+            val tasa = MoneyHelper.parse(curRate)
+            if (tasa != null) {
+                val histT = tasasRecientes(prefs, 30)
+                if (esAnomaloTasa(tasa, histT, MoneyHelper.parse(prefs.getString("rate", "") ?: ""))) {
+                    anomalo = true
+                    msg = "¿Seguro que son ${catalogMoney(tasa)} CUP por $cur?"
+                }
+            }
+        }
+        if (anomalo) {
+            anomalyMessage = msg
+            showAnomaly = true
+        } else {
+            doSave()
+        }
+    }
+
     VendiSheet(
         title = if (existing == null) "Nueva venta" else "Editar venta",
         onDismiss = onDismiss,
@@ -242,39 +284,26 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     text = "Guardar",
                     enabled = valid,
                     modifier = Modifier.weight(1.5f),
-                    onClick = {
-                        val hist = montosRecientes(sales, 30)
-                        val totalUsd = if (rate.signum() > 0) usd.add(cup.add(if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO).divide(rate, 2, RoundingMode.HALF_UP)) else BigDecimal.ZERO
-                        var anomalo = false
-                        var msg = ""
-                        if (totalUsd.signum() > 0 && esAnomaloMonto(totalUsd, hist)) {
-                            anomalo = true
-                            msg = "¿Seguro que son ${catalogMoney(totalUsd)} USD?"
-                        }
-                        if (!anomalo && otra && curRate.isNotBlank()) {
-                            val tasa = MoneyHelper.parse(curRate)
-                            if (tasa != null) {
-                                val histT = tasasRecientes(prefs, 30)
-                                if (esAnomaloTasa(tasa, histT, MoneyHelper.parse(prefs.getString("rate", "") ?: ""))) {
-                                    anomalo = true
-                                    msg = "¿Seguro que son ${catalogMoney(tasa)} CUP por $cur?"
-                                }
-                            }
-                        }
-                        if (anomalo) {
-                            anomalyMessage = msg
-                            showAnomaly = true
-                        } else {
-                            // Un cobro igual hace menos de 3 minutos puede ser un toque doble
-                            if (esCasiDuplicado(totalUsd, product, sales) != null) showDuplicado = true
-                            else doSave()
-                        }
-                    }
+                    onClick = { intentarGuardar() }
                 )
             }
         }
     ) {
         Column(Modifier.fillMaxWidth().privacidadBlur(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (casiDuplicado != null) {
+                    val montoTexto = catalogMoney(totalUsdPreview)
+                    AvisoDuplicado(
+                        detalle = if (product.isBlank())
+                            "Ya hay un cobro de $montoTexto USD hace menos de 3 minutos."
+                        else
+                            "Ya hay un cobro de $montoTexto USD por «${product.trim()}» hace menos de 3 minutos.",
+                        onOtroCliente = {
+                            duplicadoIgnorado = firmaDuplicado
+                            intentarGuardar()
+                        },
+                        onSeguirRevisando = { duplicadoIgnorado = firmaDuplicado }
+                    )
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(listOf("USD", "CUP", "Mixto", "Otra")) { m ->
                         FilterChip(selected = mode == m, onClick = {
@@ -388,24 +417,6 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         }
     }
     if (showQr) DialogoQrCobro(prefs) { showQr = false }
-    if (showDuplicado) {
-        AlertDialog(
-            onDismissRequest = { showDuplicado = false },
-            title = { Text("¿Fue un segundo cliente o un toque doble?") },
-            text = {
-                Text(
-                    "Hay un cobro con el mismo monto y concepto hace menos de 3 minutos. " +
-                        "Puedes guardar esta venta o descartarla."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showDuplicado = false; doSave() }) { Text("Es otro cliente") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDuplicado = false }) { Text("Descartar esta venta") }
-            }
-        )
-    }
     if (showAnomaly) {
         AlertDialog(
             onDismissRequest = { showAnomaly = false },
@@ -414,5 +425,51 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
             confirmButton = { TextButton(onClick = { showAnomaly = false; doSave() }) { Text("Sí, guardar") } },
             dismissButton = { TextButton(onClick = { showAnomaly = false }) { Text("No") } }
         )
+    }
+}
+
+/**
+ * Aviso de cobro repetido. Borde dorado, sin diálogo: informa y deja seguir.
+ */
+@Composable
+private fun AvisoDuplicado(
+    detalle: String,
+    onOtroCliente: () -> Unit,
+    onSeguirRevisando: () -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = c.surfaceVariant,
+        border = BorderStroke(1.5.dp, c.tertiary),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = c.tertiary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Puede ser un cobro repetido",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.onSurface
+                )
+            }
+            Text(detalle, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onSeguirRevisando) {
+                    Text("Seguir revisando", fontSize = 13.sp, color = c.onSurfaceVariant)
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onOtroCliente) {
+                    Text("Es otro cliente", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.primary)
+                }
+            }
+        }
     }
 }
