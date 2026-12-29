@@ -49,8 +49,10 @@ fun detalleCobro(sale: LocalSale): String =
     if (sale.isPaid) cobrado(listOf(sale)) else "Pendiente · ${plain(num(sale.amountUsd))} USD"
 
 /** Total en USD, con la tasa que había al hacer cada venta */
-fun equivalente(list: List<LocalSale>): String =
-    "≈ ${plain(list.filter { it.isPaid }.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.amountUsd)) })} USD en total"
+fun totalUsd(list: List<LocalSale>): BigDecimal =
+    list.filter { it.isPaid }.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.amountUsd)) }
+
+fun equivalente(list: List<LocalSale>): String = "≈ ${plain(totalUsd(list))} USD en total"
 
 @Composable
 fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = null, onSave: (LocalSale) -> Unit) {
