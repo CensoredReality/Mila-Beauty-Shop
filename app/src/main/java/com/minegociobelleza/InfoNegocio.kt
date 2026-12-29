@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -195,12 +198,25 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
         if (hayCambios) confirmarSalida = true else onClose()
     }
 
+    // Fija la ventana al tamaño de la pantalla. Sin esto, en algunos teléfonos la
+    // ventana queda más alta que el marco y el pie con Guardar se pierde abajo.
+    val vista = LocalView.current
+    LaunchedEffect(vista) {
+        val ventana = (vista.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
+        ventana.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+    }
+
     Dialog(
         onDismissRequest = { cerrar() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            // safeDrawingPadding deja libre la barra de estado, la de navegación y los
+            // recortes de pantalla; imePadding evita que el teclado tape los campos.
+            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
 
                 Row(
                     modifier = Modifier
@@ -560,8 +576,14 @@ private fun HorarioSlot(
 @Composable
 private fun HorarioCampo(titulo: String, valor: String, onCambio: (String) -> Unit) {
     val partes = valor.split("-").map { it.trim() }
-    val inicio = partes.getOrNull(0)?.takeIf { it.isNotBlank() }
-    val fin = partes.getOrNull(1)?.takeIf { it.isNotBlank() }
+    // Estado propio por ranura: la hora elegida se ve al instante, aunque la otra
+    // ranura todavía esté vacía y por eso el horario no se guarde aún.
+    var inicio by remember(valor) {
+        mutableStateOf(partes.getOrNull(0)?.takeIf { it.isNotBlank() })
+    }
+    var fin by remember(valor) {
+        mutableStateOf(partes.getOrNull(1)?.takeIf { it.isNotBlank() })
+    }
     var editando by remember { mutableStateOf<Int?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -575,9 +597,16 @@ private fun HorarioCampo(titulo: String, valor: String, onCambio: (String) -> Un
             HorarioSlot("Apertura", inicio, Modifier.weight(1f)) { editando = 0 }
             HorarioSlot("Cierre", fin, Modifier.weight(1f)) { editando = 1 }
         }
-        if (valor.isNotBlank()) {
+        if ((inicio == null) != (fin == null)) {
+            Text(
+                "Completa apertura y cierre para guardar este horario.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (inicio != null || fin != null) {
             TextButton(
-                onClick = { onCambio("") },
+                onClick = { inicio = null; fin = null; onCambio("") },
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 modifier = Modifier.heightIn(min = 28.dp)
             ) {
@@ -601,6 +630,8 @@ private fun HorarioCampo(titulo: String, valor: String, onCambio: (String) -> Un
                     val elegida = "%02d:%02d".format(estado.hour, estado.minute)
                     val nuevoInicio = if (cual == 0) elegida else inicio
                     val nuevoFin = if (cual == 1) elegida else fin
+                    inicio = nuevoInicio
+                    fin = nuevoFin
                     // Solo se guarda el horario cuando hay apertura y cierre
                     if (nuevoInicio != null && nuevoFin != null) onCambio("$nuevoInicio - $nuevoFin")
                     editando = null
