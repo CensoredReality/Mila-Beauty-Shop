@@ -36,6 +36,15 @@ class CapturasNegocioTest {
     private val ancho = 720
 
     @Before
+    fun soloSiHayRed() {
+        // Robolectric descarga su runtime de Android: en CI no hay red y se salta
+        org.junit.Assume.assumeTrue(
+            "Capturas solo en local: sin red para Robolectric",
+            System.getenv("GITHUB_ACTIONS") == null
+        )
+    }
+
+    @Before
     fun preparar() {
         RuntimeEnvironment.getApplication()
             .getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)

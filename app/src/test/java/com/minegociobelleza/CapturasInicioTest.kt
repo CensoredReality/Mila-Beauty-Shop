@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onRoot
 import java.io.File
 import java.io.FileOutputStream
 import java.math.BigDecimal
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +32,15 @@ class CapturasInicioTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Before
+    fun soloSiHayRed() {
+        // Robolectric descarga su runtime de Android: en CI no hay red y se salta
+        org.junit.Assume.assumeTrue(
+            "Capturas solo en local: sin red para Robolectric",
+            System.getenv("GITHUB_ACTIONS") == null
+        )
+    }
 
     private fun hoy(): String =
         java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
