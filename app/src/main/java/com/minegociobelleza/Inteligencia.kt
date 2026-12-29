@@ -393,7 +393,34 @@ fun lineaDeJornada(hora: Int): String = when (franjaDeJornada(hora)) {
     FranjaDia.NOCHE -> "Cierre del día · revisa la caja al terminar"
 }
 
-// ---------- 6. Sugerencia de cobro: lo último usado ----------
+// ---------- 6. Meta del día ----------
+
+/** Clave donde se guarda la meta diaria, en USD */
+const val CLAVE_META_DIA = "meta_dia_usd"
+
+/** Meta del día y lo cobrado hasta ahora */
+data class MetaDia(val meta: BigDecimal, val cobrado: BigDecimal) {
+    /** Lo que falta para llegar; nunca negativo */
+    val falta: BigDecimal
+        get() = meta.subtract(cobrado).max(BigDecimal.ZERO)
+
+    val cumplida: Boolean
+        get() = cobrado >= meta
+
+    /** Avance de 0 a 1, para la barra */
+    val avance: Float
+        get() = if (meta.signum() <= 0) 0f
+        else cobrado.divide(meta, 4, RoundingMode.HALF_UP).toFloat().coerceIn(0f, 1f)
+}
+
+/** Lee la meta guardada. Devuelve null si no hay meta o no es un número mayor que cero */
+fun metaDelDia(metaTexto: String?, cobrado: BigDecimal): MetaDia? {
+    val meta = MoneyHelper.parse(metaTexto ?: "") ?: return null
+    if (meta.signum() <= 0) return null
+    return MetaDia(meta, cobrado)
+}
+
+// ---------- 7. Sugerencia de cobro: lo último usado ----------
 
 /** Cuántas ventas pagadas hacen falta para sugerir algo */
 const val MIN_VENTAS_SUGERENCIA = 3

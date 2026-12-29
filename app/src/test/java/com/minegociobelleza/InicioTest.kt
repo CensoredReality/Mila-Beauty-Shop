@@ -24,6 +24,27 @@ class InicioTest {
     }
 
     @Test
+    fun la_meta_del_dia_calcula_lo_que_falta() {
+        val meta = metaDelDia("50", BigDecimal("12.50"))!!
+        assertEquals(BigDecimal("37.50"), meta.falta)
+        assertEquals(false, meta.cumplida)
+        assertEquals(0.25f, meta.avance)
+
+        val cumplida = metaDelDia("50", BigDecimal("60"))!!
+        assertEquals(BigDecimal.ZERO, cumplida.falta)
+        assertEquals(true, cumplida.cumplida)
+        assertEquals(1f, cumplida.avance)
+    }
+
+    @Test
+    fun sin_meta_valida_no_hay_meta() {
+        assertEquals(null, metaDelDia(null, BigDecimal("10")))
+        assertEquals(null, metaDelDia("", BigDecimal("10")))
+        assertEquals(null, metaDelDia("0", BigDecimal("10")))
+        assertEquals(null, metaDelDia("abc", BigDecimal("10")))
+    }
+
+    @Test
     fun el_monto_en_usd_lleva_dos_decimales_y_miles() {
         assertEquals("1,234.50", montoUsd(BigDecimal("1234.5")))
         assertEquals("0.00", montoUsd(BigDecimal.ZERO))

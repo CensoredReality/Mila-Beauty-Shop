@@ -135,7 +135,12 @@ fun Cabecera(hoy: List<LocalSale>) {
 @Composable
 private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
     val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val prefs = remember { Demo.prefs(context) }
+    var metaTexto by remember { mutableStateOf(prefs.getString(CLAVE_META_DIA, "") ?: "") }
+    var editandoMeta by remember { mutableStateOf(false) }
     val total = remember(hoy) { totalUsd(hoy) }
+    val meta = remember(metaTexto, total) { metaDelDia(metaTexto, total) }
     val cobradoHoy = remember(hoy) { cobrado(hoy) }
     val ventas = remember(hoy) { hoy.count { it.isPaid } }
     val micro = if (ventas == 0) "Sin ventas todavía"
@@ -193,7 +198,99 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Spacer(Modifier.height(8.dp))
+            if (meta == null) {
+                TextButton(
+                    onClick = { editandoMeta = true },
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 32.dp)
+                ) {
+                    Text(
+                        "Poner la meta del día",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = c.onPrimary
+                    )
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            if (meta.cumplida)
+                                "Meta cumplida · ${montoUsd(meta.meta)} USD"
+                            else
+                                "Meta: ${montoUsd(meta.meta)} · faltan ${montoUsd(meta.falta)} USD",
+                            fontSize = 11.sp,
+                            color = c.onPrimary.copy(alpha = 0.9f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                        )
+                        LinearProgressIndicator(
+                            progress = { meta.avance },
+                            modifier = Modifier.fillMaxWidth().height(5.dp),
+                            color = c.secondary,
+                            trackColor = c.onPrimary.copy(alpha = 0.22f)
+                        )
+                    }
+                    IconButton(
+                        onClick = { editandoMeta = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "Cambiar la meta del día",
+                            tint = c.onPrimary.copy(alpha = 0.8f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
         }
+    }
+
+    if (editandoMeta) {
+        var entrada by remember { mutableStateOf(metaTexto) }
+        val valida = (MoneyHelper.parse(entrada)?.signum() ?: 0) > 0
+        AlertDialog(
+            onDismissRequest = { editandoMeta = false },
+            title = { Text("Meta del día") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "¿Cuánto quieres cobrar hoy? La meta se muestra en la tarjeta de Inicio, en USD.",
+                        fontSize = 13.sp
+                    )
+                    AmountInput(
+                        entrada,
+                        { entrada = it },
+                        label = "Meta en USD",
+                        isError = entrada.isNotBlank() && !valida
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = valida,
+                    onClick = {
+                        val texto = entrada.trim().replace(",", ".")
+                        prefs.edit().putString(CLAVE_META_DIA, texto).apply()
+                        metaTexto = texto
+                        editandoMeta = false
+                    }
+                ) { Text("Guardar") }
+            },
+            dismissButton = {
+                Row {
+                    if (metaTexto.isNotBlank()) TextButton({
+                        prefs.edit().remove(CLAVE_META_DIA).apply()
+                        metaTexto = ""
+                        editandoMeta = false
+                    }) { Text("Quitar") }
+                    TextButton({ editandoMeta = false }) { Text("Cancelar") }
+                }
+            }
+        )
     }
 }
 
