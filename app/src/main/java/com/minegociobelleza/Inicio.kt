@@ -1,6 +1,7 @@
 package com.minegociobelleza
 
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -202,9 +203,7 @@ fun BloqueCambio(
     val c = MaterialTheme.colorScheme
     var showRateDialog by remember { mutableStateOf(false) }
     var showTempDialog by remember { mutableStateOf(false) }
-    var showAnomaly by remember { mutableStateOf(false) }
-    var anomalyMsg by remember { mutableStateOf("") }
-    var pendingRate by remember { mutableStateOf("") }
+    var avisoDesviacion by remember { mutableStateOf<String?>(null) }
     var quickUsd by remember { mutableStateOf("10") }
     var tempName by remember { mutableStateOf<String?>(null) }
     var tempRate by remember { mutableStateOf<BigDecimal?>(null) }
@@ -286,6 +285,9 @@ fun BloqueCambio(
                     )
                 }
             }
+
+            // Monto fantasma: un toque y el monto queda redondo
+            ChipRedondeo(monto = quickUsd, moneda = "USD", onAplicar = { quickUsd = it })
 
             HorizontalDivider(color = c.outlineVariant)
 
@@ -394,19 +396,21 @@ fun BloqueCambio(
                 ) {
                     TextButton(onClick = { showRateDialog = false }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
                     PrimaryActionButton(
-                        text = "Guardar",
+                        text = if (avisoDesviacion != null) "Guardar igual" else "Guardar",
                         enabled = valida,
                         modifier = Modifier.weight(1.5f),
                         onClick = {
                             val parsedRate = MoneyHelper.parse(input)
                             val prefs = Demo.prefs(context)
-                            if (parsedRate != null && esAnomaloTasa(parsedRate, tasasRecientes(prefs, 30), MoneyHelper.parse(rateText))) {
-                                pendingRate = input.trim().replace(",", ".")
-                                anomalyMsg = "¿Seguro que son ${catalogMoney(parsedRate)} CUP por 1 USD?"
-                                showRateDialog = false
-                                showAnomaly = true
+                            if (parsedRate != null && avisoDesviacion == null &&
+                                saltoDeTasaSuperaUmbral(parsedRate, MoneyHelper.parse(rateText), umbralTasaPct(prefs))
+                            ) {
+                                val pct = desviacionTasa(parsedRate, MoneyHelper.parse(rateText))
+                                    .stripTrailingZeros().toPlainString()
+                                avisoDesviacion = "La tasa cambia un $pct %. Pulsa otra vez para guardarla, o corrígela."
                             } else {
                                 onUpdateRate(input.trim().replace(",", "."))
+                                avisoDesviacion = null
                                 showRateDialog = false
                             }
                         }
@@ -416,10 +420,35 @@ fun BloqueCambio(
         ) {
             AmountField(
                 value = input,
-                onValueChange = { input = it },
+                onValueChange = { input = it; avisoDesviacion = null },
                 label = "1 USD en CUP",
                 error = if (input.isNotBlank() && !valida) "Escribe una tasa mayor que cero" else null
             )
+            avisoDesviacion?.let { texto ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "Revisa la tasa",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            texto,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -467,18 +496,6 @@ fun BloqueCambio(
                 error = if (rateInput.isNotBlank() && !(parsedRate != null && parsedRate > BigDecimal.ZERO)) "Escribe un valor mayor que cero" else null
             )
         }
-    }
-
-    if (showAnomaly) {
-        AlertDialog(
-            onDismissRequest = { showAnomaly = false },
-            title = { Text("Posible error") },
-            text = { Text(anomalyMsg) },
-            confirmButton = {
-                TextButton(onClick = { onUpdateRate(pendingRate); showAnomaly = false }) { Text("Sí, guardar") }
-            },
-            dismissButton = { TextButton(onClick = { showAnomaly = false }) { Text("No") } }
-        )
     }
 }
 

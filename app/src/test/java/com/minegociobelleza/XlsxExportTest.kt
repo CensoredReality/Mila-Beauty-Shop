@@ -90,7 +90,7 @@ class XlsxExportTest {
         val detalle = libro()["xl/worksheets/sheet2.xml"]!!
         assertTrue(detalle.contains("<pane ySplit=\"1\""))
         assertTrue(detalle.contains("state=\"frozen\""))
-        assertTrue(detalle.contains("<autoFilter ref=\"A1:K4\"/>"))
+        assertTrue(detalle.contains("<autoFilter ref=\"A1:L4\"/>"))
         assertTrue(detalle.contains("Fecha"))
         assertTrue(detalle.contains("Equiv. CUP"))
         assertTrue(detalle.contains("<f>SUM(I2:I4)</f>"))

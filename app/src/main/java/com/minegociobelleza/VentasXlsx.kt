@@ -250,7 +250,8 @@ fun construirXlsxVentas(ventas: List<LocalSale>, config: ConfigExportacion): Byt
     resumen.combinar(7, 2, 7, 3)
     resumen.fila(16.0).texto(
         1,
-        "Los equivalentes en USD y CUP se calculan con la tasa de la fila 5.",
+        "Los equivalentes y los totales quedan congelados con la tasa de la fila 5. " +
+            "Si la tasa cambia después, este archivo no cambia.",
         XStyle(size = 9.0, textColor = "5C6B62", valign = XValign.CENTER)
     )
     resumen.combinar(8, 1, 8, 6)
@@ -323,12 +324,14 @@ fun construirXlsxVentas(ventas: List<LocalSale>, config: ConfigExportacion): Byt
     detalle.ancho(9, 15.0)
     detalle.ancho(10, 16.0)
     detalle.ancho(11, 9.0)
+    detalle.ancho(12, 26.0)
     detalle.filasCongeladas = 1
-    detalle.autoFiltro = "A1:K$ultimaFilaDetalle"
+    detalle.autoFiltro = "A1:L$ultimaFilaDetalle"
 
     val cabeceras = listOf(
         "Fecha", "Hora", "Cliente", "Producto", "Cantidad",
-        "Precio Unit.", "Moneda", "Subtotal", "Equiv. USD", "Equiv. CUP", "Venta"
+        "Precio Unit.", "Moneda", "Subtotal", "Equiv. USD", "Equiv. CUP", "Venta",
+        "Tasa del momento"
     )
     val filaCabecera = detalle.fila(28.0)
     cabeceras.forEachIndexed { i, texto ->
@@ -356,6 +359,8 @@ fun construirXlsxVentas(ventas: List<LocalSale>, config: ConfigExportacion): Byt
         fila.numero(9, f.equivUsd.toDouble(), estilo(XAlign.RIGHT, FORMATO_USD))
         fila.numero(10, f.equivCup.toDouble(), estilo(XAlign.RIGHT, FORMATO_CUP))
         fila.numero(11, f.venta.toDouble(), estilo(XAlign.CENTER, FORMATO_ENTERO))
+        // Tasa congelada: si el CUP cambia después, este archivo no cambia
+        fila.numero(12, tasa.toDouble(), estilo(XAlign.RIGHT, FORMATO_TASA))
     }
 
     val stTotalTexto = XStyle(bold = true, size = 11.0, fill = COLOR_ORO, valign = XValign.CENTER,
@@ -375,6 +380,7 @@ fun construirXlsxVentas(ventas: List<LocalSale>, config: ConfigExportacion): Byt
         .texto(7, "", stTotalTexto)
         .texto(8, "Monedas mixtas", stTotalTexto)
         .texto(11, "", stTotalTexto)
+        .texto(12, "", stTotalTexto)
     if (hayDatos) {
         filaTotales
             .formula(5, "SUM(E2:E$ultimaFilaDetalle)", totalCantidad, stTotal(FORMATO_ENTERO, XAlign.CENTER))

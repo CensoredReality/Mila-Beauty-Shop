@@ -99,6 +99,7 @@ fun AjustesDialog(onClose: () -> Unit) {
     var sonidoEntrada by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_ENTRADA, true)) }
     var sonidoVenta by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VENTA, true)) }
     var avisoVenta by remember { mutableStateOf(AccesoRapido.activo(context)) }
+    var umbral by remember { mutableIntStateOf(umbralTasaPct(prefs)) }
 
     // 0 = lista de grupos, 1 = sonidos, 2 = seguridad, 3 = registrar venta sin abrir la app
     var seccion by remember { mutableIntStateOf(0) }
@@ -139,6 +140,7 @@ fun AjustesDialog(onClose: () -> Unit) {
         1 -> "Sonidos"
         2 -> "Seguridad y privacidad"
         3 -> "Registrar venta"
+        4 -> "Avisos inteligentes"
         else -> "Ajustes"
     }
 
@@ -187,6 +189,8 @@ fun AjustesDialog(onClose: () -> Unit) {
                             FilaGrupo("Seguridad y privacidad", "Bloqueo, modo privacidad y capturas.") { seccion = 2 }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             FilaGrupo("Registrar venta sin abrir la app", "Aviso fijo y mosaico de Ajustes rápidos.") { seccion = 3 }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            FilaGrupo("Avisos inteligentes", "Salto de la tasa y cobros repetidos.") { seccion = 4 }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             FilaSwitch(
                                 "Modo demostración",
@@ -275,6 +279,44 @@ fun AjustesDialog(onClose: () -> Unit) {
                             }
                             if (!secure) Text(
                                 "Para el bloqueo y el modo privacidad, primero pon un PIN, patrón o huella en tu teléfono.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        4 -> {
+                            Text(
+                                "Avisar cuando la tasa salte más de:",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            listOf(10, 20, 30, 50).forEach { pct ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { umbral = pct; fijarUmbralTasaPct(prefs, pct) },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(
+                                        selected = umbral == pct,
+                                        onClick = { umbral = pct; fijarUmbralTasaPct(prefs, pct) }
+                                    )
+                                    Text("$pct %", color = MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
+                            Text(
+                                "El aviso no bloquea: al editar la tasa aparece una nota y puedes guardarla con un toque más.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Text(
+                                "Cobros repetidos",
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                "Si guardas un cobro con el mismo monto y concepto que otro de los últimos 3 minutos, Vendí pregunta si fue otro cliente o un toque doble. Puedes guardarlo igual.",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

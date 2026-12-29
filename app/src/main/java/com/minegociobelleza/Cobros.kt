@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
@@ -56,26 +57,34 @@ fun equivalente(list: List<LocalSale>): String = "≈ ${plain(totalUsd(list))} U
 
 @Composable
 fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = null, onSave: (LocalSale) -> Unit) {
+    val ctx0 = LocalContext.current
+    val prefs = remember { Demo.prefs(ctx0) }
+    // Borrador invisible: solo al crear una venta nueva, nunca al editar una guardada
+    val borrador = remember(existing?.id) { if (existing == null) leerBorrador(prefs) else null }
     val oldUsd = existing?.let { plain(usdOf(it)) }?.takeIf { it != "0" } ?: ""
     val oldCup = existing?.paidCup?.takeIf { it != "0" } ?: ""
     val oldOther = existing?.otherAmt ?: ""
-    var mode by remember { mutableStateOf(when {
+    var mode by remember { mutableStateOf(borrador?.mode ?: when {
         oldOther.isNotEmpty() -> "Otra"
         oldUsd.isNotEmpty() && oldCup.isNotEmpty() -> "Mixto"
         oldCup.isNotEmpty() -> "CUP"
         else -> "USD"
     }) }
-    var client by remember { mutableStateOf(existing?.client?.takeIf { it != "Cliente" } ?: "") }
-    var product by remember { mutableStateOf(existing?.product?.takeIf { it != "Venta" } ?: "") }
+    var client by remember { mutableStateOf(borrador?.client ?: existing?.client?.takeIf { it != "Cliente" } ?: "") }
+    var product by remember { mutableStateOf(borrador?.product ?: existing?.product?.takeIf { it != "Venta" } ?: "") }
     var productExpanded by remember { mutableStateOf(false) }
-    var usdText by remember { mutableStateOf(oldUsd) }
-    var cupText by remember { mutableStateOf(oldCup) }
+    var usdText by remember { mutableStateOf(borrador?.usd ?: oldUsd) }
+    var cupText by remember { mutableStateOf(borrador?.cup ?: oldCup) }
     var catalogOpen by remember { mutableStateOf(false) }
-    val ctx0 = LocalContext.current
+    var borradorRestaurado by remember { mutableStateOf(borrador != null) }
+    var showQr by remember { mutableStateOf(false) }
+    var showDuplicado by remember { mutableStateOf(false) }
     val products by AppDatabase.get(ctx0).products().observeAll().collectAsState(initial = emptyList())
     val sales by AppDatabase.get(ctx0).sales().observeAll().collectAsState(initial = emptyList())
-    var lineasJson by remember { mutableStateOf(existing?.lines ?: "") }
-    var catalogAmountsLocked by remember { mutableStateOf(existing?.lines?.isNotBlank() == true) }
+    var lineasJson by remember { mutableStateOf(borrador?.lines ?: existing?.lines ?: "") }
+    var catalogAmountsLocked by remember {
+        mutableStateOf((borrador?.lines ?: existing?.lines)?.isNotBlank() == true)
+    }
     var showAnomaly by remember { mutableStateOf(false) }
     var anomalyMessage by remember { mutableStateOf("") }
     var cestaLista by remember(existing?.id) { mutableStateOf(false) }
@@ -89,16 +98,37 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         }
     }
     DisposableEffect(existing?.id) { onDispose { CestaVenta.limpiar() } }
-    var wholesale by remember { mutableStateOf(existing?.wholesale ?: false) }
-    val prefs = Demo.prefs(LocalContext.current)
-    var cur by remember { mutableStateOf(existing?.otherCur?.takeIf { it.isNotEmpty() } ?: prefs.getString("otra_nombre", "EUR") ?: "EUR") }
-    var curText by remember { mutableStateOf(oldOther) }
-    var curRate by remember { mutableStateOf(prefs.getString("otra_tasa", "") ?: "") }
-    var plus by remember { mutableStateOf(if (oldOther.isEmpty()) "" else if (oldUsd.isNotEmpty()) "USD" else if (oldCup.isNotEmpty()) "CUP" else "") } // "", "USD" o "CUP"
+    var wholesale by remember { mutableStateOf(borrador?.wholesale ?: existing?.wholesale ?: false) }
+    var cur by remember { mutableStateOf(
+        borrador?.cur?.takeIf { it.isNotBlank() }
+            ?: existing?.otherCur?.takeIf { it.isNotEmpty() }
+            ?: prefs.getString("otra_nombre", "EUR") ?: "EUR"
+    ) }
+    var curText by remember { mutableStateOf(borrador?.curText ?: oldOther) }
+    var curRate by remember { mutableStateOf(borrador?.curRate ?: prefs.getString("otra_tasa", "") ?: "") }
+    var plus by remember { mutableStateOf(borrador?.plus ?: if (oldOther.isEmpty()) "" else if (oldUsd.isNotEmpty()) "USD" else if (oldCup.isNotEmpty()) "CUP" else "") } // "", "USD" o "CUP"
     val otra = mode == "Otra"
-    var viaUsd by remember { mutableStateOf(existing?.viaUsd ?: "") }
-    var viaCup by remember { mutableStateOf(existing?.viaCup ?: "") }
-    var viaOther by remember { mutableStateOf(existing?.viaOther ?: "") }
+    var viaUsd by remember { mutableStateOf(borrador?.viaUsd ?: existing?.viaUsd ?: "") }
+    var viaCup by remember { mutableStateOf(borrador?.viaCup ?: existing?.viaCup ?: "") }
+    var viaOther by remember { mutableStateOf(borrador?.viaOther ?: existing?.viaOther ?: "") }
+
+    // El borrador se guarda solo, con una pausa corta para no escribir en cada tecla
+    LaunchedEffect(
+        mode, client, product, usdText, cupText, cur, curText, curRate, plus,
+        viaUsd, viaCup, viaOther, wholesale, lineasJson
+    ) {
+        if (existing != null) return@LaunchedEffect
+        delay(400)
+        guardarBorrador(
+            prefs,
+            BorradorVenta(
+                mode = mode, client = client, product = product, usd = usdText, cup = cupText,
+                cur = cur, curText = curText, curRate = curRate, plus = plus,
+                viaUsd = viaUsd, viaCup = viaCup, viaOther = viaOther,
+                wholesale = wholesale, lines = lineasJson
+            )
+        )
+    }
     val cards = remember {
         runCatching {
             val a = org.json.JSONArray(prefs.getString("cards_json", "[]"))
@@ -169,6 +199,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
 
     val doSave: () -> Unit = {
         vibrarOk(ctx)
+        limpiarBorrador(prefs)
+        borradorRestaurado = false
         val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
         val total = usd.add(cup.add(otherCup).divide(rate, 2, RoundingMode.HALF_UP))
         if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
@@ -202,7 +234,10 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                TextButton(
+                    onClick = { limpiarBorrador(prefs); onDismiss() },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Cancelar") }
                 PrimaryActionButton(
                     text = "Guardar",
                     enabled = valid,
@@ -230,7 +265,9 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                             anomalyMessage = msg
                             showAnomaly = true
                         } else {
-                            doSave()
+                            // Un cobro igual hace menos de 3 minutos puede ser un toque doble
+                            if (esCasiDuplicado(totalUsd, product, sales) != null) showDuplicado = true
+                            else doSave()
                         }
                     }
                 )
@@ -253,6 +290,29 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 if (mode == "Mixto") {
                     Text("En modo mixto, introduce cuánto se paga en cada moneda; los precios del catálogo no se copian automáticamente.")
                 }
+                if (borradorRestaurado) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Continuaste tu borrador",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = {
+                            limpiarBorrador(prefs)
+                            borradorRestaurado = false
+                            mode = "USD"
+                            client = ""
+                            product = ""
+                            usdText = ""
+                            cupText = ""
+                            curText = ""
+                            lineasJson = ""
+                            wholesale = false
+                            catalogAmountsLocked = false
+                        }) { Text("Empezar de cero", fontSize = 12.sp) }
+                    }
+                }
                 if (otra) {
                     AmountInput(cur, { cur = it.uppercase().take(8) }, label = "Moneda (EUR, MLC...)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
                     monto(curText, "Cantidad en $cur") { curText = it }
@@ -269,12 +329,21 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     enabled = cestaLista,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Catálogo de productos") }
+                val tieneQr = remember(prefs) { tarjetasGuardadas(prefs).any { it.qr.isNotEmpty() } }
+                if (tieneQr) {
+                    OutlinedButton(
+                        onClick = { showQr = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Mostrar QR para cobrar") }
+                }
                 if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
                     monto(usdText, "Cantidad en USD", readOnly = catalogAmountsLocked) { usdText = it }
+                    if (!catalogAmountsLocked) ChipRedondeo(usdText, "USD", onAplicar = { usdText = it })
                     pago(viaUsd) { viaUsd = it }
                 }
                 if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) {
                     monto(cupText, "Cantidad en CUP", readOnly = catalogAmountsLocked) { cupText = it }
+                    if (!catalogAmountsLocked) ChipRedondeo(cupText, "CUP", onAplicar = { cupText = it })
                     pago(viaCup) { viaCup = it }
                 }
                 if (hayMontos) {
@@ -317,6 +386,25 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                 ) { Text("Enviar ticket por WhatsApp") }
                 OutlinedButton(onClick = { compartirTicketImagen(ctx, datosTicket()) }, modifier = Modifier.fillMaxWidth()) { Text("Compartir imagen del ticket") }
         }
+    }
+    if (showQr) DialogoQrCobro(prefs) { showQr = false }
+    if (showDuplicado) {
+        AlertDialog(
+            onDismissRequest = { showDuplicado = false },
+            title = { Text("¿Fue un segundo cliente o un toque doble?") },
+            text = {
+                Text(
+                    "Hay un cobro con el mismo monto y concepto hace menos de 3 minutos. " +
+                        "Puedes guardar esta venta o descartarla."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showDuplicado = false; doSave() }) { Text("Es otro cliente") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDuplicado = false }) { Text("Descartar esta venta") }
+            }
+        )
     }
     if (showAnomaly) {
         AlertDialog(

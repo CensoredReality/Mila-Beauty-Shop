@@ -103,6 +103,9 @@ private fun store(p: SharedPreferences, list: List<Tarjeta>) {
     p.edit().putString("cards_json", a.toString()).apply()
 }
 
+/** Tarjetas guardadas, para otras pantallas como el QR del cobro */
+fun tarjetasGuardadas(prefs: SharedPreferences): List<Tarjeta> = load(prefs)
+
 private fun readQr(c: Context, uri: Uri): String? = runCatching {
     val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     c.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, o) }

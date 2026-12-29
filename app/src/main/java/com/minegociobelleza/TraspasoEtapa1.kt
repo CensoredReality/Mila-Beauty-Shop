@@ -18,7 +18,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +56,7 @@ internal fun Etapa1Traspaso(
       .padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 24.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp)
   ) {
+    GuiaTraspaso()
     Text("¿Qué quieres hacer?", fontSize = 13.sp, color = TextoSecT)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       TarjetaRol(
@@ -200,5 +201,69 @@ internal fun Etapa1Traspaso(
       )
     }
     Spacer(Modifier.height(100.dp))
+  }
+}
+
+/**
+ * Guía corta del traspaso: se abre con un toque y no ocupa espacio fijo.
+ * El traspaso no es una acción diaria; sin guía el usuario puede abandonarlo.
+ */
+@Composable
+private fun GuiaTraspaso() {
+  var abierta by remember { mutableStateOf(false) }
+  Column(
+    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+      .background(SuperficieT).border(1.dp, BordeT, RoundedCornerShape(16.dp))
+      .clickable { abierta = !abierta }
+      .padding(14.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp)
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(
+        "¿Cómo funciona el traspaso?",
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = TextoT,
+        modifier = Modifier.weight(1f)
+      )
+      Text(
+        if (abierta) "Ocultar" else "Ver guía",
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = EsmeraldaClaroT
+      )
+    }
+    if (abierta) {
+      PasoGuia("1", "Pon los dos teléfonos uno al lado del otro.")
+      PasoGuia("2", "En el teléfono viejo elige «Enviar caja». En el nuevo, «Recibir caja».")
+      PasoGuia("3", "Toca el botón de abajo y acepta los permisos de Wi-Fi cercano.")
+      PasoGuia("4", "Toca el nombre del otro teléfono, elige qué sumar y confirma.")
+      Text(
+        "Solo copia ventas, catálogo y pedidos. Si eliges reemplazar, Vendí guarda antes un respaldo. " +
+          "Puedes cancelar en cualquier momento sin perder nada.",
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        color = TextoSecT
+      )
+    } else {
+      Text(
+        "Cuatro pasos. No hace falta internet.",
+        fontSize = 11.sp,
+        color = TextoSecT
+      )
+    }
+  }
+}
+
+@Composable
+private fun PasoGuia(numero: String, texto: String) {
+  Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Box(
+      Modifier.size(18.dp).clip(CircleShape).background(EsmeraldaT),
+      contentAlignment = Alignment.Center
+    ) {
+      Text(numero, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+    }
+    Text(texto, fontSize = 12.sp, lineHeight = 16.sp, color = TextoT, modifier = Modifier.weight(1f))
   }
 }
