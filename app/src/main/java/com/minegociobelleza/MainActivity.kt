@@ -246,34 +246,32 @@ VendiBackground(Modifier.fillMaxSize()) {
 ModalNavigationDrawer(
 drawerState = drawerState,
 drawerContent = {
-ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-Text("Menú", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface,
-modifier = Modifier.padding(start = 28.dp, top = 24.dp, bottom = 12.dp))
-NavigationDrawerItem(label = { Text("Catálogo de productos") }, selected = false,
-icon = { Icon(Icons.Default.Category, null) }, onClick = { goTo(2, "catalogo") })
-NavigationDrawerItem(label = { Text("Cierre de caja") }, selected = false,
-icon = { Icon(Icons.Default.ReceiptLong, null) }, onClick = { goTo(2, "cierre") })
-NavigationDrawerItem(label = { Text("Pedidos pendientes") }, selected = false,
-icon = { Icon(Icons.Default.ShoppingCart, null) }, onClick = { goTo(2, "pedidos") })
-NavigationDrawerItem(label = { Text("Historial de la tasa") }, selected = false,
-icon = { Icon(Icons.Default.Info, null) },
-onClick = { drawerScope.launch { drawerState.close() }; showTasa = true })
-NavigationDrawerItem(label = { Text("Métricas") }, selected = false,
-icon = { Icon(Icons.Default.Star, null) },
-onClick = { drawerScope.launch { drawerState.close() }; showMetricas = true })
-NavigationDrawerItem(label = { Text("Clientes y fiado") }, selected = false,
-icon = { Icon(Icons.Default.Person, null) },
-onClick = { drawerScope.launch { drawerState.close() }; showClientes = true })
-NavigationDrawerItem(label = { Text("Informe del mes (imagen)") }, selected = false,
-icon = { Icon(Icons.Default.Share, null) },
-onClick = { drawerScope.launch { drawerState.close() }; showInforme = true })
-HorizontalDivider(Modifier.padding(vertical = 8.dp))
-NavigationDrawerItem(label = { Text("Herramientas") }, selected = false,
-icon = { Icon(Icons.Default.Calculate, null) },
-onClick = { drawerScope.launch { drawerState.close() }; showExtrasSheet = true })
-NavigationDrawerItem(label = { Text(if (darkMode) "Modo claro" else "Modo oscuro") }, selected = false,
-icon = { Icon(if (darkMode) Icons.Default.LightMode else Icons.Default.DarkMode, null) },
-onClick = { onToggleDarkMode() })
+MenuVendi(
+darkMode = darkMode,
+onToggleDark = onToggleDarkMode,
+tasa = conMiles(rateText),
+prefs = prefs,
+abierto = drawerState.isOpen,
+activo = when {
+selectedTab == 2 && menuAction == "cierre" -> "cierre"
+selectedTab == 2 && menuAction == "pedidos" -> "pedidos"
+selectedTab == 2 && menuAction == "catalogo" -> "catalogo"
+else -> null
+}
+) { clave ->
+val cerrar = { drawerScope.launch { drawerState.close() } }
+when (clave) {
+"cierre" -> goTo(2, "cierre")
+"pedidos" -> goTo(2, "pedidos")
+"catalogo" -> goTo(2, "catalogo")
+"metricas" -> { cerrar(); showMetricas = true }
+"informe" -> { cerrar(); showInforme = true }
+"tasa" -> { cerrar(); showTasa = true }
+"clientes" -> { cerrar(); showClientes = true }
+"herramientas" -> { cerrar(); showExtrasSheet = true }
+"ajustes" -> { cerrar(); showAjustes = true }
+"info" -> { cerrar(); showInfo = true }
+}
 }
 }
 ) {
