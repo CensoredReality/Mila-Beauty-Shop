@@ -206,9 +206,11 @@ fun VentasTab(
         }
 
         if (sales.isEmpty()) {
-            Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                Text("Aún no hay ventas anotadas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            VendiEmptyState(
+                titulo = "Aún no hay ventas anotadas.",
+                detalle = "Toca «+ Nueva venta» y la primera aparece aquí, con su fecha y su monto.",
+                modifier = Modifier.fillMaxWidth()
+            )
         } else if (viewMode == 0) {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),

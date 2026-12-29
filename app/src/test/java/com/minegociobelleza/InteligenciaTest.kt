@@ -222,4 +222,29 @@ class InteligenciaTest {
         assertTrue(conQuinientos.contains("<v>10000</v>"))
         assertTrue(conQuinientos.contains("Tasa del momento"))
     }
+
+    // ---------- Jornada de la caja ----------
+
+    @Test
+    fun la_jornada_corta_igual_que_el_saludo() {
+        assertEquals(FranjaDia.MANANA, franjaDeJornada(5))
+        assertEquals(FranjaDia.MANANA, franjaDeJornada(11))
+        assertEquals(FranjaDia.TARDE, franjaDeJornada(12))
+        assertEquals(FranjaDia.TARDE, franjaDeJornada(18))
+        assertEquals(FranjaDia.NOCHE, franjaDeJornada(19))
+        assertEquals(FranjaDia.NOCHE, franjaDeJornada(4))
+    }
+
+    @Test
+    fun la_jornada_admite_horas_raras() {
+        assertEquals(franjaDeJornada(23), franjaDeJornada(30))
+        assertEquals(franjaDeJornada(0), franjaDeJornada(-5))
+    }
+
+    @Test
+    fun la_jornada_tiene_su_propia_linea() {
+        assertTrue(lineaDeJornada(9).startsWith("Apertura"))
+        assertTrue(lineaDeJornada(15).startsWith("Media jornada"))
+        assertTrue(lineaDeJornada(22).startsWith("Cierre del día"))
+    }
 }

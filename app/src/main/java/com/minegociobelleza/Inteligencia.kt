@@ -373,3 +373,22 @@ fun DialogoQrCobro(prefs: SharedPreferences, onClose: () -> Unit) {
         }
     }
 }
+
+// ---------- 5. Reloj de caja: la jornada ----------
+
+/** Partes del día. Los cortes son los mismos del saludo de Inicio */
+enum class FranjaDia { MANANA, TARDE, NOCHE }
+
+/** Franja del día para una hora de 0 a 23. Una hora rara se acota, nunca falla */
+fun franjaDeJornada(hora: Int): FranjaDia = when (hora.coerceIn(0, 23)) {
+    in 5..11 -> FranjaDia.MANANA
+    in 12..18 -> FranjaDia.TARDE
+    else -> FranjaDia.NOCHE
+}
+
+/** Una línea corta que dice en qué parte de la jornada está la caja */
+fun lineaDeJornada(hora: Int): String = when (franjaDeJornada(hora)) {
+    FranjaDia.MANANA -> "Apertura · revisa la tasa antes de cobrar"
+    FranjaDia.TARDE -> "Media jornada · la caja sigue abierta"
+    FranjaDia.NOCHE -> "Cierre del día · revisa la caja al terminar"
+}

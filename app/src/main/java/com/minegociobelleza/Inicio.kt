@@ -68,8 +68,9 @@ fun Cabecera(hoy: List<LocalSale>) {
             ahora = Date()
         }
     }
-    val saludo = remember(ahora) {
-        val hora = Calendar.getInstance().apply { time = ahora }.get(Calendar.HOUR_OF_DAY)
+    // La hora se lee una vez por minuto: el saludo y la jornada usan el mismo valor
+    val hora = remember(ahora) { Calendar.getInstance().apply { time = ahora }.get(Calendar.HOUR_OF_DAY) }
+    val saludo = remember(hora) {
         when {
             hora in 5..11 -> "Buenos días"
             hora in 12..18 -> "Buenas tardes"
@@ -104,7 +105,7 @@ fun Cabecera(hoy: List<LocalSale>) {
                 )
             }
         }
-        HeroCobradoHoy(hoy)
+        HeroCobradoHoy(hoy, hora)
     }
 
     draft?.let { d ->
@@ -130,9 +131,9 @@ fun Cabecera(hoy: List<LocalSale>) {
     }
 }
 
-/** Tarjeta héroe: el total cobrado hoy con el detalle en una sola micro-línea */
+/** Tarjeta héroe: el total cobrado hoy, el detalle y la franja de la jornada */
 @Composable
-private fun HeroCobradoHoy(hoy: List<LocalSale>) {
+private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
     val c = MaterialTheme.colorScheme
     val total = remember(hoy) { totalUsd(hoy) }
     val cobradoHoy = remember(hoy) { cobrado(hoy) }
@@ -184,6 +185,13 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+            )
+            Text(
+                lineaDeJornada(hora),
+                fontSize = 11.sp,
+                color = c.onPrimary.copy(alpha = 0.68f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

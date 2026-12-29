@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -397,6 +400,95 @@ fun VendiSecondaryButton(
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Estado vacío de Vendí: un dibujo quieto (estante y caja abierta) y una frase corta.
+ * Todo se pinta por código: sin imágenes externas y sin animaciones infinitas.
+ */
+@Composable
+fun VendiEmptyState(
+    titulo: String,
+    detalle: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val c = MaterialTheme.colorScheme
+    val esmeralda = c.primary
+    val oro = c.tertiary
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Canvas(Modifier.size(96.dp)) {
+            val ancho = size.width
+            val alto = size.height
+            val trazo = ancho * 0.035f
+            val estanteY = alto * 0.74f
+            // Estante de la trastienda
+            drawLine(
+                color = esmeralda.copy(alpha = 0.55f),
+                start = Offset(ancho * 0.08f, estanteY),
+                end = Offset(ancho * 0.92f, estanteY),
+                strokeWidth = trazo
+            )
+            drawLine(
+                color = esmeralda.copy(alpha = 0.28f),
+                start = Offset(ancho * 0.16f, estanteY + trazo * 3f),
+                end = Offset(ancho * 0.84f, estanteY + trazo * 3f),
+                strokeWidth = trazo * 0.7f
+            )
+            // Caja abierta sobre el estante
+            val caja = Size(ancho * 0.52f, alto * 0.26f)
+            val esquina = CornerRadius(ancho * 0.06f, ancho * 0.06f)
+            val inicio = Offset(ancho * 0.24f, estanteY - caja.height)
+            drawRoundRect(
+                color = esmeralda.copy(alpha = 0.14f),
+                topLeft = inicio,
+                size = caja,
+                cornerRadius = esquina
+            )
+            drawRoundRect(
+                color = esmeralda.copy(alpha = 0.65f),
+                topLeft = inicio,
+                size = caja,
+                cornerRadius = esquina,
+                style = Stroke(trazo)
+            )
+            // Tapa abierta en uve
+            drawLine(
+                color = esmeralda.copy(alpha = 0.65f),
+                start = Offset(inicio.x, inicio.y),
+                end = Offset(ancho * 0.18f, alto * 0.30f),
+                strokeWidth = trazo
+            )
+            drawLine(
+                color = esmeralda.copy(alpha = 0.65f),
+                start = Offset(inicio.x + caja.width, inicio.y),
+                end = Offset(ancho * 0.82f, alto * 0.30f),
+                strokeWidth = trazo
+            )
+            // Un punto dorado adentro: la primera venta que falta
+            drawCircle(
+                color = oro,
+                radius = ancho * 0.045f,
+                center = Offset(ancho * 0.5f, inicio.y + caja.height * 0.55f)
+            )
+        }
+        Text(
+            titulo,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = c.onSurface,
+            textAlign = TextAlign.Center
+        )
+        if (!detalle.isNullOrBlank()) Text(
+            detalle,
+            fontSize = 12.sp,
+            color = c.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
     }
 }

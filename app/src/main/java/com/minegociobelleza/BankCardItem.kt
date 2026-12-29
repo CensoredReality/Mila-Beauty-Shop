@@ -79,6 +79,15 @@ fun BankCardItem(
             )
         }
 
+        // Lomo lateral: franja opaca con el color del emisor. Sin blur ni BlendMode.
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .width(6.dp)
+                .background(colorLomo(t.issuer, theme))
+        )
+
         Column(
             Modifier.fillMaxSize().padding(18.dp),
             verticalArrangement = Arrangement.SpaceBetween
@@ -177,6 +186,23 @@ fun BankCardItem(
                 }
             }
         }
+    }
+}
+
+/**
+ * Color opaco del lomo según el emisor. Si el banco no está en la lista,
+ * usa el acento del tema: así toda tarjeta tiene lomo y contraste estable.
+ */
+private fun colorLomo(issuer: String?, theme: VisualTheme): Color {
+    val clave = issuer?.trim()?.uppercase().orEmpty()
+    return when {
+        clave.startsWith("BANDEC") -> Color(0xFF0B6E4F)
+        clave.startsWith("BPA") -> Color(0xFF1D4E9E)
+        clave.startsWith("BANDES") -> Color(0xFF7A1F2B)
+        clave.startsWith("BANMET") -> Color(0xFF2F6F8F)
+        clave.startsWith("BFI") -> Color(0xFF8A5A12)
+        clave.startsWith("METRO") -> Color(0xFF3B3F8C)
+        else -> theme.color(theme.accent)
     }
 }
 
