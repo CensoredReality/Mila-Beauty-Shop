@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -297,7 +297,7 @@ fun BloqueCambio(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Otra moneda",
+                        "Moneda temporal",
                         fontSize = 12.sp,
                         color = c.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -489,6 +489,6 @@ fun Accesos(onNavigate: (Int) -> Unit) {
         text = "Nueva venta",
         onClick = { onNavigate(5) },
         modifier = Modifier.fillMaxWidth(),
-        icon = Icons.Default.ChevronRight
+        icon = Icons.Default.Add
     )
 }

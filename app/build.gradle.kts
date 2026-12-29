@@ -62,6 +62,10 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        // Robolectric necesita los recursos del APK para dibujar las capturas
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -82,4 +86,8 @@ dependencies {
     testImplementation(libs.junit)
     // JSON real para las pruebas: el de Android no funciona fuera del teléfono
     testImplementation("org.json:json:20231013")
+    // Capturas de pantalla en la JVM, sin emulador
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

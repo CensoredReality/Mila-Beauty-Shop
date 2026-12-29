@@ -190,32 +190,25 @@ private fun FilaPeriodo(titulo: String, lista: List<LocalSale>, onClick: () -> U
     val ventas = remember(lista) { lista.count { it.isPaid } }
     val forma = RoundedCornerShape(20.dp)
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(forma)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Column(Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 titulo,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = c.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
-            Text(
-                "$ventas ${if (ventas == 1) "venta" else "ventas"}",
-                fontSize = 12.sp,
-                color = c.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Column(horizontalAlignment = Alignment.End) {
+            Spacer(Modifier.width(8.dp))
             Text(
                 "≈ ${montoUsd(total)} USD",
                 fontSize = 16.sp,
@@ -225,21 +218,21 @@ private fun FilaPeriodo(titulo: String, lista: List<LocalSale>, onClick: () -> U
                 overflow = TextOverflow.Ellipsis,
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
             )
-            Text(
-                detalle,
-                fontSize = 11.sp,
-                color = c.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = c.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
             )
         }
-        Spacer(Modifier.width(4.dp))
-        Icon(
-            Icons.Default.ChevronRight,
-            contentDescription = null,
-            tint = c.onSurfaceVariant,
-            modifier = Modifier.size(18.dp)
+        Text(
+            "$ventas ${if (ventas == 1) "venta" else "ventas"} · $detalle",
+            fontSize = 11.sp,
+            color = c.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
         )
     }
 }
