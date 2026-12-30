@@ -141,7 +141,8 @@ fun dibujarInformeMes(r: ResumenMes, negocio: String, fechaTexto: String): Bitma
 
     val titulo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 34f
-        color = DORADO
+        // Verde oscuro: el dorado sobre fondo claro no se leía (contraste 1.5)
+        color = VERDE
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
     val nombre = "${negocio.trim().ifBlank { "Mi negocio" }}"

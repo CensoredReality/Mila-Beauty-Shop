@@ -147,7 +147,7 @@ internal fun Etapa3Traspaso(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
       ) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(AmbarT))
-        Text("Tasa de referencia", fontSize = 11.sp, color = AmbarT.copy(alpha = 0.85f))
+        Text("Tasa de referencia", fontSize = 12.sp, color = AmbarT)
         Text(
           if (tasa.isBlank()) "—" else "1 USD = $tasa CUP",
           fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AmbarT,
