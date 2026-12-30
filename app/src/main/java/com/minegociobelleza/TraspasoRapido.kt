@@ -110,6 +110,7 @@ try {
 val ip = info.groupOwnerAddress?.hostAddress ?: throw IllegalStateException("Sin dirección local")
 val bytes = recibirBytes(
 ip = ip,
+codigo = codigo,
 onSocket = { recursos.socket = it },
 onTotal = { total ->
 withContext(Dispatchers.Main) {
@@ -141,7 +142,6 @@ val v = calcularVistaPrevia(paquete, ids, dbLocal.products().all(), dbLocal.pedi
 withContext(Dispatchers.Main) {
 progreso = progreso.copy(porcentaje = 100, enviados = bytes.size.toLong())
 preview = v
-seleccion = SeleccionTraspaso.TODO
 etapa = 3
 p2p.detener()
 }
@@ -180,6 +180,10 @@ esperando = false
 }
 }
 fun iniciarRecepcionP2P() {
+if (limpiarCodigoEnlace(codigo).length < 6) {
+error = "Escribe el código de 6 caracteres que muestra el otro teléfono"
+return
+}
 error = null
 dispositivos = emptyList()
 buscando = true
@@ -196,7 +200,7 @@ error = null
 dispositivos = emptyList()
 buscando = true
 esperando = false
-codigo = codigoLeido
+codigo = limpiarCodigoEnlace(codigoLeido)
 var intentado = false
 p2p.onConexion = null
 p2p.onPeers = { peers ->
@@ -222,9 +226,9 @@ trabajando = true
 qr = null
 recursos.job = scope.launch {
 try {
-val p = crearPaqueteTraspaso(context, alcance)
+val p = crearPaqueteTraspaso(context, alcance, seleccion)
 if (p.sales.isEmpty() && p.products.isEmpty() && p.pedidos.isEmpty()) {
-error = "No hay ventas, catálogo ni pedidos para enviar"
+error = "No hay datos para enviar en lo que elegiste"
 trabajando = false
 return@launch
 }
@@ -252,9 +256,16 @@ return@launch
 enviarBytes(
 server = server,
 bytes = bytes,
+codigo = codigo,
 onSocket = { recursos.socket = it },
+onCodigoIncorrecto = {
+withContext(Dispatchers.Main) {
+error = "Código incorrecto. Sigue esperando a que el otro teléfono escriba el código correcto."
+}
+},
 onDispositivo = { nombre ->
 withContext(Dispatchers.Main) {
+error = null
 esperando = false
 trabajando = false
 etapa = 2
@@ -349,7 +360,8 @@ fun aplicarUnion() {
 val v = preview ?: return
 aplicando = true
 scope.launch {
-val res = runCatching { unirPaqueteEnCaja(context, v.paquete, seleccion) }.getOrNull()
+// El paquete ya trae solo lo que el emisor eligió enviar
+val res = runCatching { unirPaqueteEnCaja(context, v.paquete, SeleccionTraspaso.TODO) }.getOrNull()
 aplicando = false
 if (res != null) mensajeExito = textoUnionTraspaso(res)
 else error = "No se pudo unir el paquete"
@@ -359,10 +371,10 @@ fun aplicarReemplazo() {
 val v = preview ?: return
 aplicando = true
 scope.launch {
-val ok = reemplazarCajaConPaquete(context, v.paquete, seleccion)
+val ok = reemplazarCajaConPaquete(context, v.paquete, SeleccionTraspaso.TODO)
 aplicando = false
-if (ok) mensajeExito = "Listo. Se reemplazó lo elegido y se guardó un respaldo de tus datos anteriores."
-else error = "No se pudo reemplazar. Se restauraron tus datos anteriores."
+if (ok) mensajeExito = "Listo. Se reemplazó lo elegido por lo que trajo el paquete."
+else error = "No se pudo reemplazar. Tus datos quedaron como estaban."
 }
 }
 val errorActual = error
@@ -401,13 +413,21 @@ Box(Modifier.fillMaxWidth().weight(1f)) {
 when (etapa) {
 1 -> Etapa1Traspaso(
 rol = rol,
-onRol = { if (!esperando && !buscando && !trabajando) { rol = it; error = null; qr = null } },
+onRol = {
+if (!esperando && !buscando && !trabajando) {
+rol = it; error = null; qr = null
+codigo = if (it == RolTraspaso.ENVIAR) nuevoCodigoEnlace() else ""
+}
+},
 alcance = alcance,
 onAlcance = { if (!esperando && !buscando && !trabajando) alcance = it },
+seleccion = seleccion,
+onSeleccion = { if (!esperando && !buscando && !trabajando) seleccion = it },
 ventasDetectadas = ventasDetectadas,
 metodo = metodo,
 onMetodo = { if (!esperando && !buscando && !trabajando) { metodo = it; error = null; qr = null } },
 codigo = codigo,
+onCodigo = { if (!esperando && !buscando && !trabajando) codigo = limpiarCodigoEnlace(it) },
 onCopiar = {
 val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 cb.setPrimaryClip(ClipData.newPlainText("codigo", codigo))
@@ -433,8 +453,6 @@ else -> preview?.let { v ->
 Etapa3Traspaso(
 v = v,
 hoy = hoy,
-seleccion = seleccion,
-onSeleccion = { if (!aplicando) seleccion = it },
 aplicando = aplicando,
 error = error,
 onUnir = { aplicarUnion() },
