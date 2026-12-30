@@ -290,7 +290,7 @@ fun VentasTab(
             )
         } else if (viewMode == 0) {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
+                modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = 0.dp),
                 contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -337,7 +337,7 @@ fun VentasTab(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
+                modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = 0.dp),
                 contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
