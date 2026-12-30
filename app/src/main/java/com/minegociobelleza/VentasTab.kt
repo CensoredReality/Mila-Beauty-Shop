@@ -290,7 +290,7 @@ fun VentasTab(
         } else if (viewMode == 0) {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace, end = 48.dp),
+                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace, end = 60.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 groupedByDay.forEach { (dateKey, daySales) ->
@@ -323,7 +323,7 @@ fun VentasTab(
                                         fontSize = 13,
                                         maxLines = 1,
                                         textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                        modifier = Modifier.padding(start = 8.dp, end = 6.dp, top = 2.dp)
+                                        modifier = Modifier.wrapContentWidth().padding(start = 8.dp, top = 2.dp)
                                     )
                                     Icon(
                                         if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
@@ -358,7 +358,7 @@ fun VentasTab(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace, end = 48.dp),
+                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace, end = 60.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
@@ -435,67 +435,103 @@ internal fun TarjetaVentaTicket(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        sale.client.ifBlank { "Cliente" },
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = c.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val estrecho = maxWidth < 420.dp
+                val bloqueIzq: @Composable (Modifier) -> Unit = { m ->
+                    Column(modifier = m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            "$hora · $folio",
-                            fontSize = 11.sp,
-                            color = c.onSurfaceVariant,
+                            sale.client.ifBlank { "Cliente" },
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.onSurface,
                             maxLines = 1,
-                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Surface(
-                            shape = RoundedCornerShape(50.dp),
-                            color = if (sale.isPaid) emerald else gold
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                if (sale.isPaid) "Cobrada" else "Por cobrar",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (sale.isPaid) Color.White else tinta,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                "$hora · $folio",
+                                fontSize = 11.sp,
+                                color = c.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                             )
-                        }
-                        if (sale.wholesale) Surface(
-                            color = emerald.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                "MAYORISTA",
-                                color = emerald,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+                            if (sale.wholesale) Surface(
+                                color = emerald.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.wrapContentWidth()
+                            ) {
+                                Text(
+                                    "MAYORISTA",
+                                    color = emerald,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                     }
                 }
-                Text(
-                    totalTexto,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = emerald,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                )
+                val badge: @Composable () -> Unit = {
+                    Surface(
+                        shape = RoundedCornerShape(50.dp),
+                        color = if (sale.isPaid) emerald else gold,
+                        modifier = Modifier.wrapContentWidth()
+                    ) {
+                        Text(
+                            if (sale.isPaid) "Cobrada" else "Por cobrar",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (sale.isPaid) Color.White else tinta,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.wrapContentWidth().padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                val monto: @Composable () -> Unit = {
+                    Text(
+                        totalTexto,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = emerald,
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                        modifier = Modifier.wrapContentWidth(),
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+                if (estrecho) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            bloqueIzq(Modifier.weight(1f))
+                            badge()
+                        }
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                            monto()
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        bloqueIzq(Modifier.weight(1f))
+                        badge()
+                        monto()
+                    }
+                }
             }
 
             if (lineas.isNotEmpty()) {
