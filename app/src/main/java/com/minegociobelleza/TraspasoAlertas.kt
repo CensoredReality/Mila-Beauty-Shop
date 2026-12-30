@@ -4,16 +4,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 @Composable
-internal fun DialogoConfirmarReemplazo(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun DialogoConfirmarReemplazo(texto: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
   AlertDialog(
     onDismissRequest = onDismiss,
     containerColor = SuperficieT,
     titleContentColor = TextoT,
     textContentColor = TextoSecT,
-    title = { Text("¿Reemplazar tus datos actuales?") },
-    text = {
-      Text("Se guardará un respaldo de tus ventas, catálogo y pedidos antes de cambiarlos por lo del paquete. Lo que no esté en el paquete dejará de verse. Si algo falla, tus datos quedan como estaban.")
-    },
+    title = { Text("¿Reemplazar lo que trae el paquete?") },
+    text = { Text(texto) },
     confirmButton = { TextButton(onClick = onConfirm) { Text("Reemplazar", color = ErrorT) } },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = EsmeraldaClaroT) } }
   )
