@@ -155,7 +155,7 @@ private fun share(c: Context, t: Tarjeta) = runCatching {
 }.onFailure { Toast.makeText(c, "No se pudo compartir", Toast.LENGTH_SHORT).show() }
 
 @Composable
-fun TarjetasTab(createTrigger: Int = 0) {
+fun TarjetasTab(createTrigger: Int = 0, onCreateConsumed: () -> Unit = {}) {
     val c = LocalContext.current
     val bottomSpace = vendiBottomSpace()
     val prefs = remember { Demo.prefs(c) }
@@ -168,6 +168,7 @@ fun TarjetasTab(createTrigger: Int = 0) {
         if (createTrigger > 0) {
             val nueva = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "")
             save(cards + nueva)
+            onCreateConsumed()
         }
     }
 

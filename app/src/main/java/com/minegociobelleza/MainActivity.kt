@@ -415,8 +415,8 @@ when (tab) {
 0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
 1 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
 2 -> ToolsTab(rate, roundingStep, ::updateRounding)
-3 -> RemindersTab(reminders, ::saveReminders, reminderCreateTick)
-4 -> TarjetasTab(cardCreateTick)
+3 -> RemindersTab(reminders, ::saveReminders, reminderCreateTick) { reminderCreateTick = 0 }
+4 -> TarjetasTab(cardCreateTick) { cardCreateTick = 0 }
 }
 }
 }
@@ -447,9 +447,9 @@ val selected = selectedTab == idx
 Crossfade(targetState = isSpecial && selected, modifier = Modifier.height(64.dp).width(56.dp), animationSpec = tween(260, easing = FastOutSlowInEasing), label = "navMorph") { showPlus ->
 if (showPlus) {
 val vib = (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
-var pressing by remember { mutableStateOf(false) }
-var triggered by remember { mutableStateOf(false) }
-LaunchedEffect(pressing) {
+var pressing by remember(idx) { mutableStateOf(false) }
+var triggered by remember(idx) { mutableStateOf(false) }
+LaunchedEffect(idx, pressing) {
 if (pressing) {
 delay(500)
 if (pressing && !triggered) {
