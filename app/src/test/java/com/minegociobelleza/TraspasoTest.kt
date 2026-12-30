@@ -171,6 +171,75 @@ class TraspasoTest {
     assertFalse(codigoCoincide("K7M2QX", "K7M2QY"))
     assertFalse(codigoCoincide("", ""))
   }
+  @Test fun reemplazar_solo_cambia_lo_que_el_paquete_trae() {
+    val soloCatalogo = paquete(emptyList(), products = listOf(producto(1, "Uñas", "Esmalte")))
+    assertFalse(seReemplazanVentas(SeleccionTraspaso.TODO, soloCatalogo))
+    assertTrue(seReemplazaCatalogo(SeleccionTraspaso.TODO, soloCatalogo))
+    assertFalse(seReemplazanPedidos(SeleccionTraspaso.TODO, soloCatalogo))
+    val todo = paquete(
+      sales = listOf(venta(10)),
+      products = listOf(producto(1, "Uñas", "Esmalte")),
+      pedidos = listOf(pedido(100))
+    )
+    assertTrue(seReemplazanVentas(SeleccionTraspaso.TODO, todo))
+    assertTrue(seReemplazaCatalogo(SeleccionTraspaso.TODO, todo))
+    assertTrue(seReemplazanPedidos(SeleccionTraspaso.TODO, todo))
+    // Si la selección no incluye una parte, nunca se reemplaza
+    assertFalse(seReemplazaCatalogo(SeleccionTraspaso.VENTAS, todo))
+    assertFalse(seReemplazanVentas(SeleccionTraspaso.TODO, PaqueteTraspaso("d", "T", 0, "", "", "", emptyList())))
+  }
+
+  @Test fun unir_catalogo_actualiza_precio_y_conserva_el_id_existente() {
+    val actuales = listOf(
+      Product(1, "Uñas", "Esmalte", "5", "2000"),
+      Product(2, "Cabello", "Shampoo", "8", "3200")
+    )
+    val entrantes = listOf(
+      Product(9, "Uñas", "esmalte", "6", "2400"),
+      Product(3, "Maquillaje", "Labial", "4", "1600")
+    )
+    val c = cambiosCatalogo(entrantes, actuales)
+    assertEquals(listOf(3L), c.insertar.map { it.id })
+    assertEquals(1, c.actualizar.size)
+    assertEquals(1L, c.actualizar[0].id)
+    assertEquals("6", c.actualizar[0].priceUsd)
+    assertEquals("2400", c.actualizar[0].priceCup)
+    // Un producto igual no se toca
+    val iguales = cambiosCatalogo(actuales, actuales)
+    assertTrue(iguales.insertar.isEmpty())
+    assertTrue(iguales.actualizar.isEmpty())
+  }
+
+  @Test fun vista_previa_cuenta_productos_actualizados() {
+    val p = paquete(
+      sales = emptyList(),
+      products = listOf(
+        Product(9, "Uñas", "Esmalte", "6", "2400"),
+        Product(3, "Maquillaje", "Labial", "4", "1600")
+      )
+    )
+    val v = calcularVistaPrevia(
+      p, emptySet(),
+      productosExistentes = listOf(Product(1, "Uñas", "Esmalte", "5", "2000"))
+    )
+    assertEquals(1, v.productosNuevos)
+    assertEquals(1, v.productosActualizados)
+    assertEquals(1, v.productosExistentes)
+    assertEquals(listOf("Maquillaje"), v.categoriasNuevas)
+  }
+
+  @Test fun confirmar_reemplazo_dice_que_parte_se_cambia() {
+    val soloCatalogo = paquete(
+      sales = emptyList(),
+      products = listOf(producto(1, "Uñas", "Esmalte"), producto(2, "Cabello", "Shampoo"))
+    )
+    val texto = textoConfirmarReemplazo(soloCatalogo)
+    assertTrue(texto.contains("Se cambiará solo: catálogo (2 productos)"))
+    assertTrue(texto.contains("queda igual"))
+    assertFalse(texto.contains("ventas ("))
+    assertFalse(texto.contains("pedidos ("))
+  }
+
   @Test fun texto_union_distingue_nuevas_y_actualizadas() {
     assertEquals("No había nada nuevo que unir en lo elegido.", textoUnionTraspaso(ResultadoTraspaso()))
     assertEquals(
@@ -184,6 +253,10 @@ class TraspasoTest {
     assertEquals(
       "Se unió: 2 productos de catálogo (1 categoría nueva), 1 pedido.",
       textoUnionTraspaso(ResultadoTraspaso(productos = 2, categorias = listOf("Skincare"), pedidos = 1))
+    )
+    assertEquals(
+      "Se unió: 2 productos actualizados.",
+      textoUnionTraspaso(ResultadoTraspaso(productosActualizados = 2))
     )
   }
 }
