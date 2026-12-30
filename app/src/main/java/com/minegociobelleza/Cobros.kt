@@ -352,7 +352,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
             }
         }
     ) {
-        Column(Modifier.fillMaxWidth().privacidadBlur(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().privacidadBlur(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Solo con el formulario vacío: nunca cambia lo que ya escribiste
                 val formularioVacio = product.isBlank() && !hayMontos && lineasJson.isBlank()
                 val sug = sugerencia
@@ -385,148 +385,182 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                         onSeguirRevisando = { duplicadoIgnorado = firmaDuplicado }
                     )
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(listOf("USD", "CUP", "Mixto", "Otra")) { m ->
-                        FilterChip(selected = mode == m, onClick = {
-                            if (m == "Mixto" && mode != "Mixto") {
+                SeccionVenta("Cobro") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(listOf("USD", "CUP", "Mixto", "Otra")) { m ->
+                            FilterChip(selected = mode == m, onClick = {
+                                if (m == "Mixto" && mode != "Mixto") {
+                                    usdText = ""
+                                    cupText = ""
+                                    catalogAmountsLocked = false
+                                }
+                                mode = m
+                            }, label = { Text(m) })
+                        }
+                    }
+                    if (mode == "Mixto") {
+                        Text(
+                            "En modo mixto, introduce cuánto se paga en cada moneda; los precios del catálogo no se copian automáticamente.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (borradorRestaurado) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Continuaste tu borrador",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = {
+                                limpiarBorrador(prefs)
+                                borradorRestaurado = false
+                                mode = "USD"
+                                client = ""
+                                product = ""
                                 usdText = ""
                                 cupText = ""
+                                curText = ""
+                                lineasJson = ""
+                                wholesale = false
                                 catalogAmountsLocked = false
-                            }
-                            mode = m
-                        }, label = { Text(m) })
+                                abonoText = ""
+                                abonoMoneda = "USD"
+                            }) { Text("Empezar de cero", fontSize = 12.sp) }
+                        }
                     }
-                }
-                if (mode == "Mixto") {
-                    Text("En modo mixto, introduce cuánto se paga en cada moneda; los precios del catálogo no se copian automáticamente.")
-                }
-                if (borradorRestaurado) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (otra) {
+                        AmountInput(cur, { cur = it.uppercase().take(8) }, label = "Moneda (EUR, MLC...)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
+                        monto(curText, "Cantidad en $cur") { curText = it }
+                        monto(curRate, "Tasa: 1 $cur = ¿cuántos CUP?") { curRate = it }
+                        pago(viaOther) { viaOther = it }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("" to "Solo", "USD" to "+ USD", "CUP" to "+ CUP").forEach { (v, t) ->
+                                FilterChip(selected = plus == v, onClick = { plus = v }, label = { Text(t) })
+                            }
+                        }
+                    }
+                    if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
+                        monto(usdText, "Cantidad en USD", readOnly = catalogAmountsLocked) { usdText = it }
+                        if (!catalogAmountsLocked) ChipRedondeo(usdText, "USD", onAplicar = { usdText = it })
+                        pago(viaUsd) { viaUsd = it }
+                    }
+                    if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) {
+                        monto(cupText, "Cantidad en CUP", readOnly = catalogAmountsLocked) { cupText = it }
+                        if (!catalogAmountsLocked) ChipRedondeo(cupText, "CUP", onAplicar = { cupText = it })
+                        pago(viaCup) { viaCup = it }
+                    }
+                    val tieneQr = remember(prefs) { tarjetasGuardadas(prefs).any { it.qr.isNotEmpty() } }
+                    if (tieneQr) {
+                        OutlinedButton(
+                            onClick = { showQr = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Mostrar QR para cobrar") }
+                    }
+                    if (hayMontos) {
                         Text(
-                            "Continuaste tu borrador",
+                            "Tasa 1 USD = ${rate.stripTrailingZeros().toPlainString()} CUP · Redondeo: ${if (roundingStep <= 1) "Exacto" else "$roundingStep CUP"} · Total ≈ ${totalUsdPreview.setScale(2, RoundingMode.HALF_UP).toPlainString()} USD",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                         )
-                        TextButton(onClick = {
-                            limpiarBorrador(prefs)
-                            borradorRestaurado = false
-                            mode = "USD"
-                            client = ""
-                            product = ""
-                            usdText = ""
-                            cupText = ""
-                            curText = ""
-                            lineasJson = ""
-                            wholesale = false
-                            catalogAmountsLocked = false
-                            abonoText = ""
-                            abonoMoneda = "USD"
-                        }) { Text("Empezar de cero", fontSize = 12.sp) }
                     }
+                    if (otra && !valid) Text("Completa todos los datos para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 }
-                if (otra) {
-                    AmountInput(cur, { cur = it.uppercase().take(8) }, label = "Moneda (EUR, MLC...)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
-                    monto(curText, "Cantidad en $cur") { curText = it }
-                    monto(curRate, "Tasa: 1 $cur = ¿cuántos CUP?") { curRate = it }
-                    pago(viaOther) { viaOther = it }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("" to "Solo", "USD" to "+ USD", "CUP" to "+ CUP").forEach { (v, t) ->
-                            FilterChip(selected = plus == v, onClick = { plus = v }, label = { Text(t) })
-                        }
-                    }
-                }
-                OutlinedButton(
-                    onClick = { catalogOpen = true },
-                    enabled = cestaLista,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Catálogo de productos") }
-                val tieneQr = remember(prefs) { tarjetasGuardadas(prefs).any { it.qr.isNotEmpty() } }
-                if (tieneQr) {
+                SeccionVenta("Productos") {
                     OutlinedButton(
-                        onClick = { showQr = true },
+                        onClick = { catalogOpen = true },
+                        enabled = cestaLista,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Mostrar QR para cobrar") }
-                }
-                if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
-                    monto(usdText, "Cantidad en USD", readOnly = catalogAmountsLocked) { usdText = it }
-                    if (!catalogAmountsLocked) ChipRedondeo(usdText, "USD", onAplicar = { usdText = it })
-                    pago(viaUsd) { viaUsd = it }
-                }
-                if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) {
-                    monto(cupText, "Cantidad en CUP", readOnly = catalogAmountsLocked) { cupText = it }
-                    if (!catalogAmountsLocked) ChipRedondeo(cupText, "CUP", onAplicar = { cupText = it })
-                    pago(viaCup) { viaCup = it }
-                }
-                if (hayMontos) {
-                    Text(
-                        "Tasa 1 USD = ${rate.stripTrailingZeros().toPlainString()} CUP · Redondeo: ${if (roundingStep <= 1) "Exacto" else "$roundingStep CUP"} · Total ≈ ${totalUsdPreview.setScale(2, RoundingMode.HALF_UP).toPlainString()} USD",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    ) { Text("Catálogo de productos") }
+                    AmountInput(
+                        value = product,
+                        onValueChange = { if (!wholesale) product = it },
+                        label = "Producto (opcional)",
+                        keyboardType = KeyboardType.Text,
+                        singleLine = false,
+                        minLines = 1,
+                        maxLines = if (productExpanded) Int.MAX_VALUE else 3,
+                        readOnly = wholesale,
+                        trailingIcon = {
+                            if (product.isNotBlank()) {
+                                IconButton(onClick = { productExpanded = !productExpanded }) {
+                                    Icon(
+                                        if (productExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                                        contentDescription = if (productExpanded) "Contraer productos" else "Expandir productos"
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-                if (otra && !valid) Text("Completa todos los datos para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                AmountInput(client, { client = it }, label = "Cliente (opcional)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
-                if (sugerenciasCliente.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(sugerenciasCliente) { nombre ->
-                            FilterChip(
-                                selected = false,
-                                onClick = { client = nombre },
-                                label = { Text(nombre, maxLines = 1) }
-                            )
-                        }
-                    }
-                }
-                FiadoToggle(
-                    checked = fiado,
-                    onCheckedChange = { fiado = it },
-                    faltaNombre = fiado && esClienteGenerico(client)
-                )
-                if (fiado) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("USD", "CUP").plus(if (otra) listOf(cur.trim().ifBlank { "Otra" }) else emptyList()).forEach { c ->
-                            FilterChip(selected = abonoMoneda == c, onClick = { abonoMoneda = c }, label = { Text(c) })
-                        }
-                    }
-                    monto(abonoText, "Pago parcial (cuánto pagó en parte)") { abonoText = it }
-                    Text(
-                        "Si el cliente pagó algo, escríbelo y la deuda será el total menos ese monto. Si lo dejas en blanco, la deuda es el total del monto. La moneda del pago parcial puede ser USD, CUP u otra.",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (avisoDeFiado != null) AvisoFiado(avisoDeFiado)
-                MayoristaToggle(checked = wholesale, onCheckedChange = { wholesale = it })
-                AmountInput(
-                    value = product,
-                    onValueChange = { if (!wholesale) product = it },
-                    label = "Producto (opcional)",
-                    keyboardType = KeyboardType.Text,
-                    singleLine = false,
-                    minLines = 1,
-                    maxLines = if (productExpanded) Int.MAX_VALUE else 3,
-                    readOnly = wholesale,
-                    trailingIcon = {
-                        if (product.isNotBlank()) {
-                            IconButton(onClick = { productExpanded = !productExpanded }) {
-                                Icon(
-                                    if (productExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                                    contentDescription = if (productExpanded) "Contraer productos" else "Expandir productos"
+                SeccionVenta("Cliente y condiciones") {
+                    AmountInput(client, { client = it }, label = "Cliente (opcional)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
+                    if (sugerenciasCliente.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(sugerenciasCliente) { nombre ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { client = nombre },
+                                    label = { Text(nombre, maxLines = 1) }
                                 )
                             }
                         }
-                    },
+                    }
+                    FiadoToggle(
+                        checked = fiado,
+                        onCheckedChange = { fiado = it },
+                        faltaNombre = fiado && esClienteGenerico(client)
+                    )
+                    if (fiado) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("USD", "CUP").plus(if (otra) listOf(cur.trim().ifBlank { "Otra" }) else emptyList()).forEach { c ->
+                                FilterChip(selected = abonoMoneda == c, onClick = { abonoMoneda = c }, label = { Text(c) })
+                            }
+                        }
+                        monto(abonoText, "Pago parcial (cuánto pagó en parte)") { abonoText = it }
+                        Text(
+                            "Si el cliente pagó algo, escríbelo y la deuda será el total menos ese monto. Si lo dejas en blanco, la deuda es el total del monto. La moneda del pago parcial puede ser USD, CUP u otra.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (avisoDeFiado != null) AvisoFiado(avisoDeFiado)
+                    MayoristaToggle(checked = wholesale, onCheckedChange = { wholesale = it })
+                }
+                // Bloque secundario compacto: compartir el ticket sin quitar la función
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedButton(
-                    onClick = { compartirTicketTexto(ctx, datosTicket()) },
-                    enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Enviar ticket por WhatsApp") }
-                OutlinedButton(onClick = { compartirTicketImagen(ctx, datosTicket()) }, modifier = Modifier.fillMaxWidth()) { Text("Compartir imagen del ticket") }
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Compartir ticket",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { compartirTicketTexto(ctx, datosTicket()) },
+                            enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Enviar ticket por WhatsApp", fontSize = 13.sp) }
+                        OutlinedButton(
+                            onClick = { compartirTicketImagen(ctx, datosTicket()) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Compartir imagen del ticket", fontSize = 13.sp) }
+                    }
+                }
         }
     }
     if (showQr) DialogoQrCobro(prefs) { showQr = false }
@@ -538,6 +572,31 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
             confirmButton = { TextButton(onClick = { showAnomaly = false; doSave() }) { Text("Sí, guardar") } },
             dismissButton = { TextButton(onClick = { showAnomaly = false }) { Text("No") } }
         )
+    }
+}
+
+/** Tarjeta opaca de sección para el formulario de venta */
+@Composable
+private fun SeccionVenta(titulo: String, content: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = c.surfaceContainerLow,
+        border = BorderStroke(1.dp, c.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                titulo,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.primary
+            )
+            content()
+        }
     }
 }
 

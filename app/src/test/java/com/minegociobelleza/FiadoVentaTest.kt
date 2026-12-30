@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
@@ -53,8 +54,8 @@ class FiadoVentaTest {
         }
         compose.waitForIdle()
         compose.onNodeWithText("Cantidad en USD").performTextInput("10")
-        compose.onNodeWithText("Cliente (opcional)").performTextInput("Ana")
-        compose.onNode(hasText("Fiado · queda debiendo") and hasClickAction()).performClick()
+        compose.onNodeWithText("Cliente (opcional)").performScrollTo().performTextInput("Ana")
+        compose.onNode(hasText("Fiado · queda debiendo") and hasClickAction()).performScrollTo().performClick()
         compose.waitForIdle()
         capturar("venta-fiado.png")
         compose.onNodeWithText("Guardar").performClick()
