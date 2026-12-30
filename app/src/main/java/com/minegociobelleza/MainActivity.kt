@@ -402,9 +402,8 @@ end = padding.calculateEndPadding(layoutDir),
 bottom = padding.calculateBottomPadding()
 )
 ) {
-Crossfade(
-targetState = selectedTab,
-animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
+Crossfade(targetState = selectedTab,
+animationSpec = tween(240, easing = FastOutSlowInEasing),
 label = "tabContent"
 ) { tab ->
 Box(
@@ -429,7 +428,7 @@ Modifier
 .fillMaxHeight()
 .statusBarsPadding()
 .navigationBarsPadding()
-.padding(end = 4.dp, bottom = if (Demo.activo) 44.dp else 8.dp)
+.padding(end = 4.dp, bottom = if (Demo.activo) 116.dp else 80.dp)
 .width(56.dp),
 verticalArrangement = Arrangement.Bottom,
 horizontalAlignment = Alignment.CenterHorizontally
@@ -445,7 +444,7 @@ navItems.forEach { (idx, pair) ->
 val (label, icon) = pair
 val isSpecial = idx == 1 || idx == 3 || idx == 4
 val selected = selectedTab == idx
-Crossfade(targetState = isSpecial && selected, animationSpec = tween(220), label = "navMorph") { showPlus ->
+Crossfade(targetState = isSpecial && selected, modifier = Modifier.height(64.dp).width(56.dp), animationSpec = tween(260, easing = FastOutSlowInEasing), label = "navMorph") { showPlus ->
 if (showPlus) {
 val vib = (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
 var pressing by remember { mutableStateOf(false) }

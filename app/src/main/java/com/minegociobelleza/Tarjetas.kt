@@ -165,7 +165,10 @@ fun TarjetasTab(createTrigger: Int = 0) {
     var edit by remember { mutableStateOf<Tarjeta?>(null) }
     fun save(l: List<Tarjeta>) { cards = l; store(prefs, l) }
     LaunchedEffect(createTrigger) {
-        if (createTrigger > 0) edit = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "")
+        if (createTrigger > 0) {
+            val nueva = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "")
+            save(cards + nueva)
+        }
     }
 
     LazyColumn(

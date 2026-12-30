@@ -55,7 +55,6 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
     LaunchedEffect(createTrigger) {
         if (createTrigger > 0) {
             title = ""
-            runCatching { focusRequester.requestFocus() }
         }
     }
 
