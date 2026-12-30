@@ -67,6 +67,17 @@ internal fun nuevoCodigoEnlace(): String {
   val letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
   return (1..6).map { letras.random() }.joinToString("")
 }
+
+/** Deja el código en mayúsculas y sin caracteres raros; máximo 6 */
+internal fun limpiarCodigoEnlace(texto: String): String =
+  texto.trim().uppercase(Locale.ROOT).filter { it in 'A'..'Z' || it in '0'..'9' }.take(6)
+
+/** Compara dos códigos de enlace sin importar mayúsculas ni espacios */
+internal fun codigoCoincide(esperado: String, recibido: String): Boolean {
+  val a = limpiarCodigoEnlace(esperado)
+  val b = limpiarCodigoEnlace(recibido)
+  return a.isNotEmpty() && a == b
+}
 internal fun permisosRequeridos(metodo: MetodoTraspaso, rol: RolTraspaso): List<String> {
   val lista = mutableListOf<String>()
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) lista.add(Manifest.permission.NEARBY_WIFI_DEVICES)

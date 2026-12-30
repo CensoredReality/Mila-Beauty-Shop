@@ -15,23 +15,29 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /** Widget de inicio: dibujado a medida con lo cobrado hoy, la semana y tres accesos rápidos */
 class VentasWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         val pending = goAsync()
-        Thread {
-            try { pintar(context, appWidgetIds) } finally { pending.finish() }
-        }.start()
+        val app = context.applicationContext
+        // Un solo hilo: si llegan varios avisos seguidos, se dibujan en orden sin choques
+        ejecutor.execute {
+            try { pintar(app, appWidgetIds) } finally { pending.finish() }
+        }
     }
 
     companion object {
+        private val ejecutor = Executors.newSingleThreadExecutor()
+
         /** Se llama cuando cambian las ventas o los pedidos */
         fun actualizar(context: Context) {
             // En modo demo el widget real no se toca
             if (Demo.activo) return
-            Thread { pintar(context, null) }.start()
+            val app = context.applicationContext
+            ejecutor.execute { runCatching { pintar(app, null) } }
         }
 
         private fun pintar(context: Context, ids: IntArray?) {

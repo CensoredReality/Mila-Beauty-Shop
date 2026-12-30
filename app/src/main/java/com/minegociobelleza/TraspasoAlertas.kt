@@ -12,7 +12,7 @@ internal fun DialogoConfirmarReemplazo(onDismiss: () -> Unit, onConfirm: () -> U
     textContentColor = TextoSecT,
     title = { Text("¿Reemplazar tus datos actuales?") },
     text = {
-      Text("Se guardará un respaldo de tus ventas, catálogo y pedidos antes de reemplazar lo que elegiste por lo del paquete. Lo que no esté en el paquete dejará de verse. Si algo falla, se restaura el respaldo.")
+      Text("Se guardará un respaldo de tus ventas, catálogo y pedidos antes de cambiarlos por lo del paquete. Lo que no esté en el paquete dejará de verse. Si algo falla, tus datos quedan como estaban.")
     },
     confirmButton = { TextButton(onClick = onConfirm) { Text("Reemplazar", color = ErrorT) } },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = EsmeraldaClaroT) } }

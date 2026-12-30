@@ -13,44 +13,64 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 
-/** Envía el paquete comprimido por el enlace local, avisando avance y velocidad */
+/** Código que confirma que los dos teléfonos son los que quieren enlazarse */
 internal suspend fun enviarBytes(
     server: ServerSocket,
     bytes: ByteArray,
+    codigo: String,
     onSocket: (Socket) -> Unit,
     onDispositivo: suspend (String) -> Unit,
+    onCodigoIncorrecto: suspend () -> Unit = {},
     onProgreso: suspend (Long, Long, Long) -> Unit
 ) = withContext(Dispatchers.IO) {
-    val client = server.accept()
-    onSocket(client)
-    client.soTimeout = 30000
-    val entrada = DataInputStream(BufferedInputStream(client.getInputStream()))
-    val nombre = runCatching { entrada.readUTF() }.getOrDefault("Dispositivo conectado")
-    onDispositivo(nombre)
-    val salida = DataOutputStream(BufferedOutputStream(client.getOutputStream()))
-    salida.writeInt(bytes.size)
-    var enviado = 0
-    val inicio = System.nanoTime()
-    var ultimo = 0L
-    while (enviado < bytes.size) {
-        val n = minOf(4096, bytes.size - enviado)
-        salida.write(bytes, enviado, n)
-        salida.flush()
-        enviado += n
-        val ahora = System.nanoTime()
-        if (ahora - ultimo >= 80_000_000L || enviado == bytes.size) {
-            ultimo = ahora
-            onProgreso(enviado.toLong(), bytes.size.toLong(), velocidadBps(enviado.toLong(), inicio))
+    // Espera hasta que se conecte un teléfono que escriba el código correcto
+    var client: Socket? = null
+    while (client == null) {
+        val c = server.accept()
+        c.soTimeout = 30000
+        val entrada = DataInputStream(BufferedInputStream(c.getInputStream()))
+        val nombre = runCatching { entrada.readUTF() }.getOrDefault("Dispositivo conectado")
+        val recibido = runCatching { entrada.readUTF() }.getOrDefault("")
+        if (!codigoCoincide(codigo, recibido)) {
+            runCatching {
+                val salida = DataOutputStream(BufferedOutputStream(c.getOutputStream()))
+                salida.writeInt(0)
+                salida.flush()
+            }
+            runCatching { c.close() }
+            onCodigoIncorrecto()
+            continue
         }
+        val salida = DataOutputStream(BufferedOutputStream(c.getOutputStream()))
+        salida.writeInt(1)
+        salida.flush()
+        onSocket(c)
+        onDispositivo(nombre)
+        var enviado = 0
+        val inicio = System.nanoTime()
+        var ultimo = 0L
+        while (enviado < bytes.size) {
+            val n = minOf(4096, bytes.size - enviado)
+            salida.write(bytes, enviado, n)
+            salida.flush()
+            enviado += n
+            val ahora = System.nanoTime()
+            if (ahora - ultimo >= 80_000_000L || enviado == bytes.size) {
+                ultimo = ahora
+                onProgreso(enviado.toLong(), bytes.size.toLong(), velocidadBps(enviado.toLong(), inicio))
+            }
+        }
+        salida.flush()
+        runCatching { c.close() }
+        runCatching { server.close() }
+        client = c
     }
-    salida.flush()
-    runCatching { client.close() }
-    runCatching { server.close() }
 }
 
 /** Recibe el paquete comprimido por el enlace local y avisa avance y velocidad */
 internal suspend fun recibirBytes(
     ip: String,
+    codigo: String,
     onSocket: (Socket) -> Unit,
     onTotal: suspend (Int) -> Unit,
     onProgreso: suspend (Long, Long, Long) -> Unit
@@ -78,8 +98,11 @@ internal suspend fun recibirBytes(
     onSocket(client)
     val out = DataOutputStream(BufferedOutputStream(client.getOutputStream()))
     out.writeUTF(nombreDispositivo())
+    out.writeUTF(limpiarCodigoEnlace(codigo))
     out.flush()
     val input = DataInputStream(BufferedInputStream(client.getInputStream()))
+    val aceptado = runCatching { input.readInt() }.getOrDefault(0)
+    require(aceptado == 1) { "Código de enlace incorrecto. Revisa el código que muestra el otro teléfono." }
     val total = input.readInt()
     require(total in 1..MAX_BYTES_TRASPASO) { "Paquete fuera de rango" }
     onTotal(total)

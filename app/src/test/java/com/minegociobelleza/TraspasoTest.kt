@@ -164,6 +164,13 @@ class TraspasoTest {
     assertEquals(1, faltan.size)
     assertEquals("Esmalte A", faltan[0].name)
   }
+  @Test fun codigo_enlace_ignora_mayusculas_y_espacios() {
+    assertEquals("K7M2QX", limpiarCodigoEnlace(" k7m2-qx "))
+    assertTrue(codigoCoincide("K7M2QX", "k7m2qx"))
+    assertTrue(codigoCoincide("K7M2QX", " K7M2QX "))
+    assertFalse(codigoCoincide("K7M2QX", "K7M2QY"))
+    assertFalse(codigoCoincide("", ""))
+  }
   @Test fun texto_union_distingue_nuevas_y_actualizadas() {
     assertEquals("No había nada nuevo que unir en lo elegido.", textoUnionTraspaso(ResultadoTraspaso()))
     assertEquals(
