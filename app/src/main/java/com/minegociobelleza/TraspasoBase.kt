@@ -142,6 +142,21 @@ internal fun textoUnionTraspaso(res: ResultadoTraspaso): String {
       " (${res.categorias.size} ${if (res.categorias.size == 1) "categoría nueva" else "categorías nuevas"})"
     partes.add("${res.productos} ${if (res.productos == 1) "producto" else "productos"} de catálogo$extra")
   }
+  if (res.productosActualizados > 0) {
+    partes.add("${res.productosActualizados} ${if (res.productosActualizados == 1) "producto actualizado" else "productos actualizados"}")
+  }
   if (res.pedidos > 0) partes.add("${res.pedidos} ${if (res.pedidos == 1) "pedido" else "pedidos"}")
   return "Se unió: " + partes.joinToString(", ") + "."
+}
+/** Texto para confirmar un reemplazo: dice exactamente qué partes se cambian y cuáles quedan igual */
+internal fun textoConfirmarReemplazo(p: PaqueteTraspaso): String {
+  val partes = buildList {
+    if (p.sales.isNotEmpty()) add("ventas (${p.sales.size})")
+    if (p.products.isNotEmpty()) add("catálogo (${p.products.size} productos)")
+    if (p.pedidos.isNotEmpty()) add("pedidos (${p.pedidos.size})")
+  }
+  val cambia = if (partes.isEmpty()) "El paquete no trae datos" else "Se cambiará solo: " + partes.joinToString(", ")
+  return "$cambia.\n\n" +
+    "Lo que ya tienes y no viene en el paquete queda igual.\n\n" +
+    "Antes se guarda un respaldo de tus ventas, catálogo y pedidos. Si algo falla, todo queda como estaba."
 }

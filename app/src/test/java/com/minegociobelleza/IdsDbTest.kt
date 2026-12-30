@@ -21,13 +21,19 @@ class IdsDbTest {
     fun producto_nuevo_recibe_id_unico_y_al_editarlo_conserva_el_suyo(): Unit = runBlocking {
         val db = AppDatabase.enMemoria(app)
         val ahora = 1_700_000_000_000L
-        val p = Product(ahora, "Uñas", "Esmalte", "5", "2000")
-        db.products().save(p)
-        db.products().save(p.copy(name = "Esmalte 2"))
+        db.products().save(Product(ahora, "Uñas", "Esmalte", "5", "2000"))
+        // Dos productos creados en el mismo milisegundo no chocan
+        db.products().save(Product(ahora, "Cabello", "Shampoo", "8", "3200"))
         val guardados = db.products().all()
         assertEquals(2, guardados.size)
-        assertNotEquals(ahora, guardados[0].id)
-        assertEquals(guardados[0].id, guardados[1].id)
+        assertEquals(2, guardados.map { it.id }.toSet().size)
+        val primero = guardados.first { it.name == "Esmalte" }
+        assertNotEquals(ahora, primero.id)
+        // Editarlo conserva su id
+        db.products().save(primero.copy(priceUsd = "6"))
+        assertEquals(2, db.products().all().size)
+        assertEquals(primero.id, db.products().all().first { it.name == "Esmalte" }.id)
+        assertEquals("6", db.products().all().first { it.name == "Esmalte" }.priceUsd)
         db.close()
     }
 

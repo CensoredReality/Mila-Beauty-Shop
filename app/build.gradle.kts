@@ -72,6 +72,12 @@ android {
     }
 }
 
+// Guarda el esquema de cada versión de la base de datos en app/schemas.
+// Así se puede comprobar que una migración coincide con las tablas reales.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 // Robolectric baja su runtime de Android a ~/.m2 en la primera corrida.
 // Al declararlo como dependencia, Gradle lo descarga y lo guarda en su caché:
 // la CI deja de depender de la red del runner en cada prueba.
