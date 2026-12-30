@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -290,7 +291,7 @@ fun VentasTab(
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
                 contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 groupedByDay.forEach { (dateKey, daySales) ->
                     item(key = dateKey) {
@@ -337,41 +338,15 @@ fun VentasTab(
                                     exit = shrinkVertically(tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing)) +
                                         fadeOut(tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing))
                                 ) {
-                                    Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
+                                    Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         HorizontalDivider(modifier = Modifier.padding(bottom = 6.dp))
                                         daySales.forEach { sale ->
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text("${sale.client} · ${sale.product}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                                    Text(
-                                                        detalleCobro(sale),
-                                                        fontSize = 12.sp,
-                                                        color = if (sale.isPaid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                                                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                                                    )
-                                                    TransferenciaLabel(sale)
-                                                }
-                                                val (ipPaid1Src, ipPaid1Mod) = pressFeedback(sale.id)
-                                                if (!sale.isPaid) {
-                                                    IconButton(onClick = {
-                                                        onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it })
-                                                    }, interactionSource = ipPaid1Src, modifier = ipPaid1Mod) {
-                                                        Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.secondary)
-                                                    }
-                                                }
-                                                val (ipEdit1Src, ipEdit1Mod) = pressFeedback(sale.id + 1)
-                                                IconButton(onClick = { editing = sale }, interactionSource = ipEdit1Src, modifier = ipEdit1Mod) {
-                                                    Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.secondary)
-                                                }
-                                                val (ipDel1Src, ipDel1Mod) = pressFeedback(sale.id + 2)
-                                                IconButton(onClick = { deleting = sale }, interactionSource = ipDel1Src, modifier = ipDel1Mod) {
-                                                    Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                            }
+                                            TarjetaVentaTicket(
+                                                sale = sale,
+                                                onMarkPaid = { onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it }) },
+                                                onEdit = { editing = sale },
+                                                onDelete = { deleting = sale }
+                                            )
                                         }
                                     }
                                 }
@@ -384,7 +359,7 @@ fun VentasTab(
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
                 contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
                     val mayoristas = lista.count { it.wholesale }
@@ -395,64 +370,179 @@ fun VentasTab(
                     )
                 }
                 items(lista, key = { it.id }) { sale ->
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (sale.wholesale) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surface,
-                            contentColor = if (sale.wholesale) MaterialTheme.colorScheme.onSecondaryContainer
-                                else MaterialTheme.colorScheme.onSurface
-                        ),
-                        border = BorderStroke(
-                            if (sale.wholesale) 2.dp else 1.dp,
-                            if (sale.wholesale) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                        )
+                    TarjetaVentaTicket(
+                        sale = sale,
+                        onMarkPaid = { onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it }) },
+                        onEdit = { editing = sale },
+                        onDelete = { deleting = sale }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Tarjeta-ticket de una venta: cabecera de cotejo, cuerpo con ítems limpios
+ * y pie con el medio de pago y las acciones. Opaca, sin blur.
+ */
+@Composable
+internal fun TarjetaVentaTicket(
+    sale: LocalSale,
+    onMarkPaid: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    val oscuro = c.background.luminance() < 0.5f
+    val emerald = if (oscuro) c.secondary else Color(0xFF0E6640)
+    val gold = Color(0xFFF6C344)
+    val tinta = Color(0xFF0B2E1E)
+
+    val totalTexto = remember(sale) {
+        val v = MoneyHelper.parse(sale.amountUsd) ?: BigDecimal.ZERO
+        montoUsd(v) + " USD"
+    }
+    val hora = remember(sale.id) {
+        SimpleDateFormat("h:mm a", Locale.US).format(Date(sale.id))
+    }
+    val folio = remember(sale.id) { "#${sale.id.toString().takeLast(4)}" }
+    val pagoLinea = remember(sale) {
+        val base = transferencias(sale).ifEmpty { "Efectivo" }
+        if (sale.vueltoCup.isNotBlank() && sale.vueltoCup != "0" && sale.vueltoCup != "0.0" && sale.vueltoCup != "0.00")
+            "$base · Vuelto ${sale.vueltoCup} CUP" else base
+    }
+    val lineas = remember(sale.lines) { parseLineas(sale.lines) }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = c.surface,
+        border = BorderStroke(1.dp, c.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        sale.client.ifBlank { "Cliente" },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = c.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Text(
+                            "$hora · $folio",
+                            fontSize = 11.sp,
+                            color = c.onSurfaceVariant,
+                            maxLines = 1,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50.dp),
+                            color = if (sale.isPaid) emerald else gold
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                if (sale.wholesale) Surface(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = RoundedCornerShape(6.dp)
-                                ) {
-                                    Text(
-                                        "MAYORISTA", color = MaterialTheme.colorScheme.onPrimary,
-                                        fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                                Text("${sale.client} · ${sale.product}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text(
-                                    "${detalleCobro(sale)} · ${sale.dateKey}",
-                                    fontSize = 12.sp,
-                                    color = if (sale.isPaid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                                )
-                                TransferenciaLabel(sale)
-                            }
-                            val (ipPaid2Src, ipPaid2Mod) = pressFeedback(sale.id)
-                            if (!sale.isPaid) {
-                                IconButton(
-                                    onClick = {
-                                        onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it })
-                                    },
-                                    interactionSource = ipPaid2Src, modifier = ipPaid2Mod
-                                ) {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = MaterialTheme.colorScheme.secondary)
-                                }
-                            }
-                            val (ipEdit2Src, ipEdit2Mod) = pressFeedback(sale.id + 1)
-                            IconButton(onClick = { editing = sale }, interactionSource = ipEdit2Src, modifier = ipEdit2Mod) {
-                                Icon(Icons.Default.Edit, contentDescription = "Editar", tint = MaterialTheme.colorScheme.secondary)
-                            }
-                            val (ipDel2Src, ipDel2Mod) = pressFeedback(sale.id + 2)
-                            IconButton(onClick = { deleting = sale }, interactionSource = ipDel2Src, modifier = ipDel2Mod) {
-                                Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                            Text(
+                                if (sale.isPaid) "Cobrada" else "Por cobrar",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (sale.isPaid) Color.White else tinta,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
                         }
+                        if (sale.wholesale) Surface(
+                            color = emerald.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                "MAYORISTA",
+                                color = emerald,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    totalTexto,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = emerald,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                )
+            }
+
+            if (lineas.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    lineas.forEach { l ->
+                        Text(
+                            "${l.cant} × ${l.nombre}",
+                            fontSize = 13.sp,
+                            color = c.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else if (sale.product.isNotBlank()) {
+                Text(
+                    sale.product,
+                    fontSize = 13.sp,
+                    color = c.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            HorizontalDivider(color = c.outlineVariant.copy(alpha = 0.6f))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    pagoLinea,
+                    fontSize = 12.sp,
+                    color = c.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (!sale.isPaid) {
+                        val (ipPaidSrc, ipPaidMod) = pressFeedback(sale.id)
+                        IconButton(
+                            onClick = onMarkPaid,
+                            interactionSource = ipPaidSrc,
+                            modifier = ipPaidMod
+                        ) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = emerald)
+                        }
+                    }
+                    val (ipEditSrc, ipEditMod) = pressFeedback(sale.id + 1)
+                    IconButton(onClick = onEdit, interactionSource = ipEditSrc, modifier = ipEditMod) {
+                        Icon(Icons.Default.Edit, contentDescription = "Editar", tint = c.secondary)
+                    }
+                    val (ipDelSrc, ipDelMod) = pressFeedback(sale.id + 2)
+                    IconButton(onClick = onDelete, interactionSource = ipDelSrc, modifier = ipDelMod) {
+                        Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = c.onSurfaceVariant)
                     }
                 }
             }
