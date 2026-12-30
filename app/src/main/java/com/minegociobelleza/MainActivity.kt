@@ -408,17 +408,13 @@ label = "tabContent"
 ) { tab ->
 val topInset = if (tab == 0) 0.dp else padding.calculateTopPadding()
 if (tab == 1) {
-// Ventas: la zona de la pestaña y el rail lateral comparten una Row.
-// El rail ocupa un ancho fijo y nunca tapa ni comprime las filas.
-Row(
+// Ventas: el bloque superior ocupa todo el ancho; la lista reserva el rail dentro de VentasTab.
+Box(
 Modifier
 .fillMaxSize()
 .padding(top = topInset)
 ) {
-Box(Modifier.weight(1f).fillMaxHeight()) {
 VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
-}
-Spacer(Modifier.width(56.dp + 4.dp))
 }
 } else {
 Box(

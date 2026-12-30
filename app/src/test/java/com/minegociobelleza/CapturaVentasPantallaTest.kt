@@ -129,11 +129,9 @@ class CapturaVentasPantallaTest {
                     }
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
-                        Row(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f).fillMaxHeight()) {
-                                VentasTab(sales = sales, onSave = {}, onNew = {})
-                            }
-                            Spacer(Modifier.width(56.dp + 4.dp))
+                        // VentasTab ya reserva el rail en su lista; el bloque superior va a todo el ancho.
+                        Box(Modifier.fillMaxSize()) {
+                            VentasTab(sales = sales, onSave = {}, onNew = {})
                         }
                         Column(
                             modifier = Modifier

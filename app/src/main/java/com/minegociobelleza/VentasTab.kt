@@ -219,8 +219,8 @@ fun VentasTab(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         PrimaryActionButton("+ Nueva venta", onNew, Modifier.fillMaxWidth())
         val (btnPedidosSrc, btnPedidosMod) = pressFeedback("pedidos")
@@ -235,19 +235,25 @@ fun VentasTab(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Buscar venta") },
-                placeholder = { Text("Cliente, producto o monto") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                placeholder = { Text("Buscar venta", fontSize = 14.sp) },
+                leadingIcon = {
+                    Icon(Icons.Default.Search, contentDescription = "Buscar venta", modifier = Modifier.size(20.dp))
+                },
                 trailingIcon = if (query.isEmpty()) null else {
-                    { IconButton({ query = "" }) { Icon(Icons.Default.Close, contentDescription = "Borrar búsqueda") } }
+                    {
+                        IconButton({ query = "" }, modifier = Modifier.size(40.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Borrar búsqueda", modifier = Modifier.size(18.dp))
+                        }
+                    }
                 },
                 singleLine = true,
+                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(48.dp)
             )
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 FiltroVentas.entries.forEachIndexed { i, f ->
                     FilterChip(
@@ -276,6 +282,9 @@ fun VentasTab(
             )
         }
 
+        // Solo la lista reserva el ancho del rail lateral; el bloque superior usa todo el ancho.
+        Row(Modifier.fillMaxWidth().weight(1f)) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
         if (sales.isEmpty()) {
             VendiEmptyState(
                 titulo = "Aún no hay ventas anotadas.",
@@ -358,6 +367,9 @@ fun VentasTab(
                     )
                 }
             }
+        }
+            }
+            Spacer(Modifier.width(60.dp))
         }
     }
 }
