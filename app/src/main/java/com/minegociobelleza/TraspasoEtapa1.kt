@@ -35,10 +35,13 @@ internal fun Etapa1Traspaso(
   onRol: (RolTraspaso) -> Unit,
   alcance: AlcanceTraspaso,
   onAlcance: (AlcanceTraspaso) -> Unit,
+  seleccion: SeleccionTraspaso,
+  onSeleccion: (SeleccionTraspaso) -> Unit,
   ventasDetectadas: Int,
   metodo: MetodoTraspaso,
   onMetodo: (MetodoTraspaso) -> Unit,
   codigo: String,
+  onCodigo: (String) -> Unit,
   onCopiar: () -> Unit,
   estadoTexto: String,
   error: String?,
@@ -68,23 +71,39 @@ internal fun Etapa1Traspaso(
         rol == RolTraspaso.RECIBIR, { onRol(RolTraspaso.RECIBIR) }, Modifier.weight(1f)
       )
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text("Alcance", fontSize = 12.sp, color = TextoSecT, fontWeight = FontWeight.SemiBold)
-      Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-      ) {
-        AlcanceTraspaso.values().forEach { a ->
-          CapsulaT(a.etiqueta, alcance == a, { onAlcance(a) })
+    // El emisor decide qué información va en el paquete; lo que no elige no sale del teléfono
+    if (rol == RolTraspaso.ENVIAR) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("¿Qué quieres enviar?", fontSize = 12.sp, color = TextoSecT, fontWeight = FontWeight.SemiBold)
+        Row(
+          Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+          SeleccionTraspaso.values().forEach { s ->
+            CapsulaT(s.etiqueta, seleccion == s, { onSeleccion(s) })
+          }
         }
       }
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(EsmeraldaClaroT))
-        Text(
-          "$ventasDetectadas ${if (ventasDetectadas == 1) "venta detectada" else "ventas detectadas"}",
-          fontSize = 12.sp, color = TextoT,
-          style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-        )
+      if (incluyeVentas(seleccion)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text("Alcance", fontSize = 12.sp, color = TextoSecT, fontWeight = FontWeight.SemiBold)
+          Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            AlcanceTraspaso.values().forEach { a ->
+              CapsulaT(a.etiqueta, alcance == a, { onAlcance(a) })
+            }
+          }
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(EsmeraldaClaroT))
+            Text(
+              "$ventasDetectadas ${if (ventasDetectadas == 1) "venta detectada" else "ventas detectadas"}",
+              fontSize = 12.sp, color = TextoT,
+              style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+            )
+          }
+        }
       }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -123,23 +142,43 @@ internal fun Etapa1Traspaso(
           estadoTexto, fontSize = 13.sp,
           color = if (error != null) ErrorT else TextoT, textAlign = TextAlign.Center
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text("Código de enlace", fontSize = 11.sp, color = TextoSecT)
-          Row(
-            modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(SuperficieAltaT)
-              .border(1.dp, BordeT, RoundedCornerShape(999.dp))
-              .clickable { onCopiar() }
-              .padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-          ) {
-            Text(
-              codigo, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EsmeraldaClaroT,
-              style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+        if (rol == RolTraspaso.ENVIAR) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Código de enlace", fontSize = 11.sp, color = TextoSecT)
+            Row(
+              modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(SuperficieAltaT)
+                .border(1.dp, BordeT, RoundedCornerShape(999.dp))
+                .clickable { onCopiar() }
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+              Text(
+                codigo, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EsmeraldaClaroT,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+              )
+              Icon(
+                Icons.Default.ContentCopy, contentDescription = "Copiar código",
+                tint = TextoSecT, modifier = Modifier.size(13.dp)
+              )
+            }
+          }
+        } else {
+          // El receptor escribe el código que ve en el otro teléfono (o sale solo del QR)
+          if (metodo == MetodoTraspaso.P2P) {
+            OutlinedTextField(
+              value = codigo,
+              onValueChange = { onCodigo(it) },
+              label = { Text("Código del otro teléfono") },
+              placeholder = { Text("Ejemplo: K7M2QX") },
+              singleLine = true,
+              shape = RoundedCornerShape(16.dp),
+              modifier = Modifier.fillMaxWidth()
             )
-            Icon(
-              Icons.Default.ContentCopy, contentDescription = "Copiar código",
-              tint = TextoSecT, modifier = Modifier.size(13.dp)
+          } else {
+            Text(
+              "El código se lee solo al escanear el QR del otro teléfono.",
+              fontSize = 11.sp, color = TextoSecT, textAlign = TextAlign.Center
             )
           }
         }
@@ -195,7 +234,7 @@ internal fun Etapa1Traspaso(
           metodo == MetodoTraspaso.QR -> "Escanear código QR"
           else -> "Buscar dispositivos cercanos"
         },
-        enabled = !trabajando,
+        enabled = !trabajando && !(rol == RolTraspaso.RECIBIR && metodo == MetodoTraspaso.P2P && codigo.length < 6),
         onClick = onAccionPrincipal,
         modifier = Modifier.fillMaxWidth()
       )
@@ -235,12 +274,12 @@ private fun GuiaTraspaso() {
     }
     if (abierta) {
       PasoGuia("1", "Pon los dos teléfonos uno al lado del otro.")
-      PasoGuia("2", "En el teléfono viejo elige «Enviar caja». En el nuevo, «Recibir caja».")
+      PasoGuia("2", "En el teléfono que envía elige «Enviar caja» y qué quieres mandar. En el otro, «Recibir caja».")
       PasoGuia("3", "Toca el botón de abajo y acepta los permisos de Wi-Fi cercano.")
-      PasoGuia("4", "Toca el nombre del otro teléfono, elige qué sumar y confirma.")
+      PasoGuia("4", "Escribe en el teléfono que recibe el código de 6 caracteres que muestra el que envía, o escanea su QR.")
       Text(
-        "Solo copia ventas, catálogo y pedidos. Si eliges reemplazar, Vendí guarda antes un respaldo. " +
-          "Puedes cancelar en cualquier momento sin perder nada.",
+        "Solo viaja lo que el teléfono que envía eligió: ventas, catálogo o pedidos. Lo demás no se copia. " +
+          "Si eliges reemplazar, Vendí guarda antes un respaldo. Puedes cancelar en cualquier momento sin perder nada.",
         fontSize = 11.sp,
         lineHeight = 15.sp,
         color = TextoSecT
