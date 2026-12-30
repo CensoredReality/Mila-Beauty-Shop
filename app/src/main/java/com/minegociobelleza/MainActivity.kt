@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +18,9 @@ import androidx.compose.runtime.collectAsState
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -36,15 +41,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -137,6 +157,8 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
 val context = LocalContext.current
 val prefs = remember { Demo.prefs(context) }
 var selectedTab by remember { mutableIntStateOf(0) }
+var reminderCreateTick by remember { mutableIntStateOf(0) }
+var cardCreateTick by remember { mutableIntStateOf(0) }
 var showExtrasSheet by remember { mutableStateOf(false) }
 var showSale by remember { mutableStateOf(false) }
 var rateText by remember { mutableStateOf(prefs.getString("rate", "400") ?: "400") }
@@ -206,8 +228,8 @@ var menuAction by remember { mutableStateOf<String?>(null) }
 LaunchedEffect(Unit) {
 when ((context as? android.app.Activity)?.intent?.getStringExtra("accion")) {
 "nueva_venta" -> showSale = true
-"cierre" -> { selectedTab = 2; menuAction = "cierre" }
-"pedidos" -> { selectedTab = 2; menuAction = "pedidos" }
+"cierre" -> { selectedTab = 1; menuAction = "cierre" }
+"pedidos" -> { selectedTab = 1; menuAction = "pedidos" }
 }
 }
 val accionRapida by MainActivity.accionRapida.collectAsState()
@@ -255,17 +277,17 @@ tasa = conMiles(rateText),
 prefs = prefs,
 abierto = drawerState.isOpen,
 activo = when {
-selectedTab == 2 && menuAction == "cierre" -> "cierre"
-selectedTab == 2 && menuAction == "pedidos" -> "pedidos"
-selectedTab == 2 && menuAction == "catalogo" -> "catalogo"
+selectedTab == 1 && menuAction == "cierre" -> "cierre"
+selectedTab == 1 && menuAction == "pedidos" -> "pedidos"
+selectedTab == 1 && menuAction == "catalogo" -> "catalogo"
 else -> null
 }
 ) { clave ->
 val cerrar = { drawerScope.launch { drawerState.close() } }
 when (clave) {
-"cierre" -> goTo(2, "cierre")
-"pedidos" -> goTo(2, "pedidos")
-"catalogo" -> goTo(2, "catalogo")
+"cierre" -> goTo(1, "cierre")
+"pedidos" -> goTo(1, "pedidos")
+"catalogo" -> goTo(1, "catalogo")
 "metricas" -> { cerrar(); showMetricas = true }
 "informe" -> { cerrar(); showInforme = true }
 "tasa" -> { cerrar(); showTasa = true }
@@ -369,14 +391,16 @@ titleContentColor = MaterialTheme.colorScheme.onSurface
 }
 ) { padding ->
 val layoutDir = LocalLayoutDirection.current
-Column(Modifier.fillMaxSize()) {
-Row(Modifier.weight(1f).fillMaxWidth()) {
+Box(Modifier.fillMaxSize()) {
+// El contenido ocupa todo el ancho y se desvanece por detrás de la barra lateral derecha
 Box(
 Modifier
-.weight(1f)
-.fillMaxHeight()
-.padding(start = padding.calculateStartPadding(layoutDir))
-.navigationBarsPadding()
+.fillMaxSize()
+.padding(
+start = padding.calculateStartPadding(layoutDir),
+end = padding.calculateEndPadding(layoutDir),
+bottom = padding.calculateBottomPadding()
+)
 ) {
 Crossfade(
 targetState = selectedTab,
@@ -390,37 +414,94 @@ Modifier
 ) {
 when (tab) {
 0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
-1 -> ToolsTab(rate, roundingStep, ::updateRounding)
-2 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
-3 -> RemindersTab(reminders, ::saveReminders)
-4 -> TarjetasTab()
+1 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
+2 -> ToolsTab(rate, roundingStep, ::updateRounding)
+3 -> RemindersTab(reminders, ::saveReminders, reminderCreateTick)
+4 -> TarjetasTab(cardCreateTick)
 }
 }
 }
 }
-// Barra de navegación lateral derecha: transparente y anclada abajo para alcance del pulgar
+// Barra de navegación lateral derecha: transparente a toda altura, el contenido pasa por detrás
 Column(
 Modifier
+.align(Alignment.TopEnd)
 .fillMaxHeight()
-.width(72.dp)
-.padding(end = padding.calculateEndPadding(layoutDir))
 .statusBarsPadding()
 .navigationBarsPadding()
-.padding(vertical = 8.dp),
+.padding(end = 4.dp, bottom = if (Demo.activo) 44.dp else 8.dp)
+.width(56.dp),
 verticalArrangement = Arrangement.Bottom,
 horizontalAlignment = Alignment.CenterHorizontally
 ) {
 val navItems = listOf(
 0 to ("Inicio" to Icons.Default.Home),
-1 to ("Cálculo" to Icons.Default.Calculate),
-2 to ("Ventas" to Icons.Default.ReceiptLong),
+1 to ("Ventas" to Icons.Default.ReceiptLong),
+2 to ("Cálculo" to Icons.Default.Calculate),
 3 to ("Alarmas" to Icons.Default.Notifications),
 4 to ("Tarjetas" to Icons.Default.CreditCard)
 )
 navItems.forEach { (idx, pair) ->
 val (label, icon) = pair
+val isSpecial = idx == 1 || idx == 3 || idx == 4
+val selected = selectedTab == idx
+Crossfade(targetState = isSpecial && selected, animationSpec = tween(220), label = "navMorph") { showPlus ->
+if (showPlus) {
+val vib = (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
+var pressing by remember { mutableStateOf(false) }
+var triggered by remember { mutableStateOf(false) }
+LaunchedEffect(pressing) {
+if (pressing) {
+delay(500)
+if (pressing && !triggered) {
+triggered = true
+pressing = false
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+vib?.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE))
+} else {
+@Suppress("DEPRECATION") vib?.vibrate(50)
+}
+when (idx) {
+1 -> showSale = true
+3 -> reminderCreateTick++
+4 -> cardCreateTick++
+}
+}
+}
+}
+Box(
+Modifier
+.size(48.dp)
+.semantics { contentDescription = "Crear" }
+.pointerInput(idx) {
+detectTapGestures(
+onPress = {
+triggered = false
+pressing = true
+tryAwaitRelease()
+pressing = false
+}
+)
+},
+contentAlignment = Alignment.Center
+) {
+Canvas(Modifier.matchParentSize()) {
+val w = size.width
+val h = size.height
+val r = minOf(w, h) / 2f
+drawCircle(color = Color(0xFF145A43), radius = r, center = Offset(w / 2f, h / 2f))
+// Plus sign
+val t = h * 0.09f
+val cx = w / 2f
+val cy = h / 2f
+val arm = h * 0.30f
+drawRect(Color.White, topLeft = Offset(cx - arm, cy - t), size = Size(arm * 2, t * 2))
+drawRect(Color.White, topLeft = Offset(cx - t, cy - arm), size = Size(t * 2, arm * 2))
+}
+}
+} else {
 NavigationRailItem(
-selected = selectedTab == idx,
+selected = selected,
 onClick = { selectedTab = idx },
 icon = { Icon(icon, contentDescription = label) },
 label = { Text(label, fontSize = 10.sp) },
@@ -429,7 +510,17 @@ alwaysShowLabel = false
 }
 }
 }
-if (Demo.activo) CintaDemo(onSalir = { Demo.salir(context) })
+}
+if (Demo.activo) {
+Box(
+Modifier
+.align(Alignment.BottomCenter)
+.fillMaxWidth()
+.navigationBarsPadding()
+) {
+CintaDemo(onSalir = { Demo.salir(context) })
+}
+}
 }
 var suggestFor by remember { mutableStateOf<LocalSale?>(null) }
 if (showSale) NuevaVenta(rate, { showSale = false }) { saveSales(listOf(it) + sales); showSale = false; suggestFor = it; exitoVisible = true }
@@ -483,3 +574,4 @@ internal fun CintaDemo(onSalir: () -> Unit) {
         }
     }
 }
+

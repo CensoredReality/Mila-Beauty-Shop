@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,7 +40,8 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 @Composable
-fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -> Unit) {
+fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -> Unit, createTrigger: Int = 0) {
+    val focusRequester = remember { FocusRequester() }
     val context = LocalContext.current
     val bottomSpace = vendiBottomSpace()
     var title by remember { mutableStateOf("") }
@@ -49,6 +52,12 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
     val fmt = remember { SimpleDateFormat("dd/MM/yyyy hh:mm a", Locale("es", "CU")) }
     var whenLabel by remember { mutableStateOf(fmt.format(selectedCal.time)) }
     var quick by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(createTrigger) {
+        if (createTrigger > 0) {
+            title = ""
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -125,7 +134,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                     onValueChange = { title = it },
                     placeholder = "Ej: Cobrar pedido a un cliente",
                     keyboardType = KeyboardType.Text,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Categoría", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

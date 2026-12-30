@@ -221,14 +221,6 @@ fun VentasTab(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        val today = remember(sales, todayKey) { sales.filter { it.dateKey == todayKey } }
-        VendiCard(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text("Cobrado hoy", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AmountText(cobrado(today), fontSize = 20)
-                Text(equivalente(today), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
         PrimaryActionButton("+ Nueva venta", onNew, Modifier.fillMaxWidth())
         val (btnPedidosSrc, btnPedidosMod) = pressFeedback("pedidos")
         OutlinedButton(
