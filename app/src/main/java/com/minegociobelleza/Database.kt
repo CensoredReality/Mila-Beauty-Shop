@@ -153,7 +153,16 @@ abstract class ProductDao {
     abstract suspend fun all(): List<Product>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun save(p: Product)
+    abstract suspend fun insertProduct(p: Product)
+
+    @Query("SELECT * FROM products WHERE id = :id LIMIT 1")
+    abstract suspend fun porId(id: Long): Product?
+
+    /** Un producto nuevo recibe un id con parte al azar; uno que ya existe conserva el suyo */
+    open suspend fun save(p: Product) {
+        val guardar = if (porId(p.id) != null) p else p.copy(id = nuevoIdUnico())
+        insertProduct(guardar)
+    }
 
     @Query("DELETE FROM products WHERE id = :id")
     abstract suspend fun delete(id: Long)
@@ -208,7 +217,13 @@ abstract class ClienteDao {
     abstract suspend fun porNombre(norm: String): Cliente?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract suspend fun save(c: Cliente)
+    abstract suspend fun insertCliente(c: Cliente)
+
+    /** Un cliente nuevo recibe un id con parte al azar; uno que ya existe conserva el suyo */
+    open suspend fun save(c: Cliente) {
+        val guardar = if (all().any { it.id == c.id }) c else c.copy(id = nuevoIdUnico())
+        insertCliente(guardar)
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertAll(list: List<Cliente>)
@@ -223,7 +238,7 @@ abstract class ClienteDao {
     }
 }
 
-@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class, Cliente::class], version = 9, exportSchema = false)
+@Database(entities = [LocalSale::class, Product::class, Pedido::class, Nota::class, Cliente::class], version = 9, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun sales(): SaleDao
     abstract fun products(): ProductDao
