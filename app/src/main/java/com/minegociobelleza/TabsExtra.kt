@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -39,12 +42,14 @@ import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -> Unit) {
     val focusRequester = remember { FocusRequester() }
     val context = LocalContext.current
     val bottomSpace = vendiBottomSpace()
     var title by remember { mutableStateOf("") }
+    var intento by remember { mutableStateOf(false) }
     var category by remember { mutableStateOf("Cobrar") }
     var selectedCal by remember {
         mutableStateOf(Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) })
@@ -100,7 +105,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
             confirmButton = { TextButton({
                 AlarmHelper.cancel(context, item.id)
                 onSave(reminders.filterNot { it.id == item.id }); deleting = null
-            }) { Text("Borrar") } },
+            }) { Text("Borrar recordatorio") } },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
         )
     }
@@ -118,21 +123,38 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
         dismissButton = { TextButton({ help = false }) { Text("Cerrar") } }
     )
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // 56 dp de la barra lateral + 4 dp de margen + 12 dp de aire: nada queda debajo
+    Column(
+        modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 72.dp, top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         TextButton({ help = true }) { Text("¿No suenan las alarmas?") }
         VendiCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Nuevo recordatorio con alarma", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text("Nuevo recordatorio", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 AmountInput(
                     value = title,
-                    onValueChange = { title = it },
-                    placeholder = "Ej: Cobrar pedido a un cliente",
+                    onValueChange = { title = it; if (it.isNotBlank()) intento = false },
+                    label = "Título",
+                    placeholder = "Ej: Cobrar pedido a Ana",
                     keyboardType = KeyboardType.Text,
+                    isError = intento && title.isBlank(),
                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
                 )
+                if (intento && title.isBlank()) {
+                    Text(
+                        "Escribe un título para el recordatorio.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(start = 10.dp)
+                    )
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Categoría", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         listOf("Cobrar", "Entregar", "Comprar").forEach { cat ->
                             FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat) })
                         }
@@ -140,7 +162,10 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Cuándo", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         FilterChip(
                             selected = quick == "1h",
                             onClick = {
@@ -171,6 +196,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                 OutlinedButton(
                     onClick = { pickDateAndTime() },
                     shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -181,7 +207,9 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                     text = "+ Agregar recordatorio",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
-                        if (title.isNotBlank()) {
+                        if (title.isBlank()) {
+                            intento = true
+                        } else {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 val hasPerm = ContextCompat.checkSelfPermission(
                                     context,
@@ -208,6 +236,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                                     ) + reminders
                                 )
                                 title = ""
+                                intento = false
                                 Toast.makeText(context, "Alarma programada para $whenLabel", Toast.LENGTH_SHORT).show()
                             } else {
                                 Toast.makeText(context, "Elige una fecha y hora futuras.", Toast.LENGTH_LONG).show()
@@ -235,13 +264,20 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                             }
                             Checkbox(
                                 checked = item.isDone,
+                                modifier = Modifier.semantics {
+                                    contentDescription = if (item.isDone) "Recordatorio hecho" else "Marcar recordatorio como hecho"
+                                },
                                 onCheckedChange = { checked ->
                                     if (checked) AlarmHelper.cancel(context, item.id)
                                     onSave(reminders.map { if (it.id == item.id) it.copy(isDone = checked) else it })
                                 }
                             )
                             IconButton(onClick = { deleting = item }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "Borrar recordatorio: ${item.title}",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }

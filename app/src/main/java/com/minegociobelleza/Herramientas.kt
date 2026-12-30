@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -234,7 +235,7 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ToolsTab(
     rate: BigDecimal,
@@ -249,7 +250,8 @@ fun ToolsTab(
             .fillMaxSize()
             .vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra)
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = VendiScroll.ContentPadding, bottom = bottomSpace),
+            // 56 dp de la barra lateral + 4 dp de margen + 12 dp de aire: nada queda debajo
+            .padding(start = 16.dp, end = 72.dp, top = VendiScroll.ContentPadding, bottom = bottomSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SegmentedPillBar(
@@ -272,23 +274,36 @@ fun ToolsTab(
                             "${MoneyHelper.cupToUsd(valIn, rate)} USD"
                         }
 
-                        Text(if (usdToCup) "De USD a CUP" else "De CUP a USD", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (usdToCup) "De USD a CUP" else "De CUP a USD",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            FilledTonalButton(onClick = { usdToCup = !usdToCup }, shape = RoundedCornerShape(16.dp)) {
+                                Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Invertir")
+                            }
+                        }
                         AmountInput(
                             value = input,
                             onValueChange = { input = it },
                             label = if (usdToCup) "Cantidad en USD" else "Cantidad en CUP",
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AmountText(result, fontSize = 24, maxLines = 1, modifier = Modifier.weight(1f))
-                            FilledTonalButton(onClick = { usdToCup = !usdToCup }, shape = RoundedCornerShape(16.dp)) { Text("⇄ Invertir") }
-                        }
+                        // El resultado usa todo el ancho: nunca se corta en pantallas estrechas
+                        AmountText(result, fontSize = 24, maxLines = 2, modifier = Modifier.fillMaxWidth())
                         Text("Redondeo CUP:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             listOf(1 to "Exacto", 5 to "5", 10 to "10", 50 to "50").forEach { (step, label) ->
                                 FilterChip(
                                     selected = roundingStep == step,
@@ -346,7 +361,7 @@ fun ToolsTab(
                                 esVuelto -> MaterialTheme.vendi.success
                                 else -> MaterialTheme.colorScheme.error
                             },
-                            maxLines = 1,
+                            maxLines = 2,
                             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                         )
                     }

@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -45,6 +47,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -165,7 +168,7 @@ fun VentasTab(
                     )
                 }
             },
-            confirmButton = { TextButton({ onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Sí, borrar") } },
+            confirmButton = { TextButton({ onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Borrar venta") } },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
         )
     }
@@ -228,6 +231,7 @@ fun VentasTab(
             onClick = { pedidos = true },
             interactionSource = btnPedidosSrc,
             shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
             modifier = Modifier.fillMaxWidth().then(btnPedidosMod)
         ) { Text("Pedidos pendientes") }
 
@@ -249,7 +253,11 @@ fun VentasTab(
                 singleLine = true,
                 textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp)
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             )
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -295,6 +303,9 @@ fun VentasTab(
             VendiEmptyState(
                 titulo = "Ninguna venta coincide.",
                 detalle = "Prueba con otro texto o quita el filtro.",
+                accion = {
+                    TextButton({ query = ""; filtro = 0 }) { Text("Quitar filtro") }
+                },
                 modifier = Modifier.fillMaxWidth()
             )
         } else if (viewMode == 0) {
@@ -390,7 +401,11 @@ internal fun CabeceraDiaVenta(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(
+                onClickLabel = if (expandido) "Ocultar detalle" else "Ver detalle",
+                role = Role.Button,
+                onClick = onClick
+            )
     ) {
         val estrecho = maxWidth < 420.dp
         val titulo: @Composable (Modifier) -> Unit = { m ->
@@ -423,7 +438,7 @@ internal fun CabeceraDiaVenta(
         val chevron: @Composable () -> Unit = {
             Icon(
                 if (expandido) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = "Ver detalle",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.secondary
             )
         }
@@ -471,9 +486,10 @@ internal fun TarjetaVentaTicket(
 ) {
     val c = MaterialTheme.colorScheme
     val oscuro = c.background.luminance() < 0.5f
-    val emerald = if (oscuro) c.secondary else Color(0xFF0E6640)
-    val gold = Color(0xFFF6C344)
-    val tinta = Color(0xFF0B2E1E)
+    // En claro el verde de marca cumple 8.16:1 sobre blanco; en oscuro el acento claro
+    val emerald = if (oscuro) c.secondary else c.primary
+    val gold = MarcaOro
+    val tinta = MarcaTinta
 
     val totalTexto = remember(sale) {
         val usd = MoneyHelper.parse(sale.paidUsd) ?: BigDecimal.ZERO
@@ -529,7 +545,7 @@ internal fun TarjetaVentaTicket(
                         ) {
                             Text(
                                 "$hora · $folio",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 color = c.onSurfaceVariant,
                                 maxLines = 1,
                                 softWrap = false,
@@ -563,7 +579,7 @@ internal fun TarjetaVentaTicket(
                             if (sale.isPaid) "Cobrada" else "Por cobrar",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (sale.isPaid) Color.White else tinta,
+                            color = if (sale.isPaid) (if (oscuro) c.onSecondary else Color.White) else tinta,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.wrapContentWidth().padding(horizontal = 8.dp, vertical = 2.dp)
@@ -634,20 +650,21 @@ internal fun TarjetaVentaTicket(
 
             HorizontalDivider(color = c.outlineVariant.copy(alpha = 0.6f))
 
+            // El medio de pago va en su propia línea: con 3 botones no cabe a 320 dp
+            Text(
+                conMiles(pagoLinea),
+                fontSize = 12.sp,
+                color = c.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    conMiles(pagoLinea),
-                    fontSize = 12.sp,
-                    color = c.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                )
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (!sale.isPaid) {
                         val (ipPaidSrc, ipPaidMod) = pressFeedback(sale.id)
@@ -802,7 +819,9 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                             modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton({ index++ }, enabled = index < days.lastIndex) { Text("‹", fontSize = 24.sp) }
+                            IconButton(onClick = { index++ }, enabled = index < days.lastIndex) {
+                                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Día anterior", tint = c.onSurfaceVariant)
+                            }
                             Text(
                                 label,
                                 modifier = Modifier.weight(1f),
@@ -811,7 +830,9 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                                 color = c.onSurface,
                                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                             )
-                            TextButton({ index-- }, enabled = index > 0) { Text("›", fontSize = 24.sp) }
+                            IconButton(onClick = { index-- }, enabled = index > 0) {
+                                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Día siguiente", tint = c.onSurfaceVariant)
+                            }
                         }
                         HorizontalDivider(color = c.outlineVariant)
                     }
@@ -835,7 +856,7 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                                 Text(
                                     "Total cobrado del día",
                                     fontSize = 12.sp,
-                                    color = c.onPrimary.copy(alpha = 0.85f),
+                                    color = c.onPrimary,
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (Demo.activo) {
@@ -855,7 +876,7 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = c.onPrimary,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                             )
@@ -865,8 +886,8 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                                     if (tasa.isNotBlank()) append(" · 1 USD = ${conMiles(tasa)} CUP")
                                 },
                                 fontSize = 12.sp,
-                                color = c.onPrimary.copy(alpha = 0.8f),
-                                maxLines = 1,
+                                color = c.onPrimary.copy(alpha = 0.94f),
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                             )
@@ -937,7 +958,8 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                         PrimaryActionButton(
                             if (cerrada) "Caja cerrada hoy" else "Cerrar caja de hoy",
                             { registrarCorte(prefs); cerrada = true },
-                            Modifier.fillMaxWidth()
+                            Modifier.fillMaxWidth(),
+                            enabled = !cerrada
                         )
                     }
                 }
@@ -953,6 +975,7 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                             OutlinedButton(
                                 onClick = { compartir() },
                                 shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, c.onSurfaceVariant),
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp)
                             ) { Text("Compartir") }
                             PrimaryActionButton("Detalles", { verDetalle = true }, Modifier.weight(1f))

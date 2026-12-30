@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -325,8 +327,8 @@ object VendiButton {
     /** Altura táctil mínima: cómoda con una mano y en pantallas pequeñas */
     val Height: Dp = 50.dp
     val Shape: RoundedCornerShape = RoundedCornerShape(16.dp)
-    /** El borde del secundario es fino y translúcido, nunca un color duro */
-    val BorderAlpha: Float = 0.35f
+    /** El borde del secundario llega a 3:1 sobre el fondo (WCAG 1.4.11) */
+    val BorderAlpha: Float = 1f
 }
 
 /**
@@ -388,7 +390,7 @@ fun VendiSecondaryButton(
         modifier = modifier.height(VendiButton.Height),
         shape = VendiButton.Shape,
         contentPadding = PaddingValues(horizontal = 18.dp),
-        border = BorderStroke(1.dp, c.outline.copy(alpha = VendiButton.BorderAlpha)),
+        border = BorderStroke(1.dp, c.onSurfaceVariant.copy(alpha = VendiButton.BorderAlpha)),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = c.surface,
             contentColor = c.onSurface,
@@ -417,6 +419,7 @@ fun VendiSecondaryButton(
 fun VendiEmptyState(
     titulo: String,
     detalle: String? = null,
+    accion: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
@@ -495,6 +498,7 @@ fun VendiEmptyState(
             color = c.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
+        accion?.invoke()
     }
 }
 
@@ -559,17 +563,20 @@ fun SegmentedPillBar(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(999.dp))
-                        .clickable(
+                        .selectable(
+                            selected = selected,
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null
+                            indication = null,
+                            role = Role.Tab
                         ) { onSelect(i) }
-                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                        .padding(vertical = 8.dp, horizontal = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         label,
-                        fontSize = 13.sp,
-                        maxLines = 1,
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = textColor

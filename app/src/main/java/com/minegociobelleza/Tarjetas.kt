@@ -186,7 +186,8 @@ fun TarjetasTab() {
         modifier = Modifier.fillMaxSize().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
         contentPadding = PaddingValues(
             start = 16.dp,
-            end = 16.dp,
+            // 56 dp de la barra lateral + 4 dp de margen + 12 dp de aire: nada queda debajo
+            end = 72.dp,
             top = VendiScroll.ContentPadding,
             bottom = bottomSpace
         ),
@@ -199,6 +200,15 @@ fun TarjetasTab() {
                 onClick = { edit = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "") },
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+        if (cards.isEmpty()) {
+            item {
+                VendiEmptyState(
+                    titulo = "Aún no tienes tarjetas guardadas.",
+                    detalle = "Toca «Agregar tarjeta» para guardar una tarjeta con su número y su QR.",
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
         items(cards.sortedByDescending { it.fav }, key = { it.id }) { t ->
             BankCardItem(
@@ -222,7 +232,7 @@ fun TarjetasTab() {
                 .background(Color.White).verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val bmp = remember(t.qr) { runCatching { Base64.decode(t.qr, Base64.NO_WRAP).let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }.getOrNull() }
-                if (bmp != null) Image(bmp, "Código QR", Modifier.fillMaxWidth().heightIn(max = 420.dp))
+                if (bmp != null) Image(bmp, "Código QR de ${t.name.ifBlank { t.bank }}", Modifier.fillMaxWidth().heightIn(max = 420.dp))
                 else Text("Sin código QR", color = Color.Black)
                 Text(info(t), color = Color.Black, fontSize = 18.sp)
                 VendiPrimaryButton(
@@ -235,7 +245,7 @@ fun TarjetasTab() {
                     modifier = Modifier.fillMaxWidth()
                 )
                 VendiSecondaryButton(
-                    text = "Enviar por WhatsApp",
+                    text = "Compartir datos",
                     onClick = { share(c, t) },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -261,12 +271,12 @@ fun TarjetasTab() {
     edit?.let { start ->
         var t by remember(start.id) { mutableStateOf(start.copy(number = start.number.filter { it.isDigit() }.take(16))) }
         var confirm by remember(start.id) { mutableStateOf(false) }
+        var intento by remember(start.id) { mutableStateOf(false) }
         val exists = cards.any { it.id == start.id }
         val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u ->
             if (u != null) readQr(c, u)?.let { t = t.copy(qr = it) }
                 ?: Toast.makeText(c, "No se pudo leer la imagen", Toast.LENGTH_SHORT).show()
         }
-        val valida = t.name.isNotBlank()
 
         // Auto-clasificacion (si no hay override manual)
         LaunchedEffect(t.number, t.name) {
@@ -295,11 +305,14 @@ fun TarjetasTab() {
                     TextButton(onClick = { edit = null }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
                     PrimaryActionButton(
                         text = "Guardar",
-                        enabled = valida,
                         modifier = Modifier.weight(1.5f),
                         onClick = {
-                            save(if (exists) cards.map { if (it.id == t.id) t else it } else cards + t)
-                            edit = null
+                            if (t.name.isBlank()) {
+                                intento = true
+                            } else {
+                                save(if (exists) cards.map { if (it.id == t.id) t else it } else cards + t)
+                                edit = null
+                            }
                         }
                     )
                 }
@@ -325,10 +338,10 @@ fun TarjetasTab() {
 
             AmountField(
                 value = t.name,
-                onValueChange = { t = t.copy(name = it.uppercase()) },
-                label = "Nombre",
+                onValueChange = { t = t.copy(name = it.uppercase()); if (it.isNotBlank()) intento = false },
+                label = "Nombre del titular",
                 keyboardType = KeyboardType.Text,
-                error = if (t.name.isBlank()) "El nombre es obligatorio" else null
+                error = if (intento && t.name.isBlank()) "Escribe el nombre del titular" else null
             )
             AmountField(
                 value = t.bank,
@@ -351,6 +364,10 @@ fun TarjetasTab() {
                 supportingText = { Text("${t.number.length}/16 dígitos") },
                 visualTransformation = CardDigits,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
             if (t.issuer != null || t.qualifier != null) {
@@ -368,9 +385,18 @@ fun TarjetasTab() {
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedButton({ pick.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { pick.launch("image/*") },
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
+            ) {
                 Text(if (t.qr.isEmpty()) "Elegir imagen del QR" else "QR cargado ✓ (cambiar)")
             }
 
@@ -383,6 +409,7 @@ fun TarjetasTab() {
                     label = { Text("Automático") }
                 )
             }
+            // Un solo grupo de estilos: el chip Automático y las muestras comparten selección
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(catalog.themes.values.toList(), key = { it.id }) { th ->
                     ThemeSwatch(

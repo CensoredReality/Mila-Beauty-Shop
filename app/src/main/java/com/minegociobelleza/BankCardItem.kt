@@ -12,8 +12,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,30 +61,31 @@ fun BankCardItem(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(148.dp)
             .clip(shape)
-            .border(borderWidth, borderColor, shape)
-            .clickable(enabled = !preview, onClick = onClick)
-    ) {
-        if (isSplit) {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().weight(1f).background(topColor))
-                Box(
-                    Modifier.fillMaxWidth().weight(1f).background(
-                        Brush.verticalGradient(theme.bottomGradient.map { theme.color(it) })
+            // El fondo se dibuja al tamaño real: la tarjeta puede crecer con texto grande
+            .drawBehind {
+                if (isSplit) {
+                    val mitad = size.height / 2f
+                    drawRect(color = topColor, size = Size(size.width, mitad))
+                    drawRect(
+                        brush = Brush.verticalGradient(theme.bottomGradient.map { theme.color(it) }),
+                        topLeft = Offset(0f, mitad),
+                        size = Size(size.width, size.height - mitad)
                     )
-                )
+                } else {
+                    drawRect(brush = Brush.linearGradient(theme.gradient.map { theme.color(it) }))
+                }
             }
-        } else {
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.linearGradient(theme.gradient.map { theme.color(it) })
-                )
+            .border(borderWidth, borderColor, shape)
+            .clickable(
+                enabled = !preview,
+                onClickLabel = if (preview) null else "Ver código QR",
+                role = Role.Button,
+                onClick = onClick
             )
-        }
-
+    ) {
         Column(
-            Modifier.fillMaxSize().padding(18.dp),
+            Modifier.fillMaxWidth().heightIn(min = 148.dp).padding(18.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // Cabecera: emisor y moneda
@@ -101,7 +106,7 @@ fun BankCardItem(
                     Text(
                         text = t.currency,
                         color = if (isSplit) topText else primary,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -138,7 +143,7 @@ fun BankCardItem(
                     if (!qualifier.isNullOrBlank()) Text(
                         text = qualifier,
                         color = if (isSplit) bottomText else secondary,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -188,17 +193,18 @@ fun ThemeSwatch(theme: VisualTheme, selected: Boolean, label: String, onClick: (
         listOf(theme.color(theme.topColor)) + theme.bottomGradient.map { theme.color(it) }
     else theme.gradient.map { theme.color(it) }
     Surface(
+        selected = selected,
         shape = shape,
         color = Color.Transparent,
         border = BorderStroke(
             if (selected) 2.dp else 1.dp,
             if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+            else MaterialTheme.colorScheme.onSurfaceVariant
         ),
         onClick = onClick
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val swatch = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
