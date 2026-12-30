@@ -36,6 +36,12 @@ abstract class SaleDao {
     @Query("DELETE FROM sales")
     abstract suspend fun clear()
 
+    @Query("DELETE FROM sales WHERE id IN (:ids)")
+    abstract suspend fun deleteByIds(ids: List<Long>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun upsertAll(list: List<LocalSale>)
+
     /** Borra y escribe en una sola transacción: si falla, no queda a medias */
     @Transaction
     open suspend fun replaceAll(list: List<LocalSale>) {
@@ -43,11 +49,20 @@ abstract class SaleDao {
         insertAll(list)
     }
 
+    /**
+     * Aplica solo lo que cambió: borra las ventas quitadas y escribe las nuevas o editadas.
+     * Las ventas que no cambiaron no se tocan, así guardar es más rápido.
+     */
     @Transaction
     open suspend fun applyChanges(previous: List<LocalSale>, updated: List<LocalSale>) {
-        val merged = mergeSalesChanges(previous, updated, all())
-        clear()
-        insertAll(merged)
+        val current = all()
+        val merged = mergeSalesChanges(previous, updated, current)
+        val finalById = merged.associateBy { it.id }
+        val currentById = current.associateBy { it.id }
+        val borrar = current.map { it.id }.filter { it !in finalById }
+        borrar.chunked(500).forEach { deleteByIds(it) }
+        val escribir = merged.filter { finalById[it.id] != currentById[it.id] }
+        if (escribir.isNotEmpty()) upsertAll(escribir)
     }
 }
 
