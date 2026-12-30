@@ -80,6 +80,8 @@ import java.util.*
 class MainActivity : ComponentActivity() {
 override fun onCreate(savedInstanceState: Bundle?) {
 super.onCreate(savedInstanceState)
+instalarCapturaErrores(this)
+Thread { limpiarCacheTemporal(applicationContext) }.start()
 aplicarBloqueoCapturas(
 this,
 getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
@@ -105,6 +107,8 @@ desplazamientoMenu.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
 }
 }
 VendiTheme(darkTheme = darkMode) {
+var errorPrevio by remember { mutableStateOf<String?>(null) }
+LaunchedEffect(Unit) { if (!Demo.activo) errorPrevio = leerErrorPrevio(this@MainActivity) }
 Box(Modifier.fillMaxSize()) {
 Box(
 Modifier
@@ -136,6 +140,15 @@ revelarMenu = true
 }
 )
 }
+}
+errorPrevio?.let { texto ->
+AlertDialog(
+onDismissRequest = { descartarErrorPrevio(this@MainActivity); errorPrevio = null },
+title = { Text("La app se cerró la última vez") },
+text = { Text("Vendí guardó el detalle del error. Puedes compartirlo para revisarlo o descartarlo.") },
+confirmButton = { TextButton(onClick = { compartirError(this@MainActivity, texto); descartarErrorPrevio(this@MainActivity); errorPrevio = null }) { Text("Compartir") } },
+dismissButton = { TextButton(onClick = { descartarErrorPrevio(this@MainActivity); errorPrevio = null }) { Text("Descartar") } }
+)
 }
 }
 }
