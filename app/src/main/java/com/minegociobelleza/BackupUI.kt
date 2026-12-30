@@ -90,6 +90,7 @@ var pidiendoClave by remember { mutableStateOf(false) }
 var textoParaCompartir by remember { mutableStateOf<String?>(null) }
 var claveGuardar by remember { mutableStateOf("") }
 var restaurando by remember { mutableStateOf<File?>(null) }
+var copiaPorReemplazar by remember { mutableStateOf<Copia?>(null) }
 val scope = rememberCoroutineScope()
 val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -270,7 +271,9 @@ color = MaterialTheme.colorScheme.onSurfaceVariant
 )
 } else {
 Text(
-"Una por día, dentro de la app. Se guardan las últimas ${DIAS_COPIAS_AUTO}.",
+"Una por día, dentro de la app. Se guardan las últimas ${DIAS_COPIAS_AUTO}. " +
+"Sirven si te equivocas con los datos, pero se pierden si pierdes el teléfono o borras la app. " +
+"Guarda una copia fuera al menos una vez al mes con el botón Guardar.",
 fontSize = 12.sp,
 color = MaterialTheme.colorScheme.onSurfaceVariant
 )
@@ -405,11 +408,7 @@ verticalAlignment = Alignment.CenterVertically
 TextButton({ copia = null }) { Text("Cancelar") }
 TextButton({
 copia = null
-scope.launch {
-runCatching { importBackup(context, c.data) }
-.onSuccess { toast("Datos reemplazados ✓"); (context as? Activity)?.recreate() }
-.onFailure { toast("No se pudo reemplazar") }
-}
+copiaPorReemplazar = c
 }) { Text("Reemplazar", color = MaterialTheme.colorScheme.error) }
 }
 }
@@ -428,5 +427,29 @@ else
 color = MaterialTheme.colorScheme.onSurfaceVariant
 )
 }
+}
+copiaPorReemplazar?.let { c ->
+AlertDialog(
+onDismissRequest = { copiaPorReemplazar = null },
+title = { Text("¿Reemplazar todos tus datos?") },
+text = {
+Text(
+"Se borrarán tus ventas, catálogo, pedidos, notas y clientes actuales, y se pondrán los de la copia (${c.total} ventas). " +
+"Tus tarjetas y tu bloqueo no cambian. Esta acción no se puede deshacer."
+)
+},
+confirmButton = {
+TextButton({
+val datos = c.data
+copiaPorReemplazar = null
+scope.launch {
+runCatching { importBackup(context, datos) }
+.onSuccess { toast("Datos reemplazados ✓"); (context as? Activity)?.recreate() }
+.onFailure { toast("No se pudo reemplazar") }
+}
+}) { Text("Reemplazar", color = MaterialTheme.colorScheme.error) }
+},
+dismissButton = { TextButton({ copiaPorReemplazar = null }) { Text("Cancelar") } }
+)
 }
 }
