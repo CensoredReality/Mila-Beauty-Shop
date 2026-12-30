@@ -68,8 +68,8 @@ data class Tarjeta(
     val confidence: Float = 0f
 )
 
-private fun load(p: SharedPreferences): List<Tarjeta> = runCatching {
-    val a = JSONArray(p.getString("cards_json", "[]"))
+private fun parsearTarjetas(texto: String): List<Tarjeta> = runCatching {
+    val a = JSONArray(texto)
     (0 until a.length()).map { val o = a.getJSONObject(it)
         Tarjeta(
             id = o.getLong("id"),
@@ -89,6 +89,21 @@ private fun load(p: SharedPreferences): List<Tarjeta> = runCatching {
     }
 }.getOrDefault(emptyList())
 
+/**
+ * Lee las tarjetas guardadas. El número y el QR van cifrados con la clave del teléfono.
+ * Si vienen de una versión anterior en texto plano, se cifran en ese momento.
+ */
+private fun load(p: SharedPreferences): List<Tarjeta> {
+    val guardado = p.getString("cards_json", null) ?: return emptyList()
+    if (guardado.trimStart().startsWith("{")) {
+        val claro = descifrarEnDispositivo(guardado) ?: return emptyList()
+        return parsearTarjetas(claro)
+    }
+    val lista = parsearTarjetas(guardado)
+    if (lista.isNotEmpty()) store(p, lista)
+    return lista
+}
+
 private fun store(p: SharedPreferences, list: List<Tarjeta>) {
     val a = JSONArray()
     list.forEach { t ->
@@ -100,7 +115,9 @@ private fun store(p: SharedPreferences, list: List<Tarjeta>) {
             .put("issuer", t.issuer ?: "").put("qualifier", t.qualifier ?: "")
             .put("confidence", t.confidence.toDouble()))
     }
-    p.edit().putString("cards_json", a.toString()).apply()
+    // Si el teléfono no puede cifrar, se guarda como antes para no perder las tarjetas
+    val cifrado = cifrarEnDispositivo(a.toString())
+    p.edit().putString("cards_json", cifrado ?: a.toString()).apply()
 }
 
 /** Tarjetas guardadas, para otras pantallas como el QR del cobro */

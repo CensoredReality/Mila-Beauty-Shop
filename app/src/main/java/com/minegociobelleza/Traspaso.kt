@@ -245,7 +245,19 @@ fun comprimirTexto(texto: String): ByteArray {
 }
 fun descomprimirTexto(bytes: ByteArray): String {
   require(bytes.size in 1..MAX_BYTES_PAQUETE) { "Paquete fuera de rango" }
-  return GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes().toString(Charsets.UTF_8) }
+  // Lee por partes y corta si el resultado supera el máximo: un paquete pequeño
+  // podría descomprimirse a algo enorme y llenar la memoria del teléfono.
+  GZIPInputStream(ByteArrayInputStream(bytes)).use { entrada ->
+    val salida = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+      val n = entrada.read(buffer)
+      if (n < 0) break
+      require(salida.size() + n <= MAX_BYTES_PAQUETE) { "Paquete fuera de rango" }
+      salida.write(buffer, 0, n)
+    }
+    return salida.toString(Charsets.UTF_8)
+  }
 }
 /** Etiqueta corta del método de cobro o tarjeta usada en la venta */
 fun etiquetaPago(s: LocalSale): String {
