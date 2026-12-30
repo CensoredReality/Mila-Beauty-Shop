@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.ContextWrapper
+import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
+import android.os.CancellationSignal
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -75,10 +78,49 @@ fun Puerta(splashActivo: Boolean = false, content: @Composable () -> Unit) {
             locked = false
         }
     }
-    fun ask() {
+    fun askKeyguard() {
         @Suppress("DEPRECATION")
         val intent = keyguard.createConfirmDeviceCredentialIntent("Vendí", "Confirma que eres tú")
         if (intent != null) unlock.launch(intent)
+    }
+    fun ask() {
+        // Android 9 o más nuevo: ventana del sistema con huella, rostro o PIN/patrón
+        val act = context as? Activity ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            askKeyguard()
+            return
+        }
+        val abierta = runCatching {
+            val callback = object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
+                    Candado.open = true
+                    Candado.leftAt = 0L
+                    locked = false
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                    // Si el teléfono no tiene huella ni rostro configurado, pide la clave del teléfono
+                    // 11 = no hay huella ni rostro configurado; BIOMETRIC_ERROR_HW_UNAVAILABLE = hardware no disponible
+                    if (errorCode == BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE || errorCode == 11) {
+                        askKeyguard()
+                    }
+                }
+            }
+            val builder = BiometricPrompt.Builder(act)
+                .setTitle("Vendí")
+                .setSubtitle("Confirma que eres tú")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                builder.setAllowedAuthenticators(
+                    android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                        android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                builder.setDeviceCredentialAllowed(true)
+            }
+            builder.build().authenticate(CancellationSignal(), act.mainExecutor, callback)
+        }
+        if (abierta.isFailure) askKeyguard()
     }
 
     // Se vuelve a bloquear si pasas fuera el tiempo elegido en Ajustes (un minuto si no se eligió)
