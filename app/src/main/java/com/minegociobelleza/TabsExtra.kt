@@ -40,7 +40,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 @Composable
-fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -> Unit, createTrigger: Int = 0, onCreateConsumed: () -> Unit = {}) {
+fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -> Unit) {
     val focusRequester = remember { FocusRequester() }
     val context = LocalContext.current
     val bottomSpace = vendiBottomSpace()
@@ -52,12 +52,6 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
     val fmt = remember { SimpleDateFormat("dd/MM/yyyy hh:mm a", Locale("es", "CU")) }
     var whenLabel by remember { mutableStateOf(fmt.format(selectedCal.time)) }
     var quick by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(createTrigger) {
-        if (createTrigger > 0) {
-            title = ""
-            onCreateConsumed()
-        }
-    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()

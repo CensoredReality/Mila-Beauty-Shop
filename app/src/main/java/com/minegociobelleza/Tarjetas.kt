@@ -155,7 +155,7 @@ private fun share(c: Context, t: Tarjeta) = runCatching {
 }.onFailure { Toast.makeText(c, "No se pudo compartir", Toast.LENGTH_SHORT).show() }
 
 @Composable
-fun TarjetasTab(createTrigger: Int = 0, onCreateConsumed: () -> Unit = {}) {
+fun TarjetasTab() {
     val c = LocalContext.current
     val bottomSpace = vendiBottomSpace()
     val prefs = remember { Demo.prefs(c) }
@@ -164,13 +164,6 @@ fun TarjetasTab(createTrigger: Int = 0, onCreateConsumed: () -> Unit = {}) {
     var open by remember { mutableStateOf<Tarjeta?>(null) }
     var edit by remember { mutableStateOf<Tarjeta?>(null) }
     fun save(l: List<Tarjeta>) { cards = l; store(prefs, l) }
-    LaunchedEffect(createTrigger) {
-        if (createTrigger > 0) {
-            val nueva = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "")
-            save(cards + nueva)
-            onCreateConsumed()
-        }
-    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),

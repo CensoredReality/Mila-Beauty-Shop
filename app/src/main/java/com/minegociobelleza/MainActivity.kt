@@ -2,6 +2,7 @@ package com.minegociobelleza
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -52,6 +53,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
@@ -157,8 +159,6 @@ fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {})
 val context = LocalContext.current
 val prefs = remember { Demo.prefs(context) }
 var selectedTab by remember { mutableIntStateOf(0) }
-var reminderCreateTick by remember { mutableIntStateOf(0) }
-var cardCreateTick by remember { mutableIntStateOf(0) }
 var showExtrasSheet by remember { mutableStateOf(false) }
 var showSale by remember { mutableStateOf(false) }
 var rateText by remember { mutableStateOf(prefs.getString("rate", "400") ?: "400") }
@@ -415,8 +415,8 @@ when (tab) {
 0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
 1 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
 2 -> ToolsTab(rate, roundingStep, ::updateRounding)
-3 -> RemindersTab(reminders, ::saveReminders, reminderCreateTick) { reminderCreateTick = 0 }
-4 -> TarjetasTab(cardCreateTick) { cardCreateTick = 0 }
+3 -> RemindersTab(reminders, ::saveReminders)
+4 -> TarjetasTab()
 }
 }
 }
@@ -442,16 +442,20 @@ val navItems = listOf(
 )
 navItems.forEach { (idx, pair) ->
 val (label, icon) = pair
-val isSpecial = idx == 1 || idx == 3 || idx == 4
+val isSpecial = idx == 1
 val selected = selectedTab == idx
 Crossfade(targetState = isSpecial && selected, modifier = Modifier.height(64.dp).width(56.dp), animationSpec = tween(260, easing = FastOutSlowInEasing), label = "navMorph") { showPlus ->
 if (showPlus) {
 val vib = (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
 var pressing by remember(idx) { mutableStateOf(false) }
 var triggered by remember(idx) { mutableStateOf(false) }
+val progress = remember(idx) { Animatable(0f) }
 LaunchedEffect(idx, pressing) {
 if (pressing) {
+progress.snapTo(0f)
+val animJob = launch { progress.animateTo(1f, tween(500, easing = LinearEasing)) }
 delay(500)
+animJob.cancel()
 if (pressing && !triggered) {
 triggered = true
 pressing = false
@@ -462,10 +466,10 @@ vib?.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE
 }
 when (idx) {
 1 -> showSale = true
-3 -> reminderCreateTick++
-4 -> cardCreateTick++
 }
 }
+} else {
+progress.snapTo(0f)
 }
 }
 Box(
@@ -489,6 +493,29 @@ val w = size.width
 val h = size.height
 val r = minOf(w, h) / 2f
 drawCircle(color = Color(0xFF145A43), radius = r, center = Offset(w / 2f, h / 2f))
+// Progress ring (aro que se completa) mientras se mantiene pulsado
+val stroke = 4.dp.toPx()
+val ringRadius = r
+// pista tenue
+if (pressing) {
+drawCircle(
+color = Color.White.copy(alpha = 0.18f),
+radius = ringRadius,
+center = Offset(w / 2f, h / 2f),
+style = Stroke(width = stroke)
+)
+// arco de progreso
+val sweep = progress.value * 359.9f
+drawArc(
+color = Color(0xFF2BE07F),
+startAngle = -90f,
+sweepAngle = sweep,
+useCenter = false,
+topLeft = Offset(w / 2f - ringRadius, h / 2f - ringRadius),
+size = Size(ringRadius * 2f, ringRadius * 2f),
+style = Stroke(width = stroke, cap = StrokeCap.Round)
+)
+}
 // Plus sign
 val t = h * 0.09f
 val cx = w / 2f
