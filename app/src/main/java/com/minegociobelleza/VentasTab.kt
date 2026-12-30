@@ -290,7 +290,7 @@ fun VentasTab(
         } else if (viewMode == 0) {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
+                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace, end = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 groupedByDay.forEach { (dateKey, daySales) ->
@@ -307,11 +307,11 @@ fun VentasTab(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { expandedDay = if (isExpanded) null else dateKey }
-                                        .padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                        .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(formatDayLabel(dateKey), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                         Text(
                                             "${daySales.size} ${if (daySales.size == 1) "venta" else "ventas"}",
@@ -319,11 +319,11 @@ fun VentasTab(
                                         )
                                     }
                                     AmountText(
-                                        cobrado(daySales),
+                                        conMiles(cobrado(daySales)),
                                         fontSize = 13,
                                         maxLines = 1,
                                         textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                        modifier = Modifier.padding(end = 6.dp)
+                                        modifier = Modifier.padding(start = 8.dp, end = 6.dp, top = 2.dp)
                                     )
                                     Icon(
                                         if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
@@ -358,7 +358,7 @@ fun VentasTab(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
+                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace, end = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
@@ -400,17 +400,28 @@ internal fun TarjetaVentaTicket(
     val tinta = Color(0xFF0B2E1E)
 
     val totalTexto = remember(sale) {
-        val v = MoneyHelper.parse(sale.amountUsd) ?: BigDecimal.ZERO
-        montoUsd(v) + " USD"
+        val usd = MoneyHelper.parse(sale.paidUsd) ?: BigDecimal.ZERO
+        val cup = MoneyHelper.parse(sale.paidCup) ?: BigDecimal.ZERO
+        val otro = MoneyHelper.parse(sale.otherAmt) ?: BigDecimal.ZERO
+        val cur = sale.otherCur.trim()
+        val partes = mutableListOf<String>()
+        if (usd.signum() > 0) partes += conMiles(usd.setScale(2, RoundingMode.HALF_UP).toPlainString()) + " USD"
+        if (cup.signum() > 0) partes += conMiles(cup.setScale(2, RoundingMode.HALF_UP).toPlainString()) + " CUP"
+        if (otro.signum() > 0 && cur.isNotEmpty()) partes += conMiles(otro.setScale(2, RoundingMode.HALF_UP).toPlainString()) + " $cur"
+        if (partes.isEmpty()) montoUsd(MoneyHelper.parse(sale.amountUsd) ?: BigDecimal.ZERO) + " USD"
+        else partes.joinToString(" + ")
     }
     val hora = remember(sale.id) {
         SimpleDateFormat("h:mm a", Locale.US).format(Date(sale.id))
     }
     val folio = remember(sale.id) { "#${sale.id.toString().takeLast(4)}" }
     val pagoLinea = remember(sale) {
-        val base = transferencias(sale).ifEmpty { "Efectivo" }
-        if (sale.vueltoCup.isNotBlank() && sale.vueltoCup != "0" && sale.vueltoCup != "0.0" && sale.vueltoCup != "0.00")
-            "$base · Vuelto ${sale.vueltoCup} CUP" else base
+        if (!sale.isPaid) detalleCobro(sale)
+        else {
+            val base = transferencias(sale).ifEmpty { "Efectivo" }
+            if (sale.vueltoCup.isNotBlank() && sale.vueltoCup != "0" && sale.vueltoCup != "0.0" && sale.vueltoCup != "0.00")
+                "$base · Vuelto ${sale.vueltoCup} CUP" else base
+        }
     }
     val lineas = remember(sale.lines) { parseLineas(sale.lines) }
 

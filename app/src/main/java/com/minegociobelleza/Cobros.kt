@@ -54,7 +54,18 @@ fun cobrado(list: List<LocalSale>): String {
 }
 
 fun detalleCobro(sale: LocalSale): String =
-    if (sale.isPaid) cobrado(listOf(sale)) else "Pendiente · ${plain(num(sale.amountUsd))} USD"
+    if (sale.isPaid) cobrado(listOf(sale)) else {
+        val usd = num(sale.paidUsd)
+        val cup = num(sale.paidCup)
+        val otro = num(sale.otherAmt)
+        val cur = sale.otherCur.trim()
+        val partes = mutableListOf<String>()
+        if (usd.signum() > 0) partes += "${plain(usd)} USD"
+        if (cup.signum() > 0) partes += "${plain(cup)} CUP"
+        if (otro.signum() > 0 && cur.isNotEmpty()) partes += "${plain(otro)} $cur"
+        if (partes.isEmpty()) "Pendiente · ${plain(num(sale.amountUsd))} USD"
+        else "Pendiente · ${partes.joinToString(" + ")}"
+    }
 
 /** Total en USD, con la tasa que había al hacer cada venta */
 fun totalUsd(list: List<LocalSale>): BigDecimal =
@@ -125,6 +136,10 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var viaOther by remember { mutableStateOf(borrador?.viaOther ?: existing?.viaOther ?: "") }
     // Fiado: la venta queda como no cobrada y se suma a la deuda del cliente
     var fiado by remember(existing?.id) { mutableStateOf(existing?.let { !it.isPaid } ?: false) }
+    // Pago parcial del cliente cuando la venta queda fiada: se resta del total para saber la deuda real
+    var abonoText by remember(existing?.id) { mutableStateOf("") }
+    // Moneda del pago parcial: USD, CUP u otra
+    var abonoMoneda by remember(existing?.id) { mutableStateOf("USD") }
 
     // El borrador se guarda solo, con una pausa corta para no escribir en cada tecla
     LaunchedEffect(
@@ -245,6 +260,21 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
         val total = usd.add(cup.add(otherCup).divide(rate, 2, RoundingMode.HALF_UP))
         if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
+        val abono = if (fiado) (MoneyHelper.parse(abonoText) ?: BigDecimal.ZERO) else BigDecimal.ZERO
+        // El pago parcial se resta del monto en la moneda elegida
+        var paidUsdVal = usd
+        var paidCupVal = cup
+        var otherAmtVal = other
+        if (fiado && abono.signum() > 0) {
+            when (abonoMoneda) {
+                "CUP" -> paidCupVal = cup.subtract(abono).let { if (it.signum() < 0) BigDecimal.ZERO else it }
+                "USD" -> paidUsdVal = usd.subtract(abono).let { if (it.signum() < 0) BigDecimal.ZERO else it }
+                else -> otherAmtVal = other.subtract(abono).let { if (it.signum() < 0) BigDecimal.ZERO else it }
+            }
+        }
+        // Lo que queda por cobrar en USD equivalente
+        val otherCupVal = if (otra) otherAmtVal.multiply(num(curRate)) else BigDecimal.ZERO
+        val remainingUsd = paidUsdVal.add(paidCupVal.add(otherCupVal).divide(rate, 2, RoundingMode.HALF_UP))
         val same = existing != null && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
             plain(other) == plain(num(oldOther))
         onSave(LocalSale(
@@ -253,13 +283,13 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
             product = product.trim().ifBlank { "Venta" },
             wholesale = wholesale,
             lines = lineasJson,
-            amountUsd = if (same) existing!!.amountUsd else total.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+            amountUsd = if (same) existing!!.amountUsd else remainingUsd.setScale(2, RoundingMode.HALF_UP).toPlainString(),
             dateKey = existing?.dateKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
             isPaid = !fiado,
-            paidUsd = plain(usd),
-            paidCup = plain(cup),
+            paidUsd = plain(paidUsdVal),
+            paidCup = plain(paidCupVal),
             otherCur = if (otra) cur.trim() else "",
-            otherAmt = if (otra) plain(other) else "",
+            otherAmt = if (otra) plain(otherAmtVal) else "",
             viaUsd = if (usd.signum() > 0) viaUsd else "",
             viaCup = if (cup.signum() > 0) viaCup else "",
             viaOther = if (otra) viaOther else ""
@@ -390,6 +420,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                             lineasJson = ""
                             wholesale = false
                             catalogAmountsLocked = false
+                            abonoText = ""
+                            abonoMoneda = "USD"
                         }) { Text("Empezar de cero", fontSize = 12.sp) }
                     }
                 }
@@ -453,6 +485,19 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     onCheckedChange = { fiado = it },
                     faltaNombre = fiado && esClienteGenerico(client)
                 )
+                if (fiado) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("USD", "CUP").plus(if (otra) listOf(cur.trim().ifBlank { "Otra" }) else emptyList()).forEach { c ->
+                            FilterChip(selected = abonoMoneda == c, onClick = { abonoMoneda = c }, label = { Text(c) })
+                        }
+                    }
+                    monto(abonoText, "Pago parcial (cuánto pagó en parte)") { abonoText = it }
+                    Text(
+                        "Si el cliente pagó algo, escríbelo y la deuda será el total menos ese monto. Si lo dejas en blanco, la deuda es el total del monto. La moneda del pago parcial puede ser USD, CUP u otra.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 if (avisoDeFiado != null) AvisoFiado(avisoDeFiado)
                 MayoristaToggle(checked = wholesale, onCheckedChange = { wholesale = it })
                 AmountInput(
