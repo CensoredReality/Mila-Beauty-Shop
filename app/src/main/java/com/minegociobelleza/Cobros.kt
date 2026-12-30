@@ -159,10 +159,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
         )
     }
     val cards = remember {
-        runCatching {
-            val a = org.json.JSONArray(prefs.getString("cards_json", "[]"))
-            (0 until a.length()).map { a.getJSONObject(it).getString("name") }
-        }.getOrDefault(emptyList())
+        tarjetasGuardadas(prefs).map { it.name }
     }
     val usd = if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) num(usdText) else BigDecimal.ZERO
     val cup = if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) num(cupText) else BigDecimal.ZERO
