@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withStyle
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,7 +65,7 @@ internal class Copia(val data: JSONObject, val total: Int, val nuevas: Int)
  */
 internal val CLAVES_PROTEGIDAS = setOf(
 "cards_json", "lock", "lock_timeout", "bloquear_capturas", "privacy", "welcomed",
-CLAVE_RESPALDO_TRASPASO, "copia_auto_dia", "last_backup", "last_prompt", "traspaso_device_id"
+"copia_auto_dia", "last_backup", "last_prompt", "traspaso_device_id"
 )
 
 /** Tamaño máximo de un archivo de copia, para no llenar la memoria del teléfono */
@@ -204,6 +205,8 @@ Copia(data, ventas.size, ventas.count { it.id !in existentes })
 internal suspend fun unirCopia(context: Context, data: JSONObject) = withContext(Dispatchers.IO) {
 val db = AppDatabase.get(context)
 val ventas = ventasDe(data)
+// Todo se une en una sola transacción: o entra completo, o no entra nada
+db.withTransaction {
 val idsV = db.sales().all().map { it.id }.toSet()
 db.sales().insertAll(ventas.filter { it.id !in idsV })
 if (data.has("products")) {
@@ -229,6 +232,7 @@ clientesFromJson(data.getJSONArray("clientes"))
 .filter { it.nombreNorm !in existentes }
 .forEach { dao.save(it) }
 }
+}
 VentasWidget.actualizar(context)
 }
 internal suspend fun importBackup(context: Context, data: JSONObject) = withContext(Dispatchers.IO) {
@@ -243,11 +247,14 @@ val clientes = if (data.has("clientes")) clientesFromJson(data.getJSONArray("cli
 val old = JSONArray(prefs.getString("reminders_json", "[]"))
 for (i in 0 until old.length()) AlarmHelper.cancel(context, old.getJSONObject(i).getLong("id"))
 val db = AppDatabase.get(context)
+// Todas las tablas se reemplazan juntas: si una falla, no se cambia ninguna
+db.withTransaction {
 db.sales().replaceAll(sales)
 products?.let { db.products().replaceAll(it) }
 pedidos?.let { db.pedidos().replaceAll(it) }
 notas?.let { db.notas().replaceAll(it) }
 clientes?.let { db.clientes().replaceAll(it) }
+}
 val editor = prefs.edit().clear()
 protegidas.forEach { (k, v) ->
 when (v) {
