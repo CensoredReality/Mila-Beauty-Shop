@@ -96,7 +96,12 @@ data.put("products", productsToJson(db.products().all()))
 data.put("pedidos", pedidosToJson(db.pedidos().all()))
 data.put("notas", notasToJson(db.notas().all()))
 data.put("clientes", clientesToJson(db.clientes().all()))
-JSONObject().put("app", "MiNegocioBelleza").put("data", data).toString()
+// La huella permite detectar si la copia llegó dañada o incompleta al abrirla
+JSONObject()
+.put("app", "MiNegocioBelleza")
+.put("data", data)
+.put("checksum", sha256Texto(data.toString()))
+.toString()
 }
 
 /** Texto de la copia listo para guardar; cifrado si hay contraseña */
@@ -189,7 +194,13 @@ require(!clave.isNullOrEmpty()) { "Falta la contraseña" }
 JSONObject(descifrarTexto(raw, clave))
 } else raw
 require(json.getString("app") == "MiNegocioBelleza")
-return json.getJSONObject("data")
+val data = json.getJSONObject("data")
+// Las copias nuevas traen huella; las viejas no la traen y se abren igual
+val huella = json.optString("checksum")
+if (huella.isNotEmpty()) {
+require(huella == sha256Texto(data.toString())) { "La copia está dañada" }
+}
+return data
 }
 internal fun ventasDe(data: JSONObject): List<LocalSale> = when {
 data.has("sales") -> salesFromJson(data.getJSONArray("sales"))
@@ -235,19 +246,44 @@ clientesFromJson(data.getJSONArray("clientes"))
 }
 VentasWidget.actualizar(context)
 }
+/** Escribe un valor de preferencias con su tipo real */
+private fun ponerEnEditor(editor: android.content.SharedPreferences.Editor, k: String, v: Any?) {
+when (v) {
+is String -> editor.putString(k, v)
+is Boolean -> editor.putBoolean(k, v)
+is Int -> editor.putInt(k, v)
+is Long -> editor.putLong(k, v)
+is Float -> editor.putFloat(k, v)
+is Set<*> -> @Suppress("UNCHECKED_CAST") editor.putStringSet(k, v as Set<String>)
+}
+}
 internal suspend fun importBackup(context: Context, data: JSONObject) = withContext(Dispatchers.IO) {
 val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-// Se guardan los valores actuales de las claves protegidas para devolverlos después de limpiar
-val protegidas = CLAVES_PROTEGIDAS.mapNotNull { k -> prefs.all[k]?.let { k to it } }
+val db = AppDatabase.get(context)
+// Foto completa de lo actual: sirve para deshacer si algo falla a mitad de camino
+val prefsAntes = prefs.all.toMap()
+val salesAntes = db.sales().all()
+val productsAntes = db.products().all()
+val pedidosAntes = db.pedidos().all()
+val notasAntes = db.notas().all()
+val clientesAntes = db.clientes().all()
 val sales = ventasDe(data)
 val products = if (data.has("products")) productsFromJson(data.getJSONArray("products")) else null
 val pedidos = if (data.has("pedidos")) pedidosFromJson(data.getJSONArray("pedidos")) else null
 val notas = if (data.has("notas")) notasFromJson(data.getJSONArray("notas")) else null
 val clientes = if (data.has("clientes")) clientesFromJson(data.getJSONArray("clientes")) else null
-val old = JSONArray(prefs.getString("reminders_json", "[]"))
-for (i in 0 until old.length()) AlarmHelper.cancel(context, old.getJSONObject(i).getLong("id"))
-val db = AppDatabase.get(context)
-// Todas las tablas se reemplazan juntas: si una falla, no se cambia ninguna
+val viejosRecordatorios = JSONArray(prefs.getString("reminders_json", "[]"))
+// Valores actuales de las claves protegidas: se devuelven después de limpiar
+val protegidas = prefsAntes.filterKeys { it in CLAVES_PROTEGIDAS }
+val editor = prefs.edit().clear()
+protegidas.forEach { (k, v) -> ponerEnEditor(editor, k, v) }
+data.keys().forEach { k ->
+if (k in CLAVES_PROTEGIDAS || k == "sales" || k == "sales_json" || k == "products" || k == "pedidos" || k == "notas" || k == "clientes") return@forEach
+ponerEnEditor(editor, k, data.get(k))
+}
+editor.putBoolean("room_migrated", true)
+try {
+// Las tablas se reemplazan juntas: si una falla, no se cambia ninguna
 db.withTransaction {
 db.sales().replaceAll(sales)
 products?.let { db.products().replaceAll(it) }
@@ -255,26 +291,28 @@ pedidos?.let { db.pedidos().replaceAll(it) }
 notas?.let { db.notas().replaceAll(it) }
 clientes?.let { db.clientes().replaceAll(it) }
 }
-val editor = prefs.edit().clear()
-protegidas.forEach { (k, v) ->
-when (v) {
-is String -> editor.putString(k, v)
-is Boolean -> editor.putBoolean(k, v)
-is Int -> editor.putInt(k, v)
-is Long -> editor.putLong(k, v)
-is Float -> editor.putFloat(k, v)
-}
-}
-data.keys().forEach { k ->
-if (k in CLAVES_PROTEGIDAS || k == "sales" || k == "sales_json" || k == "products" || k == "pedidos" || k == "notas" || k == "clientes") return@forEach
-when (val v = data.get(k)) {
-is String -> editor.putString(k, v)
-is Boolean -> editor.putBoolean(k, v)
-is Int -> editor.putInt(k, v)
-}
-}
-editor.putBoolean("room_migrated", true)
+// Los ajustes se guardan después; si no se pueden guardar, se deshace todo lo anterior
 check(editor.commit())
+} catch (e: Exception) {
+runCatching {
+val atras = prefs.edit().clear()
+prefsAntes.forEach { (k, v) -> ponerEnEditor(atras, k, v) }
+atras.commit()
+}
+runCatching {
+db.withTransaction {
+db.sales().replaceAll(salesAntes)
+db.products().replaceAll(productsAntes)
+db.pedidos().replaceAll(pedidosAntes)
+db.notas().replaceAll(notasAntes)
+db.clientes().replaceAll(clientesAntes)
+}
+}
+throw e
+}
+for (i in 0 until viejosRecordatorios.length()) {
+AlarmHelper.cancel(context, viejosRecordatorios.getJSONObject(i).getLong("id"))
+}
 AlarmHelper.rescheduleAll(context)
 VentasWidget.actualizar(context)
 }
