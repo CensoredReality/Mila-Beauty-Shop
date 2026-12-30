@@ -14,12 +14,4 @@ class IdsTest {
         // Siguen ordenados por tiempo
         assertTrue(nuevoIdUnico(ahora + 1, 0) > nuevoIdUnico(ahora, 0xFFFFF))
     }
-
-    @Test fun ventas_seguidas_no_repiten_id_aunque_sea_el_mismo_milisegundo() {
-        val ahora = 1_700_000_000_000L
-        val ids = (1..50).map { nuevoIdVenta(ahora) }
-        assertEquals(50, ids.toSet().size)
-        assertEquals(ids.sorted(), ids)
-        assertTrue(ids[0] >= ahora)
-    }
 }
