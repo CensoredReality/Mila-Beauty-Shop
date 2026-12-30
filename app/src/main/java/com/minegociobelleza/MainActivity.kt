@@ -233,7 +233,7 @@ prefs.edit().putString("reminders_json", arr.toString()).apply()
 fun saveSales(newList: List<LocalSale>) {
 scope.launch { db.sales().applyChanges(sales, newList); VentasWidget.actualizar(context) }
 }
-fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply(); registrarTasa(prefs, newRate) }
+fun updateRate(newRate: String) { rateText = newRate; prefs.edit().putString("rate", newRate).apply(); registrarTasa(prefs, newRate); VentasWidget.actualizar(context) }
 fun updateRounding(step: Int) { roundingStep = step; prefs.edit().putInt("rounding", step).apply() }
 val drawerState = rememberDrawerState(DrawerValue.Closed)
 val drawerScope = rememberCoroutineScope()
