@@ -18,6 +18,22 @@ class BackupTest {
         assertEquals("Mila", data.getString("biz_name"))
     }
 
+    @Test fun copia_con_huella_se_abre_y_detecta_danos() {
+        val data = datos()
+        val copia = JSONObject()
+            .put("app", "MiNegocioBelleza")
+            .put("data", data)
+            .put("checksum", sha256Texto(data.toString()))
+            .toString()
+        assertEquals("Mila", abrirCopia(copia, null).getString("biz_name"))
+        // Si se cambia un dato de la copia, la huella ya no coincide
+        val danada = copia.replace("Mila", "Otra")
+        assertThrows(Exception::class.java) { abrirCopia(danada, null) }
+        // También se revisa dentro de una copia cifrada
+        val cifrada = cifrarTexto(copia, "clave-segura")
+        assertEquals("Mila", abrirCopia(cifrada, "clave-segura").getString("biz_name"))
+    }
+
     @Test fun archivo_ajeno_no_es_una_copia() {
         assertThrows(Exception::class.java) {
             abrirCopia("""{"app":"OtraApp","data":{}}""", null)
