@@ -373,7 +373,7 @@ aplicando = true
 scope.launch {
 val ok = reemplazarCajaConPaquete(context, v.paquete, SeleccionTraspaso.TODO)
 aplicando = false
-if (ok) mensajeExito = "Listo. Se reemplazó lo elegido por lo que trajo el paquete."
+if (ok) mensajeExito = "Listo. Se reemplazó solo lo que trajo el paquete; lo demás quedó igual."
 else error = "No se pudo reemplazar. Tus datos quedaron como estaban."
 }
 }
@@ -466,6 +466,7 @@ onReemplazar = { confirmarReemplazo = true }
 }
 if (confirmarReemplazo) {
 DialogoConfirmarReemplazo(
+texto = preview?.let { textoConfirmarReemplazo(it.paquete) } ?: "",
 onDismiss = { confirmarReemplazo = false },
 onConfirm = {
 confirmarReemplazo = false
