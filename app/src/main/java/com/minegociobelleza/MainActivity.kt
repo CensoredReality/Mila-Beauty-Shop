@@ -406,17 +406,32 @@ Crossfade(targetState = selectedTab,
 animationSpec = tween(240, easing = FastOutSlowInEasing),
 label = "tabContent"
 ) { tab ->
+val topInset = if (tab == 0) 0.dp else padding.calculateTopPadding()
+if (tab == 1) {
+// Ventas: la zona de la pestaña y el rail lateral comparten una Row.
+// El rail ocupa un ancho fijo y nunca tapa ni comprime las filas.
+Row(
+Modifier
+.fillMaxSize()
+.padding(top = topInset)
+) {
+Box(Modifier.weight(1f).fillMaxHeight()) {
+VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
+}
+Spacer(Modifier.width(56.dp + 4.dp))
+}
+} else {
 Box(
 Modifier
 .fillMaxSize()
-.padding(top = if (tab == 0) 0.dp else padding.calculateTopPadding())
+.padding(top = topInset)
 ) {
 when (tab) {
 0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
-1 -> VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
 2 -> ToolsTab(rate, roundingStep, ::updateRounding)
 3 -> RemindersTab(reminders, ::saveReminders)
 4 -> TarjetasTab()
+}
 }
 }
 }

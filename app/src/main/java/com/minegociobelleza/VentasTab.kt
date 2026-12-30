@@ -220,7 +220,7 @@ fun VentasTab(
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PrimaryActionButton("+ Nueva venta", onNew, Modifier.fillMaxWidth())
         val (btnPedidosSrc, btnPedidosMod) = pressFeedback("pedidos")
@@ -253,6 +253,7 @@ fun VentasTab(
                     FilterChip(
                         selected = filtro == i,
                         onClick = { filtro = i },
+                        shape = RoundedCornerShape(16.dp),
                         label = { Text(f.etiqueta) }
                     )
                 }
@@ -290,7 +291,7 @@ fun VentasTab(
         } else if (viewMode == 0) {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace, end = 60.dp),
+                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 groupedByDay.forEach { (dateKey, daySales) ->
@@ -303,34 +304,13 @@ fun VentasTab(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { expandedDay = if (isExpanded) null else dateKey }
-                                        .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(formatDayLabel(dateKey), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                        Text(
-                                            "${daySales.size} ${if (daySales.size == 1) "venta" else "ventas"}",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp
-                                        )
-                                    }
-                                    AmountText(
-                                        conMiles(cobrado(daySales)),
-                                        fontSize = 13,
-                                        maxLines = 1,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                        modifier = Modifier.wrapContentWidth().padding(start = 8.dp, top = 2.dp)
-                                    )
-                                    Icon(
-                                        if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                        contentDescription = "Ver detalle",
-                                        tint = MaterialTheme.colorScheme.secondary
-                                    )
-                                }
+                                CabeceraDiaVenta(
+                                    fecha = formatDayLabel(dateKey),
+                                    conteo = "${daySales.size} ${if (daySales.size == 1) "venta" else "ventas"}",
+                                    total = conMiles(cobrado(daySales)),
+                                    expandido = isExpanded,
+                                    onClick = { expandedDay = if (isExpanded) null else dateKey }
+                                )
                                 AnimatedVisibility(
                                     visible = isExpanded,
                                     enter = expandVertically(tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)) +
@@ -358,7 +338,7 @@ fun VentasTab(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace, end = 60.dp),
+                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
@@ -377,6 +357,90 @@ fun VentasTab(
                         onDelete = { deleting = sale }
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Cabecera de un día: fecha y conteo a la izquierda, total en tnum con miles y
+ * chevron a la derecha. En ancho estrecho el total baja debajo del título para
+ * que la fecha no se comprima ni se parta por letras.
+ */
+@Composable
+internal fun CabeceraDiaVenta(
+    fecha: String,
+    conteo: String,
+    total: String,
+    expandido: Boolean,
+    onClick: () -> Unit
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        val estrecho = maxWidth < 420.dp
+        val titulo: @Composable (Modifier) -> Unit = { m ->
+            Column(modifier = m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    fecha,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    conteo,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+        val monto: @Composable () -> Unit = {
+            AmountText(
+                total,
+                fontSize = 13,
+                maxLines = if (estrecho) 2 else 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.wrapContentWidth()
+            )
+        }
+        val chevron: @Composable () -> Unit = {
+            Icon(
+                if (expandido) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = "Ver detalle",
+                tint = MaterialTheme.colorScheme.secondary
+            )
+        }
+        if (estrecho) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    titulo(Modifier.weight(1f, fill = true))
+                    chevron()
+                }
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    monto()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                titulo(Modifier.weight(1f, fill = true))
+                monto()
+                chevron()
             }
         }
     }
@@ -564,7 +628,7 @@ internal fun TarjetaVentaTicket(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    pagoLinea,
+                    conMiles(pagoLinea),
                     fontSize = 12.sp,
                     color = c.onSurfaceVariant,
                     maxLines = 1,

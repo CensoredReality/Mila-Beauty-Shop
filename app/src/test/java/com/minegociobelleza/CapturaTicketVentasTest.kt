@@ -96,6 +96,67 @@ class CapturaTicketVentasTest {
     }
 
     @Test
+    fun cabecera_dia_telefono_sin_corte_y_total_abajo() {
+        compose.setContent {
+            VendiTheme(darkTheme = false) {
+                Box(
+                    modifier = Modifier
+                        .width(244.dp)
+                        .background(MaterialTheme.colorScheme.background)
+                ) {
+                    CabeceraDiaVenta(
+                        fecha = "Martes 29/12/2026",
+                        conteo = "12 ventas",
+                        total = "271.32 USD + 239,073.2 CUP",
+                        expandido = false,
+                        onClick = {}
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        guardar("cabecera-dia-ventas-telefono.png")
+
+        val fecha = compose.onNodeWithText("Martes 29/12/2026", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val total = compose.onNodeWithText("271.32 USD + 239,073.2 CUP", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val conteo = compose.onNodeWithText("12 ventas", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("Fecha partida en varias líneas: alto=${fecha.bottom - fecha.top}", (fecha.bottom - fecha.top) < 30.dp)
+        assertTrue("Fecha fuera del ancho: right=${fecha.right}", fecha.right <= 244.dp)
+        assertTrue("Conteo fuera del ancho: right=${conteo.right}", conteo.right <= 244.dp && (conteo.bottom - conteo.top) < 30.dp)
+        assertTrue("Total fuera del ancho: right=${total.right}", total.right <= 244.dp)
+        assertTrue("En teléfono el total debe ir debajo de la fecha", total.top >= fecha.bottom)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w720dp-h1024dp-xhdpi")
+    fun cabecera_dia_ancha_total_en_la_misma_linea() {
+        compose.setContent {
+            VendiTheme(darkTheme = false) {
+                Box(
+                    modifier = Modifier
+                        .width(520.dp)
+                        .background(MaterialTheme.colorScheme.background)
+                ) {
+                    CabeceraDiaVenta(
+                        fecha = "Martes 29/12/2026",
+                        conteo = "12 ventas",
+                        total = "271.32 USD + 239,073.2 CUP",
+                        expandido = false,
+                        onClick = {}
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        guardar("cabecera-dia-ventas-ancha.png")
+
+        val fecha = compose.onNodeWithText("Martes 29/12/2026", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val total = compose.onNodeWithText("271.32 USD + 239,073.2 CUP", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("Fecha partida en varias líneas: alto=${fecha.bottom - fecha.top}", (fecha.bottom - fecha.top) < 30.dp)
+        assertTrue("En ancho grande el total debe ir al lado de la fecha", total.top < fecha.bottom)
+    }
+
+    @Test
     @Config(sdk = [34], qualifiers = "w720dp-h1024dp-xhdpi")
     fun ticket_ancho_tablet_badge_y_total_en_la_misma_linea() {
         compose.setContent {
