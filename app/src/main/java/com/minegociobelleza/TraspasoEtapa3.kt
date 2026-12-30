@@ -84,10 +84,20 @@ internal fun Etapa3Traspaso(
           Text("Catálogo", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextoT)
           val cats = v.categoriasNuevas
           Text(
-            if (v.productosNuevos == 0) "No hay productos nuevos"
-            else "${v.productosNuevos} ${if (v.productosNuevos == 1) "producto nuevo" else "productos nuevos"}" +
-              if (cats.isEmpty()) ""
-              else " · ${cats.size} ${if (cats.size == 1) "categoría nueva" else "categorías nuevas"}",
+            listOfNotNull(
+              when {
+                v.productosNuevos == 0 -> null
+                v.productosNuevos == 1 -> "1 producto nuevo"
+                else -> "${v.productosNuevos} productos nuevos"
+              },
+              when {
+                v.productosActualizados == 0 -> null
+                v.productosActualizados == 1 -> "1 producto actualizado"
+                else -> "${v.productosActualizados} productos actualizados"
+              },
+              if (cats.isEmpty()) null
+              else "${cats.size} ${if (cats.size == 1) "categoría nueva" else "categorías nuevas"}"
+            ).joinToString(" · ").ifEmpty { "Sin cambios en el catálogo" },
             fontSize = 11.sp, color = TextoSecT,
             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
           )
@@ -225,10 +235,12 @@ internal fun Etapa3Traspaso(
     Text(
       "El paquete trae solo lo que el otro teléfono eligió enviar.\n\n" +
         "Unir: en ventas añade las nuevas y actualiza las que ya existen por su identificador; " +
-        "en catálogo suma los productos y categorías que no tienes; en pedidos suma los que faltan. " +
-        "Nada de lo tuyo se borra.\n\n" +
-        "Reemplazar: guarda antes un respaldo, cambia tus datos por lo del paquete y borra el respaldo al terminar. " +
-        "Si algo falla, tus datos quedan como estaban.",
+        "en catálogo agrega los productos y categorías que no tienes y actualiza precios y nombres " +
+        "de los que ya tienes; en pedidos suma los que faltan. Nada de lo tuyo se borra.\n\n" +
+        "Reemplazar: cambia solo lo que trae el paquete; lo que no viene en el paquete queda igual. " +
+        "Antes guarda un respaldo y lo borra al terminar. Si algo falla, tus datos quedan como estaban.\n\n" +
+        "El traspaso no lleva clientes, notas, recordatorios, tarjetas ni ajustes: para pasar todo a un " +
+        "teléfono nuevo usa Copia de seguridad.",
       fontSize = 11.sp, color = TextoSecT, lineHeight = 16.sp
     )
     Spacer(Modifier.height(100.dp))
