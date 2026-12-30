@@ -57,11 +57,37 @@ import java.util.Date
 import java.util.Locale
 internal const val PREFS = "belleza_prefs"
 internal class Copia(val data: JSONObject, val total: Int, val nuevas: Int)
+
+/**
+ * Claves que una copia nunca lleva ni cambia: la seguridad del teléfono y las tarjetas.
+ * Así, restaurar una copia no puede apagar el bloqueo de la app ni borrar las tarjetas.
+ */
+internal val CLAVES_PROTEGIDAS = setOf(
+"cards_json", "lock", "lock_timeout", "bloquear_capturas", "privacy", "welcomed",
+CLAVE_RESPALDO_TRASPASO, "copia_auto_dia", "last_backup", "last_prompt", "traspaso_device_id"
+)
+
+/** Tamaño máximo de un archivo de copia, para no llenar la memoria del teléfono */
+internal const val MAX_BYTES_COPIA = 100_000_000
+
+/** Lee un texto por partes y corta si pasa del máximo */
+internal fun leerTextoConLimite(entrada: java.io.InputStream, max: Int = MAX_BYTES_COPIA): String {
+val salida = java.io.ByteArrayOutputStream()
+val buffer = ByteArray(8192)
+while (true) {
+val n = entrada.read(buffer)
+if (n < 0) break
+require(salida.size() + n <= max) { "Archivo demasiado grande" }
+salida.write(buffer, 0, n)
+}
+return salida.toString(Charsets.UTF_8)
+}
+
 /** Todo el contenido de la copia, sin cifrar */
 private suspend fun jsonDeCopia(context: Context): String = withContext(Dispatchers.IO) {
 val data = JSONObject()
 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.forEach { (k, v) ->
-if (k != "sales_json") data.put(k, v)
+if (k != "sales_json" && k !in CLAVES_PROTEGIDAS) data.put(k, v)
 }
 val db = AppDatabase.get(context)
 data.put("sales", salesToJson(db.sales().all()))
@@ -150,7 +176,7 @@ file
 /** Une una copia automática con los datos actuales: no borra nada */
 internal suspend fun restaurarCopiaAuto(context: Context, archivo: File): Boolean = withContext(Dispatchers.IO) {
 runCatching {
-val texto = archivo.readText(Charsets.UTF_8)
+val texto = archivo.inputStream().use { leerTextoConLimite(it) }
 unirCopia(context, abrirCopia(texto, null))
 true
 }.getOrDefault(false)
@@ -207,6 +233,8 @@ VentasWidget.actualizar(context)
 }
 internal suspend fun importBackup(context: Context, data: JSONObject) = withContext(Dispatchers.IO) {
 val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+// Se guardan los valores actuales de las claves protegidas para devolverlos después de limpiar
+val protegidas = CLAVES_PROTEGIDAS.mapNotNull { k -> prefs.all[k]?.let { k to it } }
 val sales = ventasDe(data)
 val products = if (data.has("products")) productsFromJson(data.getJSONArray("products")) else null
 val pedidos = if (data.has("pedidos")) pedidosFromJson(data.getJSONArray("pedidos")) else null
@@ -221,8 +249,17 @@ pedidos?.let { db.pedidos().replaceAll(it) }
 notas?.let { db.notas().replaceAll(it) }
 clientes?.let { db.clientes().replaceAll(it) }
 val editor = prefs.edit().clear()
+protegidas.forEach { (k, v) ->
+when (v) {
+is String -> editor.putString(k, v)
+is Boolean -> editor.putBoolean(k, v)
+is Int -> editor.putInt(k, v)
+is Long -> editor.putLong(k, v)
+is Float -> editor.putFloat(k, v)
+}
+}
 data.keys().forEach { k ->
-if (k == "sales" || k == "sales_json" || k == "products" || k == "pedidos" || k == "notas" || k == "clientes") return@forEach
+if (k in CLAVES_PROTEGIDAS || k == "sales" || k == "sales_json" || k == "products" || k == "pedidos" || k == "notas" || k == "clientes") return@forEach
 when (val v = data.get(k)) {
 is String -> editor.putString(k, v)
 is Boolean -> editor.putBoolean(k, v)

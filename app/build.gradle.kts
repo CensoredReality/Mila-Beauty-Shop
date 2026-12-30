@@ -36,6 +36,9 @@ android {
 
     buildTypes {
         release {
+            // Firma con la misma clave fija que la de depuración (KEYSTORE_FILE en CI).
+            // Sin KEYSTORE_FILE usa la clave de depuración normal, y el APK igual se instala.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

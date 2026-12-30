@@ -121,7 +121,7 @@ val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocu
 if (uri != null) scope.launch {
 val texto = runCatching {
 withContext(Dispatchers.IO) {
-context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+context.contentResolver.openInputStream(uri)?.use { leerTextoConLimite(it) }
 ?: error("No se pudo abrir el archivo")
 }
 }.getOrNull()
@@ -248,7 +248,7 @@ Text(
 buildAnnotatedString {
 if (late) append("Hace 7 días o más que no guardas una copia.\n\n")
 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Guardar") }
-append(" crea un archivo con todos tus datos. Te recomendamos ponerle una contraseña, porque el archivo incluye los números completos de tus tarjetas.\n\n")
+append(" crea un archivo con tus ventas, catálogo, pedidos, clientes y ajustes. Te recomendamos ponerle una contraseña para que nadie más pueda leerlo. Tus tarjetas no van en la copia: siguen solo en este teléfono.\n\n")
 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Restaurar") }
 append(" te pedirá la contraseña (si la tiene) y después si quieres unir la copia con tus datos o reemplazarlos.")
 },
