@@ -279,7 +279,9 @@ private fun GuiaTraspaso() {
       PasoGuia("4", "Escribe en el teléfono que recibe el código de 6 caracteres que muestra el que envía, o escanea su QR.")
       Text(
         "Solo viaja lo que el teléfono que envía eligió: ventas, catálogo o pedidos. Lo demás no se copia. " +
-          "Si eliges reemplazar, Vendí guarda antes un respaldo. Puedes cancelar en cualquier momento sin perder nada.",
+          "Al unir, el catálogo agrega productos nuevos y actualiza precios y nombres de los que ya tienes. " +
+          "Si eliges reemplazar, solo se cambia lo que trae el paquete y antes se guarda un respaldo. " +
+          "El traspaso no lleva clientes, notas, recordatorios, tarjetas ni ajustes: para pasar todo a un teléfono nuevo usa Copia de seguridad.",
         fontSize = 11.sp,
         lineHeight = 15.sp,
         color = TextoSecT
