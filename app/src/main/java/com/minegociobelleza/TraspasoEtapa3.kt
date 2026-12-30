@@ -27,8 +27,6 @@ import java.util.Locale
 internal fun Etapa3Traspaso(
   v: VistaPreviaTraspaso,
   hoy: String,
-  seleccion: SeleccionTraspaso = SeleccionTraspaso.TODO,
-  onSeleccion: (SeleccionTraspaso) -> Unit = {},
   aplicando: Boolean,
   error: String?,
   onUnir: () -> Unit,
@@ -68,24 +66,14 @@ internal fun Etapa3Traspaso(
         }
       }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text("¿Qué quieres actualizar?", fontSize = 12.sp, color = TextoSecT, fontWeight = FontWeight.SemiBold)
-      Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-      ) {
-        SeleccionTraspaso.values().forEach { s ->
-          CapsulaT(s.etiqueta, seleccion == s, { onSeleccion(s) })
-        }
-      }
-    }
-    if (v.paquete.sales.isNotEmpty() && incluyeVentas(seleccion)) {
+    // El paquete ya trae solo lo que el teléfono emisor eligió enviar
+    if (v.paquete.sales.isNotEmpty()) {
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         MetricaT("${v.nuevas}", "Nuevas", "se añadirán a tu caja", true, Modifier.weight(1f))
         MetricaT("${v.duplicadas}", "Duplicadas", "ya existen en tu caja", false, Modifier.weight(1f))
       }
     }
-    if (v.paquete.products.isNotEmpty() && incluyeCatalogo(seleccion)) {
+    if (v.paquete.products.isNotEmpty()) {
       Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SuperficieT)
           .border(1.dp, BordeT, RoundedCornerShape(18.dp)).padding(14.dp),
@@ -116,7 +104,7 @@ internal fun Etapa3Traspaso(
         )
       }
     }
-    if (v.paquete.pedidos.isNotEmpty() && incluyePedidos(seleccion)) {
+    if (v.paquete.pedidos.isNotEmpty()) {
       Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SuperficieT)
           .border(1.dp, BordeT, RoundedCornerShape(18.dp)).padding(14.dp),
@@ -140,7 +128,7 @@ internal fun Etapa3Traspaso(
       }
     }
     val tasa = v.paquete.rate.trim()
-    if (v.paquete.sales.isNotEmpty() && incluyeVentas(seleccion)) {
+    if (v.paquete.sales.isNotEmpty()) {
       Row(
         modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(AmbarContT)
           .border(1.dp, AmbarT.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
@@ -157,7 +145,7 @@ internal fun Etapa3Traspaso(
         )
       }
     }
-    if (v.dias.isNotEmpty() && incluyeVentas(seleccion)) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (v.dias.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Text("Por día", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextoSecT)
       val diasVisibles = v.dias.take(4)
       diasVisibles.forEachIndexed { i, d ->
@@ -187,7 +175,7 @@ internal fun Etapa3Traspaso(
       }
       if (v.dias.size > 4) Text("+ ${v.dias.size - 4} días más en el paquete", fontSize = 11.sp, color = TextoSecT)
     }
-    if (v.pagos.isNotEmpty() && incluyeVentas(seleccion)) {
+    if (v.pagos.isNotEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Por tarjeta / método", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextoSecT)
         Row(
@@ -235,11 +223,12 @@ internal fun Etapa3Traspaso(
     }
     error?.let { msg -> Text(msg, fontSize = 12.sp, color = ErrorT) }
     Text(
-      "Unir aplica solo lo elegido: en ventas añade las nuevas y actualiza las que ya existen por su identificador; " +
+      "El paquete trae solo lo que el otro teléfono eligió enviar.\n\n" +
+        "Unir: en ventas añade las nuevas y actualiza las que ya existen por su identificador; " +
         "en catálogo suma los productos y categorías que no tienes; en pedidos suma los que faltan. " +
         "Nada de lo tuyo se borra.\n\n" +
-        "Reemplazar guarda antes un respaldo de tus ventas, catálogo y pedidos, y después cambia por lo del paquete " +
-        "solo lo que elegiste. Si algo falla, se restaura el respaldo.",
+        "Reemplazar: guarda antes un respaldo, cambia tus datos por lo del paquete y borra el respaldo al terminar. " +
+        "Si algo falla, tus datos quedan como estaban.",
       fontSize = 11.sp, color = TextoSecT, lineHeight = 16.sp
     )
     Spacer(Modifier.height(100.dp))
