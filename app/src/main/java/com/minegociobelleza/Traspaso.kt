@@ -3,11 +3,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import android.provider.Settings
+import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.security.MessageDigest
@@ -20,8 +22,14 @@ import java.util.zip.GZIPOutputStream
 /** Traspaso rápido sin conexión: paquete de caja, vista previa y fusión. */
 const val PREFS_VENDI = "belleza_prefs"
 const val CLAVE_ULTIMO_CORTE = "ultimo_corte_ts"
-const val CLAVE_RESPALDO_TRASPASO = "traspaso_respaldo_previo"
 const val CLAVE_DISPOSITIVO = "traspaso_device_id"
+/** Clave antigua de preferencias; el respaldo ahora vive en un archivo privado */
+private const val CLAVE_RESPALDO_VIEJA = "traspaso_respaldo_previo"
+private const val ARCHIVO_RESPALDO = "respaldo-previo.json"
+
+/** Archivo privado con el respaldo previo a un reemplazo de caja */
+internal fun archivoRespaldoTraspaso(context: Context): File =
+  File(File(context.filesDir, "traspaso").apply { mkdirs() }, ARCHIVO_RESPALDO)
 private const val APP_PAQUETE = "VendiTraspaso"
 private const val SCHEMA_PAQUETE = 2
 private const val MAX_BYTES_PAQUETE = 50_000_000
@@ -150,15 +158,23 @@ fun categoriasFaltantes(productosFaltantes: List<Product>, actuales: List<Produc
   }
   return resultado
 }
-/** Lee la caja actual y la empaqueta según el alcance */
-suspend fun crearPaqueteTraspaso(context: Context, alcance: AlcanceTraspaso): PaqueteTraspaso =
+/**
+ * Lee la caja actual y la empaqueta según el alcance y lo que el emisor elija enviar.
+ * Lo que no se elige no entra al paquete: el otro teléfono nunca lo recibe.
+ */
+suspend fun crearPaqueteTraspaso(
+  context: Context,
+  alcance: AlcanceTraspaso,
+  seleccion: SeleccionTraspaso = SeleccionTraspaso.TODO
+): PaqueteTraspaso =
   withContext(Dispatchers.IO) {
     val prefs = Demo.prefs(context)
     val hoy = hoyKey()
     val corte = prefs.getLong(CLAVE_ULTIMO_CORTE, 0L)
     val db = AppDatabase.get(context)
-    val todas = db.sales().all()
-    val ventas = ventasParaAlcance(todas, alcance, corte, hoy)
+    val enviarVentas = incluyeVentas(seleccion)
+    val todas = if (enviarVentas) db.sales().all() else emptyList()
+    val ventas = if (enviarVentas) ventasParaAlcance(todas, alcance, corte, hoy) else emptyList()
     val desde = when (alcance) {
       AlcanceTraspaso.TODO -> ""
       AlcanceTraspaso.HOY -> hoy
@@ -169,12 +185,12 @@ suspend fun crearPaqueteTraspaso(context: Context, alcance: AlcanceTraspaso): Pa
       deviceId = dispositivoId(context),
       deviceName = nombreDispositivo(),
       exportedAt = System.currentTimeMillis(),
-      rangeFrom = desde,
-      rangeTo = hoy,
-      rate = prefs.getString("rate", "") ?: "",
+      rangeFrom = if (enviarVentas) desde else "",
+      rangeTo = if (enviarVentas) hoy else "",
+      rate = if (enviarVentas) prefs.getString("rate", "") ?: "" else "",
       sales = ventas,
-      products = db.products().all(),
-      pedidos = db.pedidos().all()
+      products = if (incluyeCatalogo(seleccion)) db.products().all() else emptyList(),
+      pedidos = if (incluyePedidos(seleccion)) db.pedidos().all() else emptyList()
     )
   }
 fun sha256Texto(texto: String): String {
@@ -317,48 +333,52 @@ suspend fun unirPaqueteEnCaja(
   seleccion: SeleccionTraspaso = SeleccionTraspaso.TODO
 ): ResultadoTraspaso = withContext(Dispatchers.IO) {
   val db = AppDatabase.get(context)
-  var ventas = 0
-  var ventasActualizadas = 0
-  if (incluyeVentas(seleccion) && paquete.sales.isNotEmpty()) {
-    val idsActuales = db.sales().all().map { it.id }.toSet()
-    val unicas = paquete.sales.distinctBy { it.id }
-    ventas = unicas.count { it.id !in idsActuales }
-    ventasActualizadas = unicas.size - ventas
-    db.sales().insertAll(paquete.sales)
-  }
-  var productos = 0
-  var categorias = emptyList<String>()
-  if (incluyeCatalogo(seleccion)) {
-    val actuales = db.products().all()
-    val faltan = productosFaltantes(paquete.products, actuales)
-    if (faltan.isNotEmpty()) {
-      db.products().insertAll(faltan)
-      productos = faltan.size
-      categorias = categoriasFaltantes(faltan, actuales)
+  val resultado = db.withTransaction {
+    var ventas = 0
+    var ventasActualizadas = 0
+    if (incluyeVentas(seleccion) && paquete.sales.isNotEmpty()) {
+      val idsActuales = db.sales().all().map { it.id }.toSet()
+      val unicas = paquete.sales.distinctBy { it.id }
+      ventas = unicas.count { it.id !in idsActuales }
+      ventasActualizadas = unicas.size - ventas
+      db.sales().insertAll(paquete.sales)
     }
-  }
-  var pedidos = 0
-  if (incluyePedidos(seleccion)) {
-    val actuales = db.pedidos().all()
-    val faltan = pedidosFaltantes(paquete.pedidos, actuales)
-    if (faltan.isNotEmpty()) {
-      db.pedidos().insertAll(faltan)
-      pedidos = faltan.size
+    var productos = 0
+    var categorias = emptyList<String>()
+    if (incluyeCatalogo(seleccion)) {
+      val actuales = db.products().all()
+      val faltan = productosFaltantes(paquete.products, actuales)
+      if (faltan.isNotEmpty()) {
+        db.products().insertAll(faltan)
+        productos = faltan.size
+        categorias = categoriasFaltantes(faltan, actuales)
+      }
     }
+    var pedidos = 0
+    if (incluyePedidos(seleccion)) {
+      val actuales = db.pedidos().all()
+      val faltan = pedidosFaltantes(paquete.pedidos, actuales)
+      if (faltan.isNotEmpty()) {
+        db.pedidos().insertAll(faltan)
+        pedidos = faltan.size
+      }
+    }
+    ResultadoTraspaso(
+      ventas = ventas,
+      productos = productos,
+      categorias = categorias,
+      pedidos = pedidos,
+      ventasActualizadas = ventasActualizadas
+    )
   }
   VentasWidget.actualizar(context)
-  ResultadoTraspaso(
-    ventas = ventas,
-    productos = productos,
-    categorias = categorias,
-    pedidos = pedidos,
-    ventasActualizadas = ventasActualizadas
-  )
+  resultado
 }
 /**
-* Reemplaza en el teléfono actual lo elegido (ventas, catálogo y/o pedidos) por lo del paquete.
-* Antes guarda un respaldo de todo; si la escritura falla, restaura ese respaldo.
-*/
+ * Reemplaza en el teléfono actual lo elegido (ventas, catálogo y/o pedidos) por lo del paquete.
+ * Antes guarda un respaldo en un archivo privado de la app; el cambio se hace en una sola
+ * transacción (si falla, la base queda como estaba) y el respaldo se borra al terminar bien.
+ */
 suspend fun reemplazarCajaConPaquete(
   context: Context,
   paquete: PaqueteTraspaso,
@@ -375,17 +395,21 @@ suspend fun reemplazarCajaConPaquete(
     .put("products", productsToJson(actualesProductos))
     .put("pedidos", pedidosToJson(actualesPedidos))
     .toString()
-  prefs.edit().putString(CLAVE_RESPALDO_TRASPASO, respaldo).commit()
-  try {
-    if (incluyeVentas(seleccion)) db.sales().replaceAll(paquete.sales)
-    if (incluyeCatalogo(seleccion)) db.products().replaceAll(paquete.products)
-    if (incluyePedidos(seleccion)) db.pedidos().replaceAll(paquete.pedidos)
+  val archivo = archivoRespaldoTraspaso(context)
+  archivo.writeText(respaldo, Charsets.UTF_8)
+  // Limpia la copia vieja que se guardaba en preferencias
+  prefs.edit().remove(CLAVE_RESPALDO_VIEJA).apply()
+  return@withContext try {
+    db.withTransaction {
+      if (incluyeVentas(seleccion)) db.sales().replaceAll(paquete.sales)
+      if (incluyeCatalogo(seleccion)) db.products().replaceAll(paquete.products)
+      if (incluyePedidos(seleccion)) db.pedidos().replaceAll(paquete.pedidos)
+    }
+    runCatching { archivo.delete() }
     VentasWidget.actualizar(context)
     true
   } catch (e: Exception) {
-    if (incluyeVentas(seleccion)) runCatching { db.sales().replaceAll(actuales) }
-    if (incluyeCatalogo(seleccion)) runCatching { db.products().replaceAll(actualesProductos) }
-    if (incluyePedidos(seleccion)) runCatching { db.pedidos().replaceAll(actualesPedidos) }
+    // El respaldo queda guardado por si hace falta revisarlo
     false
   }
 }
