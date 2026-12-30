@@ -14,7 +14,8 @@ android {
         setProperty("archivesBaseName", "Vendi")
         minSdk = 24
         targetSdk = 35
-        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        // Siempre sube: 1000 + número de corrida de GitHub Actions
+        versionCode = 1000 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
         versionName = "1.0.0-fase1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
