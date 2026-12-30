@@ -123,9 +123,8 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
         dismissButton = { TextButton({ help = false }) { Text("Cerrar") } }
     )
 
-    // 56 dp de la barra lateral + 4 dp de margen + 12 dp de aire: nada queda debajo
     Column(
-        modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 72.dp, top = 16.dp),
+        modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         TextButton({ help = true }) { Text("¿No suenan las alarmas?") }
