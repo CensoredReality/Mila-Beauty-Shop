@@ -61,7 +61,8 @@ fun HomeTab(
         ),
         contentPadding = PaddingValues(
             start = 16.dp,
-            end = 16.dp,
+            // 56 dp de la barra lateral + 4 dp de margen + 12 dp de aire: nada queda debajo
+            end = 72.dp,
             top = topSpace,
             // Espacio holgado para que la barra de abajo no tape la última acción
             bottom = bottomSpace + 24.dp
