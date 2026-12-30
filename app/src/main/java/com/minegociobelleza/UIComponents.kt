@@ -601,7 +601,7 @@ fun AmountInput(
         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
         disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
         focusedBorderColor = MaterialTheme.colorScheme.secondary,
-        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        unfocusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant,
         disabledBorderColor = MaterialTheme.colorScheme.outlineVariant,
         focusedLabelColor = MaterialTheme.colorScheme.secondary,
         cursorColor = MaterialTheme.colorScheme.secondary,

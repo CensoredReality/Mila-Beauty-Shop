@@ -15,8 +15,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -166,7 +166,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
                 Text(
                     "Cobrado hoy",
                     fontSize = 12.sp,
-                    color = c.onPrimary.copy(alpha = 0.85f),
+                    color = c.onPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -174,7 +174,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
                 Icon(
                     Icons.Default.AccountBalanceWallet,
                     contentDescription = null,
-                    tint = c.onPrimary.copy(alpha = 0.75f),
+                    tint = c.onPrimary.copy(alpha = 0.9f),
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -190,28 +190,30 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
             Text(
                 micro,
                 fontSize = 12.sp,
-                color = c.onPrimary.copy(alpha = 0.8f),
-                maxLines = 1,
+                color = c.onPrimary.copy(alpha = 0.96f),
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
             )
             Text(
                 lineaDeJornada(hora, cerradaHoy(prefs)),
-                fontSize = 11.sp,
-                color = c.onPrimary.copy(alpha = 0.68f),
-                maxLines = 1,
+                fontSize = 12.sp,
+                color = c.onPrimary.copy(alpha = 0.94f),
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(2.dp))
             if (meta == null) {
                 TextButton(
                     onClick = { editandoMeta = true },
-                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                    modifier = Modifier.heightIn(min = 32.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, c.onPrimary.copy(alpha = 0.7f)),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
                     Text(
                         "Poner la meta del día",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = c.onPrimary
                     )
@@ -224,9 +226,9 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
                                 "Meta cumplida · ${montoUsd(meta.meta)} USD"
                             else
                                 "Meta: ${montoUsd(meta.meta)} · faltan ${montoUsd(meta.falta)} USD",
-                            fontSize = 11.sp,
-                            color = c.onPrimary.copy(alpha = 0.9f),
-                            maxLines = 1,
+                            fontSize = 12.sp,
+                            color = c.onPrimary,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                         )
@@ -333,7 +335,7 @@ fun BloqueCambio(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Tasa actual (toca para editar)",
+                        "Tasa actual",
                         fontSize = 12.sp,
                         color = c.onSurfaceVariant,
                         maxLines = 1,
@@ -373,13 +375,13 @@ fun BloqueCambio(
                 AmountInput(
                     value = quickUsd,
                     onValueChange = { quickUsd = it },
-                    label = "Monto en USD",
+                    label = "USD",
                     modifier = Modifier.weight(1f)
                 )
                 Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1f)) {
                     Text(
                         "Convierte a",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = c.onSurfaceVariant,
                         maxLines = 1
                     )
@@ -403,24 +405,12 @@ fun BloqueCambio(
             val nombre = tempName
             val valor = tempRate
             if (nombre == null || valor == null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                TextButton(
+                    onClick = { showTempDialog = true },
+                    contentPadding = PaddingValues(horizontal = 0.dp),
+                    modifier = Modifier.heightIn(min = 44.dp)
                 ) {
-                    Text(
-                        "Moneda temporal",
-                        fontSize = 12.sp,
-                        color = c.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    TextButton(
-                        onClick = { showTempDialog = true },
-                        contentPadding = PaddingValues(horizontal = 8.dp)
-                    ) {
-                        Text("+ Otra moneda", fontSize = 13.sp, color = c.secondary)
-                    }
+                    Text("+ Otra moneda temporal", fontSize = 13.sp, color = c.secondary)
                 }
             } else {
                 val monto = MoneyHelper.parse(tempAmount) ?: BigDecimal.ZERO
@@ -616,8 +606,8 @@ fun BloqueCambio(
  */
 @Composable
 fun Accesos(onNavigate: (Int) -> Unit) {
-    val oro = Color(0xFFF6C344)
-    val tinta = Color(0xFF0B2E1E)
+    val oro = MarcaOro
+    val tinta = MarcaTinta
     val forma = RoundedCornerShape(16.dp)
     Box(
         modifier = Modifier
@@ -625,7 +615,7 @@ fun Accesos(onNavigate: (Int) -> Unit) {
             .height(52.dp)
             .clip(forma)
             .background(oro)
-            .clickable(onClickLabel = "Abrir nueva venta") { onNavigate(5) }
+            .clickable(role = Role.Button, onClickLabel = "Abrir nueva venta") { onNavigate(5) }
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) {

@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.dp
 // Colores de marca de Vendí
 val MarcaVerde = Color(0xFF145A43)
 val MarcaVerdeOscuro = Color(0xFF1E7B60)
+/** Dorado del botón de nueva venta y su texto oscuro */
+val MarcaOro = Color(0xFFF6C344)
+val MarcaTinta = Color(0xFF0B2E1E)
 
 /** Duraciones y curva comunes de toda la app: un solo lugar para ajustar el ritmo */
 object VendiMotion {

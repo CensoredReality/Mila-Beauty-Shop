@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -126,20 +127,24 @@ fun ChipRedondeo(
         border = BorderStroke(1.dp, c.outlineVariant)
     ) {
         Row(
-            modifier = Modifier.clickable { onAplicar(sugerencia.entregar.setScale(0).toPlainString()) }
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier
+                .clickable(role = Role.Button, onClickLabel = "Redondear el monto") {
+                    onAplicar(sugerencia.entregar.setScale(0).toPlainString())
+                }
+                .padding(horizontal = 14.dp)
+                .heightIn(min = 44.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
                 sugerencia.texto,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = c.onSurfaceVariant,
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
             )
-            Text("Usar", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = c.secondary)
+            Text("Usar", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.secondary)
         }
     }
 }

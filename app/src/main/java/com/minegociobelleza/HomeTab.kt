@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -184,7 +185,7 @@ private fun TarjetaPeriodos(
     onMes: () -> Unit
 ) {
     VendiCard(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-        FilaPeriodo("Semana (7 días)", semana, onSemana)
+        FilaPeriodo("Semana", semana, onSemana)
         HorizontalDivider(
             Modifier.padding(horizontal = 16.dp),
             color = MaterialTheme.colorScheme.outlineVariant
@@ -205,7 +206,7 @@ private fun FilaPeriodo(titulo: String, lista: List<LocalSale>, onClick: () -> U
         modifier = Modifier
             .fillMaxWidth()
             .clip(forma)
-            .clickable(onClick = onClick)
+            .clickable(onClickLabel = "Ver detalle de $titulo", role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
@@ -215,7 +216,7 @@ private fun FilaPeriodo(titulo: String, lista: List<LocalSale>, onClick: () -> U
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = c.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
@@ -239,7 +240,7 @@ private fun FilaPeriodo(titulo: String, lista: List<LocalSale>, onClick: () -> U
         }
         Text(
             "$ventas ${if (ventas == 1) "venta" else "ventas"} · $detalle",
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             color = c.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
