@@ -58,6 +58,13 @@ fun incluyeCatalogo(s: SeleccionTraspaso): Boolean =
   s == SeleccionTraspaso.TODO || s == SeleccionTraspaso.CATALOGO
 fun incluyePedidos(s: SeleccionTraspaso): Boolean =
   s == SeleccionTraspaso.TODO || s == SeleccionTraspaso.PEDIDOS
+/** Al reemplazar solo se cambia una parte si el paquete realmente la trae; si viene vacía, no se borra nada */
+fun seReemplazanVentas(s: SeleccionTraspaso, p: PaqueteTraspaso): Boolean =
+  incluyeVentas(s) && p.sales.isNotEmpty()
+fun seReemplazaCatalogo(s: SeleccionTraspaso, p: PaqueteTraspaso): Boolean =
+  incluyeCatalogo(s) && p.products.isNotEmpty()
+fun seReemplazanPedidos(s: SeleccionTraspaso, p: PaqueteTraspaso): Boolean =
+  incluyePedidos(s) && p.pedidos.isNotEmpty()
 /** Caja empaquetada para viajar de un teléfono a otro */
 data class PaqueteTraspaso(
   val deviceId: String,
@@ -89,6 +96,7 @@ data class VistaPreviaTraspaso(
   val totalUsd: BigDecimal,
   val productosNuevos: Int = 0,
   val productosExistentes: Int = 0,
+  val productosActualizados: Int = 0,
   val categoriasNuevas: List<String> = emptyList(),
   val pedidosNuevos: Int = 0,
   val pedidosExistentes: Int = 0
@@ -99,9 +107,12 @@ data class ResultadoTraspaso(
   val productos: Int = 0,
   val categorias: List<String> = emptyList(),
   val pedidos: Int = 0,
-  val ventasActualizadas: Int = 0
+  val ventasActualizadas: Int = 0,
+  val productosActualizados: Int = 0
 ) {
-  val vacio: Boolean get() = ventas == 0 && ventasActualizadas == 0 && productos == 0 && pedidos == 0
+  val vacio: Boolean
+    get() = ventas == 0 && ventasActualizadas == 0 && productos == 0 &&
+      productosActualizados == 0 && pedidos == 0
 }
 fun hoyKey(fecha: Date = Date()): String =
   SimpleDateFormat("yyyy-MM-dd", Locale.US).format(fecha)
@@ -141,6 +152,34 @@ fun productosFaltantes(products: List<Product>, actuales: List<Product>): List<P
 }
 private fun claveProducto(p: Product): String =
   p.category.trim().lowercase(Locale.ROOT) + "|" + p.name.trim().lowercase(Locale.ROOT)
+
+/** Cambios que produce unir catálogo: productos nuevos y productos que ya existen con datos distintos */
+data class CambiosCatalogo(
+  val insertar: List<Product>,
+  val actualizar: List<Product>
+)
+/**
+ * Compara el catálogo que llega con el del teléfono. Un producto se reconoce por su id o por
+ * categoría + nombre. Si ya existe y cambió el precio, el nombre o la categoría, se actualiza
+ * conservando su id; si no existe, se agrega.
+ */
+fun cambiosCatalogo(products: List<Product>, actuales: List<Product>): CambiosCatalogo {
+  val porId = actuales.associateBy { it.id }
+  val porClave = actuales.associateBy { claveProducto(it) }
+  val insertar = mutableListOf<Product>()
+  val actualizar = mutableListOf<Product>()
+  val entrantes = products.distinctBy { claveProducto(it) }.distinctBy { it.id }
+  entrantes.forEach { p ->
+    val actual = porId[p.id] ?: porClave[claveProducto(p)]
+    if (actual == null) {
+      insertar.add(p)
+    } else {
+      val conIdActual = p.copy(id = actual.id)
+      if (conIdActual != actual) actualizar.add(conIdActual)
+    }
+  }
+  return CambiosCatalogo(insertar, actualizar)
+}
 /** Pedidos que el receptor no tiene, por su identificador */
 fun pedidosFaltantes(pedidos: List<Pedido>, actuales: List<Pedido>): List<Pedido> {
   val ids = actuales.map { it.id }.toSet()
@@ -308,6 +347,7 @@ fun calcularVistaPrevia(
     .sortedWith(compareByDescending<ResumenPago> { it.cantidad }.thenBy { it.etiqueta })
   val totalUsd = dias.fold(BigDecimal.ZERO) { acc, d -> acc.add(d.totalUsd) }
   val productos = productosFaltantes(paquete.products, productosExistentes)
+  val cambios = cambiosCatalogo(paquete.products, productosExistentes)
   val pedidos = pedidosFaltantes(paquete.pedidos, pedidosExistentes)
   return VistaPreviaTraspaso(
     paquete = paquete,
@@ -318,6 +358,7 @@ fun calcularVistaPrevia(
     totalUsd = totalUsd,
     productosNuevos = productos.size,
     productosExistentes = paquete.products.size - productos.size,
+    productosActualizados = cambios.actualizar.size,
     categoriasNuevas = categoriasFaltantes(productos, productosExistentes),
     pedidosNuevos = pedidos.size,
     pedidosExistentes = paquete.pedidos.size - pedidos.size
@@ -325,7 +366,8 @@ fun calcularVistaPrevia(
 }
 /**
 * Une el paquete con el teléfono actual: upsert de ventas por id,
-* catálogo solo lo que falta (con sus categorías) y pedidos solo lo que falta.
+* catálogo (agrega lo que falta y actualiza precios y nombres de lo que ya existe)
+* y pedidos solo lo que falta.
 */
 suspend fun unirPaqueteEnCaja(
   context: Context,
@@ -344,6 +386,7 @@ suspend fun unirPaqueteEnCaja(
       db.sales().insertAll(paquete.sales)
     }
     var productos = 0
+    var productosActualizados = 0
     var categorias = emptyList<String>()
     if (incluyeCatalogo(seleccion)) {
       val actuales = db.products().all()
@@ -352,6 +395,11 @@ suspend fun unirPaqueteEnCaja(
         db.products().insertAll(faltan)
         productos = faltan.size
         categorias = categoriasFaltantes(faltan, actuales)
+      }
+      val cambios = cambiosCatalogo(paquete.products, actuales)
+      if (cambios.actualizar.isNotEmpty()) {
+        db.products().insertAll(cambios.actualizar)
+        productosActualizados = cambios.actualizar.size
       }
     }
     var pedidos = 0
@@ -368,16 +416,18 @@ suspend fun unirPaqueteEnCaja(
       productos = productos,
       categorias = categorias,
       pedidos = pedidos,
-      ventasActualizadas = ventasActualizadas
+      ventasActualizadas = ventasActualizadas,
+      productosActualizados = productosActualizados
     )
   }
   VentasWidget.actualizar(context)
   resultado
 }
 /**
- * Reemplaza en el teléfono actual lo elegido (ventas, catálogo y/o pedidos) por lo del paquete.
- * Antes guarda un respaldo en un archivo privado de la app; el cambio se hace en una sola
- * transacción (si falla, la base queda como estaba) y el respaldo se borra al terminar bien.
+ * Reemplaza en el teléfono actual solo lo que el paquete trae (ventas, catálogo y/o pedidos).
+ * Un paquete parcial nunca borra las partes que no trae. Antes guarda un respaldo en un archivo
+ * privado de la app; el cambio se hace en una sola transacción (si falla, la base queda como
+ * estaba) y el respaldo se borra al terminar bien.
  */
 suspend fun reemplazarCajaConPaquete(
   context: Context,
@@ -401,9 +451,9 @@ suspend fun reemplazarCajaConPaquete(
   prefs.edit().remove(CLAVE_RESPALDO_VIEJA).apply()
   return@withContext try {
     db.withTransaction {
-      if (incluyeVentas(seleccion)) db.sales().replaceAll(paquete.sales)
-      if (incluyeCatalogo(seleccion)) db.products().replaceAll(paquete.products)
-      if (incluyePedidos(seleccion)) db.pedidos().replaceAll(paquete.pedidos)
+      if (seReemplazanVentas(seleccion, paquete)) db.sales().replaceAll(paquete.sales)
+      if (seReemplazaCatalogo(seleccion, paquete)) db.products().replaceAll(paquete.products)
+      if (seReemplazanPedidos(seleccion, paquete)) db.pedidos().replaceAll(paquete.pedidos)
     }
     runCatching { archivo.delete() }
     VentasWidget.actualizar(context)
