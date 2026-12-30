@@ -1,0 +1,108 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 9,
+    "identityHash": "365c7c8ea2e4fa748f3de3099c2f7bd6",
+    "entities": [
+      {
+        "tableName": "sales",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `client` TEXT NOT NULL, `product` TEXT NOT NULL, `amountUsd` TEXT NOT NULL, `dateKey` TEXT NOT NULL, `isPaid` INTEGER NOT NULL, `paidUsd` TEXT NOT NULL, `paidCup` TEXT NOT NULL, `otherCur` TEXT NOT NULL, `otherAmt` TEXT NOT NULL, `viaUsd` TEXT NOT NULL, `viaCup` TEXT NOT NULL, `viaOther` TEXT NOT NULL, `vueltoCup` TEXT NOT NULL, `wholesale` INTEGER NOT NULL DEFAULT 0, `lines` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`id`))",
+        "fields": [
+          { "fieldPath": "id", "columnName": "id", "affinity": "INTEGER", "notNull": true },
+          { "fieldPath": "client", "columnName": "client", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "product", "columnName": "product", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "amountUsd", "columnName": "amountUsd", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "dateKey", "columnName": "dateKey", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "isPaid", "columnName": "isPaid", "affinity": "INTEGER", "notNull": true },
+          { "fieldPath": "paidUsd", "columnName": "paidUsd", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "paidCup", "columnName": "paidCup", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "otherCur", "columnName": "otherCur", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "otherAmt", "columnName": "otherAmt", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "viaUsd", "columnName": "viaUsd", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "viaCup", "columnName": "viaCup", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "viaOther", "columnName": "viaOther", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "vueltoCup", "columnName": "vueltoCup", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "wholesale", "columnName": "wholesale", "affinity": "INTEGER", "notNull": true, "defaultValue": "0" },
+          { "fieldPath": "lines", "columnName": "lines", "affinity": "TEXT", "notNull": true, "defaultValue": "''" }
+        ],
+        "primaryKey": { "autoGenerate": false, "columnNames": ["id"] },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "products",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `category` TEXT NOT NULL, `name` TEXT NOT NULL, `priceUsd` TEXT NOT NULL, `priceCup` TEXT NOT NULL, `subcategory` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`id`))",
+        "fields": [
+          { "fieldPath": "id", "columnName": "id", "affinity": "INTEGER", "notNull": true },
+          { "fieldPath": "category", "columnName": "category", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "name", "columnName": "name", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "priceUsd", "columnName": "priceUsd", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "priceCup", "columnName": "priceCup", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "subcategory", "columnName": "subcategory", "affinity": "TEXT", "notNull": true, "defaultValue": "''" }
+        ],
+        "primaryKey": { "autoGenerate": false, "columnNames": ["id"] },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "pedidos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `client` TEXT NOT NULL, `product` TEXT NOT NULL, `usd` TEXT NOT NULL, `cup` TEXT NOT NULL, `wholesale` INTEGER NOT NULL, `createdKey` TEXT NOT NULL, `lines` TEXT NOT NULL DEFAULT '', `note` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`id`))",
+        "fields": [
+          { "fieldPath": "id", "columnName": "id", "affinity": "INTEGER", "notNull": true },
+          { "fieldPath": "client", "columnName": "client", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "product", "columnName": "product", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "usd", "columnName": "usd", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "cup", "columnName": "cup", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "wholesale", "columnName": "wholesale", "affinity": "INTEGER", "notNull": true },
+          { "fieldPath": "createdKey", "columnName": "createdKey", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "lines", "columnName": "lines", "affinity": "TEXT", "notNull": true, "defaultValue": "''" },
+          { "fieldPath": "note", "columnName": "note", "affinity": "TEXT", "notNull": true, "defaultValue": "''" }
+        ],
+        "primaryKey": { "autoGenerate": false, "columnNames": ["id"] },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "notas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `title` TEXT NOT NULL, `body` TEXT NOT NULL, `pinned` INTEGER NOT NULL, `updated` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          { "fieldPath": "id", "columnName": "id", "affinity": "INTEGER", "notNull": true },
+          { "fieldPath": "title", "columnName": "title", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "body", "columnName": "body", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "pinned", "columnName": "pinned", "affinity": "INTEGER", "notNull": true },
+          { "fieldPath": "updated", "columnName": "updated", "affinity": "INTEGER", "notNull": true }
+        ],
+        "primaryKey": { "autoGenerate": false, "columnNames": ["id"] },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "clientes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `nombre` TEXT NOT NULL, `nombreNorm` TEXT NOT NULL, `limiteUsd` TEXT NOT NULL DEFAULT '', `ultimoUso` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          { "fieldPath": "id", "columnName": "id", "affinity": "INTEGER", "notNull": true },
+          { "fieldPath": "nombre", "columnName": "nombre", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "nombreNorm", "columnName": "nombreNorm", "affinity": "TEXT", "notNull": true },
+          { "fieldPath": "limiteUsd", "columnName": "limiteUsd", "affinity": "TEXT", "notNull": true, "defaultValue": "''" },
+          { "fieldPath": "ultimoUso", "columnName": "ultimoUso", "affinity": "INTEGER", "notNull": true }
+        ],
+        "primaryKey": { "autoGenerate": false, "columnNames": ["id"] },
+        "indices": [
+          {
+            "name": "index_clientes_nombreNorm",
+            "unique": true,
+            "columnNames": ["nombreNorm"],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_clientes_nombreNorm` ON `${TABLE_NAME}` (`nombreNorm`)"
+          }
+        ],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '365c7c8ea2e4fa748f3de3099c2f7bd6')"
+    ]
+  }
+}
