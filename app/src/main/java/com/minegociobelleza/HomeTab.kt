@@ -31,7 +31,6 @@ fun HomeTab(
     onUpdateRate: (String) -> Unit,
     onNavigate: (Int) -> Unit
 ) {
-    val bottomSpace = vendiBottomSpace()
     val topSpace = vendiTopSpace()
     var showWeeklyDialog by remember { mutableStateOf(false) }
     var showMonthlyDialog by remember { mutableStateOf(false) }
@@ -64,9 +63,9 @@ fun HomeTab(
             start = 16.dp,
             end = 16.dp,
             top = topSpace,
-            // Simetría: misma distancia del escrito "Creado por J.A.P.M" a la tarjeta
-            // de arriba (12 dp del ritmo + 4 + 4 dp) que al extremo inferior del scroll
-            bottom = bottomSpace + 20.dp
+            // Simetría: el pie "Creado por J.A.P.M" queda a la misma distancia (20 dp)
+            // de la tarjeta de arriba y del extremo inferior del scroll
+            bottom = 20.dp
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
