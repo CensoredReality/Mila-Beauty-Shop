@@ -181,6 +181,8 @@ fun AjustesDialog(onClose: () -> Unit) {
             else -> {
                 vozFondo = true
                 VozFondo.fijarActivo(context, true)
+                // Se arranca ahora, con la app visible; queda listo y escucha al salir
+                VozFondo.asegurarServicio(context)
                 Toast.makeText(context, "Vendí escuchará «Vendí» al salir de la app", Toast.LENGTH_LONG).show()
             }
         }

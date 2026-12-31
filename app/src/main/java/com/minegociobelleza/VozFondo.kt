@@ -8,12 +8,15 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -22,9 +25,10 @@ import kotlinx.coroutines.launch
 /**
  * Escucha «Vendí» cuando la app está en segundo plano.
  *
- * Es opcional y se apaga solo cuando la app vuelve al frente: así nunca hay dos
- * micrófonos abiertos a la vez. La orden se entrega al abrir la app mediante un
- * aviso tocable; en los teléfonos que lo permiten, también la abre directamente.
+ * Android 14 o más nuevo no deja abrir un servicio de micrófono desde el fondo.
+ * Por eso el servicio se arranca siempre con la app visible y queda en espera;
+ * al salir de la app se reanuda la escucha y al volver se pausa. Así nunca hay
+ * dos micrófonos abiertos y no hay cierres inesperados.
  */
 object VozFondo {
     const val CLAVE_ACTIVO = "voz_fondo"
@@ -42,17 +46,45 @@ object VozFondo {
     fun puede(ctx: Context): Boolean =
         VozModelo.soportado() && VozModelo.listo(ctx) && permisoMicrofono(ctx)
 
-    /** Arranca el servicio solo si el usuario lo pidió y todo está listo */
-    fun iniciarSiActivo(ctx: Context) {
+    /** Arranca el servicio con la app visible. Queda en espera, sin abrir el micrófono */
+    fun asegurarServicio(ctx: Context) {
         if (Demo.activo) return
         if (!activo(ctx) || !puede(ctx)) return
         runCatching {
-            ContextCompat.startForegroundService(ctx.applicationContext, Intent(ctx.applicationContext, VozFondoServicio::class.java))
+            ContextCompat.startForegroundService(
+                ctx.applicationContext,
+                Intent(ctx.applicationContext, VozFondoServicio::class.java)
+            )
+        }
+    }
+
+    /** La app salió a segundo plano: empieza a escuchar si el servicio ya está activo */
+    fun reanudarSiActivo(ctx: Context) {
+        if (Demo.activo) return
+        if (!activo(ctx) || !puede(ctx)) return
+        runCatching {
+            ctx.applicationContext.startService(
+                Intent(ctx.applicationContext, VozFondoServicio::class.java)
+                    .setAction(VozFondoServicio.ACCION_REANUDAR)
+            )
+        }
+    }
+
+    /** La app volvió al frente: pausa el micrófono y deja el servicio listo */
+    fun pausar(ctx: Context) {
+        if (!activo(ctx) || !puede(ctx)) return
+        runCatching {
+            ctx.applicationContext.startService(
+                Intent(ctx.applicationContext, VozFondoServicio::class.java)
+                    .setAction(VozFondoServicio.ACCION_PAUSAR)
+            )
         }
     }
 
     fun detener(ctx: Context) {
-        runCatching { ctx.applicationContext.stopService(Intent(ctx.applicationContext, VozFondoServicio::class.java)) }
+        runCatching {
+            ctx.applicationContext.stopService(Intent(ctx.applicationContext, VozFondoServicio::class.java))
+        }
     }
 
     /** Detiene el servicio y borra la preferencia (borrar modelo o apagar del todo) */
@@ -65,6 +97,10 @@ object VozFondo {
 class VozFondoServicio : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var motor: VozMotor? = null
+    private var trabajo: Job? = null
+    private var temporizador: Job? = null
+    private var escuchando = false
+    private var iniciado = false
 
     override fun onCreate() {
         super.onCreate()
@@ -72,18 +108,46 @@ class VozFondoServicio : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val accion = intent?.action
         // «Apagar» desde el aviso: no vuelve a escuchar hasta que el usuario lo encienda
-        if (intent?.action == ACCION_APAGAR) {
+        if (accion == ACCION_APAGAR) {
             VozFondo.fijarActivo(applicationContext, false)
+            pausarEscucha()
             stopSelf()
             return START_NOT_STICKY
         }
-        runCatching { startForeground(ID_ESCUCHA, avisoEscucha()) }
-        if (motor != null) return START_NOT_STICKY
-        if (!VozFondo.puede(this)) {
-            stopSelf()
-            return START_NOT_STICKY
+        // El primer arranque siempre ocurre con la app visible. Android exige
+        // llamar a startForeground en los primeros segundos y con el tipo declarado.
+        if (!iniciado) {
+            val ok = runCatching {
+                ServiceCompat.startForeground(
+                    this,
+                    ID_ESCUCHA,
+                    aviso(escuchando = false),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+            }.isSuccess
+            if (!ok) {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            iniciado = true
         }
+        when (accion) {
+            ACCION_REANUDAR -> {
+                if (VozFondo.activo(this) && VozFondo.puede(this)) empezarEscucha()
+                else stopSelf()
+            }
+            ACCION_PAUSAR -> pausarEscucha()
+            else -> pausarEscucha() // arranque normal: queda listo, sin abrir el micrófono
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun empezarEscucha() {
+        if (escuchando) return
+        escuchando = true
+        actualizarAviso()
         val m = VozMotor(applicationContext, continuo = true)
         motor = m
         m.onPalabra = { texto ->
@@ -104,19 +168,34 @@ class VozFondoServicio : Service() {
             }
         }
         m.onError = { stopSelf() }
-        scope.launch { m.ejecutar() }
+        trabajo = scope.launch { m.ejecutar() }
         // Ahorro de batería: si nadie llama a Vendí en 15 minutos, deja de escuchar
-        scope.launch {
+        temporizador?.cancel()
+        temporizador = scope.launch {
             delay(IDLE_MS)
             stopSelf()
         }
-        return START_NOT_STICKY
+    }
+
+    private fun pausarEscucha() {
+        temporizador?.cancel()
+        temporizador = null
+        motor?.detener = true
+        motor = null
+        trabajo = null
+        if (escuchando) {
+            escuchando = false
+            actualizarAviso()
+        }
     }
 
     override fun onDestroy() {
         motor?.detener = true
         motor = null
+        trabajo = null
+        temporizador = null
         scope.cancel()
+        iniciado = false
         super.onDestroy()
     }
 
@@ -146,7 +225,16 @@ class VozFondoServicio : Service() {
         }
     }
 
-    private fun avisoEscucha(): Notification {
+    /** Actualiza el aviso sin volver a pedir el primer plano */
+    private fun actualizarAviso() {
+        if (!iniciado) return
+        runCatching {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(ID_ESCUCHA, aviso(escuchando))
+        }
+    }
+
+    private fun aviso(escuchando: Boolean): Notification {
         val pi = PendingIntent.getActivity(
             this, 4110, AccesoRapido.intentVoz(applicationContext),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -158,8 +246,11 @@ class VozFondoServicio : Service() {
         )
         return NotificationCompat.Builder(this, CANAL_ESCUCHA)
             .setSmallIcon(R.drawable.ic_mosaico)
-            .setContentTitle("Vendí escucha")
-            .setContentText("Di «Vendí» para dictar una venta. Se apaga solo en 15 minutos.")
+            .setContentTitle(if (escuchando) "Vendí escucha" else "Vendí voz lista")
+            .setContentText(
+                if (escuchando) "Di «Vendí» para dictar una venta. Se apaga solo en 15 minutos."
+                else "Se activa cuando sales de la app."
+            )
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
@@ -188,11 +279,13 @@ class VozFondoServicio : Service() {
     }
 
     companion object {
+        const val ACCION_REANUDAR = "reanudar"
+        const val ACCION_PAUSAR = "pausar"
+        private const val ACCION_APAGAR = "apagar"
         private const val CANAL_ESCUCHA = "vendi_voz_fondo"
         private const val CANAL_ORDEN = "vendi_voz_orden"
         private const val ID_ESCUCHA = 4111
         private const val ID_ORDEN = 4112
-        private const val ACCION_APAGAR = "apagar"
         private const val IDLE_MS = 15L * 60L * 1000L
     }
 }

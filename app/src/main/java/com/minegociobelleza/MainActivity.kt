@@ -172,15 +172,17 @@ dismissButton = { TextButton(onClick = { descartarErrorPrevio(this@MainActivity)
         }
     }
 
-    // Al salir la app puede escuchar «Vendí» en segundo plano; al volver se apaga
+    // El servicio de voz se arranca siempre con la app visible (Android 14+ lo exige).
+    // Al volver al frente se pausa el micrófono; al salir se reanuda la escucha.
     override fun onResume() {
         super.onResume()
-        VozFondo.detener(this)
+        VozFondo.asegurarServicio(this)
+        VozFondo.pausar(this)
     }
 
     override fun onPause() {
         super.onPause()
-        VozFondo.iniciarSiActivo(this)
+        VozFondo.reanudarSiActivo(this)
     }
 
     companion object {
