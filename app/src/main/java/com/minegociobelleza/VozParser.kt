@@ -135,6 +135,12 @@ internal object VozParser {
                 t[i].norm == "para" || t[i].norm == "cliente" -> i + 1
                 i + 1 < n && t[i].norm in FIADO && t[i + 1].norm == "a" -> i + 2
                 i + 2 < n && t[i].norm == "a" && t[i + 1].norm == "nombre" && t[i + 2].norm == "de" -> i + 3
+                // «un perfume a Ana por 300 pesos», «de 300 pesos a Ana»
+                i + 1 < n && t[i].norm == "a" &&
+                    t[i + 1].norm !in TOPES_CLIENTE && t[i + 1].norm !in PALABRAS_MONEDA &&
+                    t[i + 1].norm !in PAGOS && t[i + 1].norm !in ARTICULOS &&
+                    t[i + 1].norm !in CONECTORES && t[i + 1].norm !in VERBOS_VENTA &&
+                    leerNumero(t, i + 1).first == null -> i + 1
                 else -> -1
             }
             if (nombreIni < 0) continue

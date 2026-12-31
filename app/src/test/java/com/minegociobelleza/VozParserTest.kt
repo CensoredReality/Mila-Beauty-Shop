@@ -155,4 +155,21 @@ class VozParserTest {
         assertEquals("Ana", v.cliente)
         assertNull(v.monto)
     }
+
+    @Test
+    fun clienteConAEntreProductoYPrecio() {
+        val v = VozParser.interpretar("Vendí un perfume a Ana por 300 pesos")
+        assertEquals("Perfume", v.producto)
+        assertEquals("Ana", v.cliente)
+        assertEquals("300", v.monto)
+        assertEquals("CUP", v.moneda)
+    }
+
+    @Test
+    fun clienteDespuesDelPrecio() {
+        val v = VozParser.interpretar("Vendí un perfume de 300 pesos a Ana")
+        assertEquals("Perfume", v.producto)
+        assertEquals("Ana", v.cliente)
+        assertEquals("300", v.monto)
+    }
 }

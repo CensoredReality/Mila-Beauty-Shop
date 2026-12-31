@@ -29,7 +29,8 @@ fun HomeTab(
     roundingStep: Int,
     sales: List<LocalSale>,
     onUpdateRate: (String) -> Unit,
-    onNavigate: (Int) -> Unit
+    onNavigate: (Int) -> Unit,
+    onVoz: () -> Unit = {}
 ) {
     val topSpace = vendiTopSpace()
     var showWeeklyDialog by remember { mutableStateOf(false) }
@@ -69,7 +70,7 @@ fun HomeTab(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(key = "cabecera") { Cabecera(ventasHoy) }
+        item(key = "cabecera") { Cabecera(ventasHoy, onVoz) }
 
         // Corazón de Inicio: el CTA va primero, en el eje central y a un toque
         item(key = "cta") { Accesos(onNavigate) }

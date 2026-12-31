@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -85,7 +84,6 @@ fun NuevaVenta(
     rate: BigDecimal,
     onDismiss: () -> Unit,
     existing: LocalSale? = null,
-    iniciarVoz: Boolean = false,
     vozInicial: String? = null,
     onSave: (LocalSale) -> Unit
 ) {
@@ -110,7 +108,6 @@ fun NuevaVenta(
     var catalogOpen by remember { mutableStateOf(false) }
     var borradorRestaurado by remember { mutableStateOf(borrador != null) }
     var showQr by remember { mutableStateOf(false) }
-    var vozAbierta by remember { mutableStateOf(iniciarVoz) }
     var vozCambios by remember { mutableStateOf<List<String>>(emptyList()) }
     var vozResaltado by remember { mutableStateOf<Set<String>>(emptySet()) }
     var vozAplicada by remember { mutableStateOf(false) }
@@ -367,12 +364,11 @@ fun NuevaVenta(
         VozStats.aplicada(ctx0)
     }
 
-    // Orden de voz que llega desde el aviso o el servicio en segundo plano
+    // Orden de voz que llega desde la hoja de Inicio, el aviso o el segundo plano
     LaunchedEffect(vozInicial) {
         if (vozInicial != null && !vozInicialAplicada) {
             vozInicialAplicada = true
             aplicarVoz(VozParser.interpretar(vozInicial))
-            vozAbierta = false
         }
     }
 
@@ -555,25 +551,6 @@ fun NuevaVenta(
                         },
                         onSeguirRevisando = { duplicadoIgnorado = firmaDuplicado }
                     )
-                }
-                OutlinedButton(
-                    onClick = { vozAbierta = true },
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        Icons.Default.Mic,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Hablar con Vendí", fontSize = 14.sp)
-                }
-                if (vozAbierta) {
-                    VozVentaPanel(onCerrar = { vozAbierta = false }) { v ->
-                        aplicarVoz(v)
-                        vozAbierta = false
-                    }
                 }
                 if (vozAplicada) {
                     val col = MaterialTheme.colorScheme

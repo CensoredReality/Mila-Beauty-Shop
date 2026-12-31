@@ -139,7 +139,12 @@ class VozFondoServicio : Service() {
                 else stopSelf()
             }
             ACCION_PAUSAR -> pausarEscucha()
-            else -> pausarEscucha() // arranque normal: queda listo, sin abrir el micrófono
+            else -> {
+                // arranque normal: queda listo, sin abrir el micrófono
+                pausarEscucha()
+                // Carga el modelo desde ahora: al salir de la app escucha sin espera
+                VozModelo.precalentar(applicationContext)
+            }
         }
         return START_NOT_STICKY
     }
@@ -163,13 +168,17 @@ class VozFondoServicio : Service() {
                 // el aviso con la orden deja siempre un camino a un toque.
                 avisarOrden(texto)
                 runCatching { startActivity(AccesoRapido.intentVozOrden(applicationContext, texto)) }
-                m.detener = true
-                stopSelf()
+                // Sigue escuchando: si la app no pasa al frente, se pueden dar más órdenes
+                reiniciarTemporizador()
             }
         }
         m.onError = { stopSelf() }
         trabajo = scope.launch { m.ejecutar() }
-        // Ahorro de batería: si nadie llama a Vendí en 15 minutos, deja de escuchar
+        reiniciarTemporizador()
+    }
+
+    /** Ahorro de batería: si nadie llama a Vendí en 15 minutos, deja de escuchar */
+    private fun reiniciarTemporizador() {
         temporizador?.cancel()
         temporizador = scope.launch {
             delay(IDLE_MS)

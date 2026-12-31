@@ -95,6 +95,8 @@ getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
 .getBoolean("bloquear_capturas", true)
 )
 AccesoRapido.sincronizar(this)
+// Si el modelo de voz ya está descargado, se carga mientras abre la app
+if (VozModelo.listo(this)) VozModelo.precalentar(this)
 Demo.limpiarAlIniciar(this)
 setContent {
 val prefs = remember { getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
@@ -198,7 +200,7 @@ val prefs = remember { Demo.prefs(context) }
 var selectedTab by remember { mutableIntStateOf(0) }
 var showExtrasSheet by remember { mutableStateOf(false) }
 var showSale by remember { mutableStateOf(false) }
-var iniciarVoz by remember { mutableStateOf(false) }
+var showVoz by remember { mutableStateOf(false) }
 var vozInicial by remember { mutableStateOf<String?>(null) }
 var respuestaVoz by remember { mutableStateOf<String?>(null) }
 var rateText by remember { mutableStateOf(prefs.getString("rate", "400") ?: "400") }
@@ -270,7 +272,7 @@ when ((context as? android.app.Activity)?.intent?.getStringExtra("accion")) {
 "nueva_venta" -> showSale = true
 "cierre" -> { selectedTab = 1; menuAction = "cierre" }
 "pedidos" -> { selectedTab = 1; menuAction = "pedidos" }
-"voz" -> { iniciarVoz = true; showSale = true }
+"voz" -> { selectedTab = 0; showVoz = true }
 "voz_orden" -> { VozEvento.pendiente.value = (context as? android.app.Activity)?.intent?.getStringExtra("voz_texto") }
 }
 }
@@ -278,7 +280,7 @@ val accionRapida by MainActivity.accionRapida.collectAsState()
 LaunchedEffect(accionRapida) {
 when (accionRapida) {
 "nueva_venta" -> { showSale = true; MainActivity.accionRapida.value = null }
-"voz" -> { iniciarVoz = true; showSale = true; MainActivity.accionRapida.value = null }
+"voz" -> { selectedTab = 0; showVoz = true; MainActivity.accionRapida.value = null }
 "cierre" -> { selectedTab = 1; menuAction = "cierre"; MainActivity.accionRapida.value = null }
 "pedidos" -> { selectedTab = 1; menuAction = "pedidos"; MainActivity.accionRapida.value = null }
 }
@@ -303,10 +305,11 @@ LaunchedEffect(pendienteVoz) {
 val texto = pendienteVoz ?: return@LaunchedEffect
 VozEvento.pendiente.value = null
 if (texto.isBlank()) return@LaunchedEffect
+showVoz = false
 scope.launch {
 val res = VozOrdenes.ejecutar(context, texto)
 when (res) {
-is VozResultado.Venta -> { iniciarVoz = false; vozInicial = texto; showSale = true }
+is VozResultado.Venta -> { showVoz = false; vozInicial = texto; showSale = true }
 is VozResultado.Respuesta -> { respuestaVoz = res.texto; VozHabla.hablar(context, res.texto) }
 is VozResultado.Abrir -> {
 when (res.destino) {
@@ -326,8 +329,9 @@ selectedTab = tab
 menuAction = action
 drawerScope.launch { drawerState.close() }
 }
-androidx.activity.compose.BackHandler(enabled = selectedTab != 0 || showSale || showExtrasSheet || showTraspaso) {
+androidx.activity.compose.BackHandler(enabled = selectedTab != 0 || showSale || showExtrasSheet || showTraspaso || showVoz) {
 when {
+showVoz -> showVoz = false
 showTraspaso -> showTraspaso = false
 showSale -> showSale = false
 showExtrasSheet -> showExtrasSheet = false
@@ -491,7 +495,7 @@ Modifier
 .padding(top = topInset)
 ) {
 when (tab) {
-0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate) { if (it == 5) showSale = true else selectedTab = it }
+0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate, onNavigate = { if (it == 5) showSale = true else selectedTab = it }, onVoz = { selectedTab = 0; showVoz = true })
 2 -> ToolsTab(rate, roundingStep, ::updateRounding)
 3 -> RemindersTab(reminders, ::saveReminders)
 4 -> TarjetasTab()
@@ -640,10 +644,23 @@ CintaDemo(onSalir = { Demo.salir(context) })
 var suggestFor by remember { mutableStateOf<LocalSale?>(null) }
 if (showSale) NuevaVenta(
 rate,
-{ showSale = false; iniciarVoz = false; vozInicial = null },
-iniciarVoz = iniciarVoz,
+{ showSale = false; vozInicial = null },
 vozInicial = vozInicial
-) { saveSales(listOf(it) + sales); showSale = false; iniciarVoz = false; vozInicial = null; suggestFor = it; exitoVisible = true }
+) { saveSales(listOf(it) + sales); showSale = false; vozInicial = null; suggestFor = it; exitoVisible = true }
+if (showVoz) VozGlobalSheet(
+    onCerrar = { showVoz = false },
+    onVenta = { texto -> showVoz = false; vozInicial = texto; showSale = true },
+    onAbrir = { destino ->
+        showVoz = false
+        when (destino) {
+            "clientes" -> showClientes = true
+            "cierre" -> { selectedTab = 1; menuAction = "cierre" }
+            "catalogo" -> { selectedTab = 1; menuAction = "catalogo" }
+            "ventas" -> { selectedTab = 1; menuAction = null }
+            "ajustes" -> showAjustes = true
+        }
+    }
+)
 if (showTraspaso) TraspasoRapido { showTraspaso = false }
 suggestFor?.let { sale -> SugerirProductos(sale) { suggestFor = null } }
 if (showExtrasSheet) {

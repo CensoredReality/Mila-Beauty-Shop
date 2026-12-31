@@ -119,4 +119,50 @@ class VozCentroTest {
         assertTrue(t.contains("5 USD"))
         assertTrue(t.contains("Ana"))
     }
+
+    @Test
+    fun catalogoEncuentraPorUnaPalabra() {
+        val v = VozParser.interpretar("Crema para Luis")
+        val r = VozCatalogo.resolver(v, products, clientes, "CUP", BigDecimal("400"))
+        assertEquals("Crema de manos", r.datos.producto)
+        assertEquals("1500", r.datos.monto)
+        assertEquals("CUP", r.datos.moneda)
+        assertEquals("Luis", r.datos.cliente)
+    }
+
+    @Test
+    fun catalogoPrefiereElNombreMasParecido() {
+        val v = VozParser.interpretar("Perfume árabe para Ana")
+        val r = VozCatalogo.resolver(v, products, clientes, "USD", BigDecimal("400"))
+        assertEquals("Perfume Árabe", r.datos.producto)
+        assertEquals("12", r.datos.monto)
+        assertEquals("USD", r.datos.moneda)
+    }
+
+    @Test
+    fun catalogoToleraUnaLetraCambiada() {
+        val v = VozParser.interpretar("Un esmalta a 5 dólares para Ana")
+        val r = VozCatalogo.resolver(v, products, clientes, "USD", BigDecimal("400"))
+        assertEquals("Esmalte", r.datos.producto)
+        assertEquals("5", r.datos.monto)
+    }
+
+    @Test
+    fun aliasSeEncuentraAunqueCambieElPlural() {
+        val v = VozParser.interpretar("Un perfume para Ana")
+        val r = VozCatalogo.resolver(
+            v, products, clientes, "USD", BigDecimal("400"),
+            aliasProductos = mapOf("perfumes" to "Perfume Árabe")
+        )
+        assertEquals("Perfume Árabe", r.datos.producto)
+        assertEquals("12", r.datos.monto)
+    }
+
+    @Test
+    fun nuevasConsultasSeReconocenComoOrden() {
+        assertTrue(VozOrdenes.pareceOrden("Vendí, cuánto debe Ana"))
+        assertTrue(VozOrdenes.pareceOrden("Vendí, cuántas ventas hoy"))
+        assertTrue(VozOrdenes.pareceOrden("Vendí, producto más vendido"))
+        assertTrue(VozOrdenes.pareceOrden("Vendí, cuánto está el dólar"))
+    }
 }

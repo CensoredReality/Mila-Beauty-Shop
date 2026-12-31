@@ -4,22 +4,17 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -41,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -49,15 +46,30 @@ import kotlinx.coroutines.withContext
 private enum class VozFase { INICIO, DESCARGANDO, ESPERANDO, ESCUCHANDO, RESULTADO, RESPUESTA, ERROR }
 
 /**
- * Panel de voz para Nueva venta.
+ * Hoja de voz de Vendí. Se abre desde Inicio, el mosaico, el widget o el aviso.
  *
- * Flujo: se abre y espera a que digas «Vendí». Al oírlo suena un aviso y pasa a
- * escuchar la orden («crea una venta de 300 pesos de un perfume para Ana»).
- * También responde consultas («cuánto vendí hoy»). Muestra lo que entendió y
- * solo aplica la venta al formulario cuando pulsas «Aplicar».
+ * Empieza a escuchar sola: espera «Vendí», entiende la orden (venta, consulta o
+ * abrir una pantalla) y responde en voz alta. Si es una venta, «Aplicar» abre
+ * Nueva venta con los datos ya puestos para revisar y guardar.
+ * El modelo se comparte y precarga: no se vuelve a cargar en cada frase.
  */
 @Composable
-fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
+fun VozGlobalSheet(
+    onCerrar: () -> Unit,
+    onVenta: (String) -> Unit,
+    onAbrir: (String) -> Unit
+) {
+    VendiSheet(title = "Vendí voz", onDismiss = onCerrar) {
+        VozPanel(onCerrar = onCerrar, onVenta = onVenta, onAbrir = onAbrir)
+    }
+}
+
+@Composable
+private fun VozPanel(
+    onCerrar: () -> Unit,
+    onVenta: (String) -> Unit,
+    onAbrir: (String) -> Unit
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val c = MaterialTheme.colorScheme
@@ -69,7 +81,7 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
                 PackageManager.PERMISSION_GRANTED
         )
     }
-    var fase by remember { mutableStateOf(VozFase.INICIO) }
+    var fase by remember { mutableStateOf(if (soporte && modeloListo && permiso) VozFase.ESPERANDO else VozFase.INICIO) }
     var progreso by remember { mutableStateOf(0f) }
     var parcial by remember { mutableStateOf("") }
     var transcripcion by remember { mutableStateOf("") }
@@ -79,8 +91,15 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
     var motor by remember { mutableStateOf<VozMotor?>(null) }
     var trabajo by remember { mutableStateOf<Job?>(null) }
 
+    // El modelo se carga en cuanto se abre la hoja: el primer «Vendí» llega antes
+    LaunchedEffect(Unit) {
+        if (soporte && modeloListo) VozModelo.precalentar(ctx)
+        VozHabla.precalentar(ctx)
+    }
+
     fun iniciar() {
         if (!soporte || !modeloListo || !permiso) return
+        VozHabla.callar()
         parcial = ""
         transcripcion = ""
         resultado = null
@@ -91,12 +110,15 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
         motor?.detener = true
         motor = m
         val anterior = trabajo
+        m.onEscucha = {
+            scope.launch(Dispatchers.Main) { if (motor === m) fase = VozFase.ESPERANDO }
+        }
         m.onPalabra = { texto ->
-            // Si la frase ya trae la orden completa, no hace falta el aviso de escucha
             val yaTieneDatos = VozParser.interpretar(texto).hayDatos
             scope.launch(Dispatchers.Main) {
                 if (motor !== m) return@launch
                 if (!yaTieneDatos) sonidoEscucha(ctx)
+                VozHabla.callar()
                 parcial = ""
                 fase = VozFase.ESCUCHANDO
             }
@@ -129,9 +151,10 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
                             VozHabla.hablar(ctx, res.texto)
                         }
                         is VozResultado.Abrir -> {
-                            respuesta = res.texto + " Cierra esta ventana y ábrelo desde el menú."
-                            fase = VozFase.RESPUESTA
                             VozHabla.hablar(ctx, res.texto)
+                            m.detener = true
+                            motor = null
+                            onAbrir(res.destino)
                         }
                     }
                 }
@@ -191,171 +214,187 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
         if (!ok) error = "Sin permiso del micrófono no se puede usar la voz."
     }
 
+    // Al abrir la hoja con modelo y permiso listos, escucha de una vez
     LaunchedEffect(modeloListo, permiso) {
-        if (fase == VozFase.INICIO && modeloListo && permiso) iniciar()
+        if (fase == VozFase.INICIO && modeloListo && permiso) {
+            iniciar()
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (soporte && modeloListo && permiso && motor == null) iniciar()
     }
 
     DisposableEffect(Unit) {
-        onDispose {
-            motor?.detener = true
-            motor = null
-            VozHabla.callar()
-        }
+        onDispose { motor?.detener = true; motor = null }
     }
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = c.surfaceContainerLow,
-        border = BorderStroke(1.dp, c.outlineVariant),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+    // Si sales de la app con la hoja abierta, este micrófono se cierra y escucha
+    // el servicio en segundo plano (nunca dos micrófonos a la vez). Al volver,
+    // el servicio se pausa y la hoja retoma la escucha.
+    val actividad = ctx as? androidx.activity.ComponentActivity
+    DisposableEffect(actividad) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                motor?.detener = true
+                motor = null
+                trabajo = null
+            } else if (event == Lifecycle.Event.ON_START) {
+                if (permiso && modeloListo && motor == null &&
+                    (fase == VozFase.ESPERANDO || fase == VozFase.ESCUCHANDO || fase == VozFase.INICIO)
+                ) iniciar()
+            }
+        }
+        actividad?.lifecycle?.addObserver(obs)
+        onDispose { actividad?.lifecycle?.removeObserver(obs) }
+    }
+
+    if (!soporte) {
+        Text(
+            "Tu teléfono no admite el reconocimiento de voz local.",
+            fontSize = 14.sp,
+            color = c.onSurfaceVariant
+        )
+        return
+    }
+
+    if (!modeloListo) {
+        val descargando = fase == VozFase.DESCARGANDO
+        Text(
+            "La voz funciona sin internet. La primera vez se descarga el modelo de español (unos 34 MB, mejor con wifi).",
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = c.onSurfaceVariant
+        )
+        if (descargando) {
+            Text(
+                "Descargando modelo de voz… ${(progreso * 100).toInt()} %",
+                fontSize = 13.sp,
+                color = c.onSurface
+            )
+            LinearProgressIndicator(
+                progress = { progreso },
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            error?.let { Text(it, fontSize = 13.sp, color = c.error) }
+            Button(
+                onClick = { descargar() },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Descargar modelo") }
+        }
+        return
+    }
+
+    if (!permiso) {
+        Text(
+            "Permite el micrófono para hablar con Vendí.",
+            fontSize = 14.sp,
+            color = c.onSurfaceVariant
+        )
+        error?.let { Text(it, fontSize = 13.sp, color = c.error) }
+        Button(
+            onClick = { pedirPermiso.launch(Manifest.permission.RECORD_AUDIO) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Permitir micrófono") }
+        return
+    }
+
+    when (fase) {
+        VozFase.DESCARGANDO -> {
+            Text(
+                "Descargando modelo de voz… ${(progreso * 100).toInt()} %",
+                fontSize = 13.sp,
+                color = c.onSurface
+            )
+            LinearProgressIndicator(
+                progress = { progreso },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        VozFase.INICIO, VozFase.ESPERANDO -> {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.Mic,
-                    contentDescription = null,
-                    tint = c.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "Hablar con Vendí",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = c.primary,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(
-                    onClick = { cancelar(); onCerrar() },
-                    modifier = Modifier.size(36.dp)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = c.primaryContainer
                 ) {
                     Icon(
-                        Icons.Default.Close,
-                        contentDescription = "Cerrar voz",
-                        tint = c.onSurfaceVariant
+                        Icons.Default.Mic,
+                        contentDescription = null,
+                        tint = c.onPrimaryContainer,
+                        modifier = Modifier.padding(10.dp).size(22.dp)
                     )
                 }
-            }
-
-            if (!soporte) {
-                Text(
-                    "Tu teléfono no admite el reconocimiento de voz local.",
-                    fontSize = 13.sp,
-                    color = c.onSurfaceVariant
-                )
-            } else when (fase) {
-                VozFase.INICIO -> {
-                    if (!modeloListo) {
-                        Text(
-                            "La primera vez se descarga el modelo de español (unos 34 MB, mejor con wifi). Después la voz funciona sin internet.",
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            color = c.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = { descargar() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Descargar modelo") }
-                    } else if (!permiso) {
-                        Text(
-                            "Permite el micrófono para hablar con Vendí.",
-                            fontSize = 13.sp,
-                            color = c.onSurfaceVariant
-                        )
-                        error?.let { Text(it, fontSize = 12.sp, color = c.error) }
-                        Button(
-                            onClick = { pedirPermiso.launch(Manifest.permission.RECORD_AUDIO) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Permitir micrófono") }
-                    } else {
-                        Text(
-                            "Di «Vendí» y luego la venta en una frase. Por ejemplo: «Vendí, crea una venta de 300 pesos de un perfume para Ana».",
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            color = c.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = { iniciar() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Empezar a escuchar") }
-                    }
-                }
-
-                VozFase.DESCARGANDO -> {
+                Column(
+                    modifier = Modifier.padding(start = 12.dp).weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
-                        "Descargando modelo de voz… ${(progreso * 100).toInt()} %",
-                        fontSize = 13.sp,
-                        color = c.onSurface
-                    )
-                    LinearProgressIndicator(
-                        progress = { progreso },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        "No cierres la app. Puedes seguir escribiendo la venta mientras termina.",
-                        fontSize = 12.sp,
-                        color = c.onSurfaceVariant
-                    )
-                }
-
-                VozFase.ESPERANDO -> {
-                    Text(
-                        "Di «Vendí» para empezar.",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        "Di «Vendí»",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
                         color = c.onSurface
                     )
                     Text(
-                        "Cuando suene el aviso, di la venta: «crea una venta de 300 pesos de un perfume para Ana». También puedes preguntar «cuánto vendí hoy» o «quién me debe».",
+                        "Después di la venta o la pregunta. Ejemplo: «crea una venta de 300 pesos de un perfume para Ana».",
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
                         color = c.onSurfaceVariant
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { cancelar(); fase = VozFase.INICIO },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Cancelar") }
-                    }
                 }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { cancelar(); onCerrar() },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Cerrar") }
+            }
+        }
 
-                VozFase.ESCUCHANDO -> {
-                    Text(
-                        "Te escucho… di la venta.",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = c.onSurface
-                    )
-                    Text(
-                        if (parcial.isBlank()) "…" else "«$parcial»",
-                        fontSize = 14.sp,
-                        color = c.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { cancelar(); fase = VozFase.INICIO },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Cancelar") }
-                        Button(
-                            onClick = { terminar() },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Terminar") }
-                    }
-                }
+        VozFase.ESCUCHANDO -> {
+            Text(
+                "Te escucho…",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = c.onSurface
+            )
+            Text(
+                if (parcial.isBlank()) "Di la venta o la pregunta." else "«$parcial»",
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = c.onSurfaceVariant,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { cancelar(); fase = VozFase.INICIO; onCerrar() },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Cancelar") }
+                Button(
+                    onClick = { terminar() },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Terminar") }
+            }
+        }
 
-                VozFase.RESULTADO -> {
-                    val r = resultado
-                    if (r != null && r.hayDatos) {
-                        Text(
-                            "Esto entendí:",
-                            fontSize = 12.sp,
-                            color = c.onSurfaceVariant
-                        )
+        VozFase.RESULTADO -> {
+            val r = resultado
+            Text(
+                "Esto entendí:",
+                fontSize = 12.sp,
+                color = c.onSurfaceVariant
+            )
+            if (r != null && r.hayDatos) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = c.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         r.producto?.let { Text("Producto: $it", fontSize = 14.sp, color = c.onSurface) }
                         r.monto?.let {
                             val m = listOfNotNull(it, r.moneda).joinToString(" ")
@@ -367,88 +406,88 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
                             Text("Pago parcial: $it ${r.abonoMoneda ?: ""}".trim(), fontSize = 14.sp, color = c.onSurface)
                         }
                         if (r.fiado) Text("Fiado: sí", fontSize = 14.sp, color = c.onSurface)
-                    } else {
-                        Text(
-                            "No entendí los datos. Prueba con una frase como «Vendí, crea una venta de 300 pesos de un perfume para Ana».",
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            color = c.onSurfaceVariant
-                        )
-                    }
-                    if (transcripcion.isNotBlank()) {
-                        Text(
-                            "Escuché: «$transcripcion»",
-                            fontSize = 12.sp,
-                            color = c.onSurfaceVariant,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedButton(
-                            onClick = { iniciar() },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Hablar de nuevo") }
-                        PrimaryActionButton(
-                            text = "Aplicar",
-                            enabled = r?.hayDatos == true,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                r?.let(onAplicar)
-                                cancelar()
-                                onCerrar()
-                            }
-                        )
                     }
                 }
-
-                VozFase.RESPUESTA -> {
-                    Text(
-                        respuesta.ifBlank { "Listo." },
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        color = c.onSurface
-                    )
-                    if (transcripcion.isNotBlank()) {
-                        Text(
-                            "Escuché: «$transcripcion»",
-                            fontSize = 12.sp,
-                            color = c.onSurfaceVariant,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { onCerrar() },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Cerrar") }
-                        Button(
-                            onClick = { iniciar() },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Hablar de nuevo") }
-                    }
-                }
-
-                VozFase.ERROR -> {
-                    Text(
-                        error ?: "Ocurrió un error con la voz.",
-                        fontSize = 13.sp,
-                        color = c.error
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            error = null
-                            fase = VozFase.INICIO
-                            iniciar()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Volver a intentar") }
-                }
+            } else {
+                Text(
+                    "No entendí los datos. Prueba con una frase como «Vendí, crea una venta de 300 pesos de un perfume para Ana».",
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = c.onSurfaceVariant
+                )
             }
+            if (transcripcion.isNotBlank()) {
+                Text(
+                    "Escuché: «$transcripcion»",
+                    fontSize = 12.sp,
+                    color = c.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = { iniciar() },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Hablar de nuevo") }
+                PrimaryActionButton(
+                    text = "Aplicar",
+                    enabled = r?.hayDatos == true && transcripcion.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        val texto = transcripcion
+                        cancelar()
+                        onVenta(texto)
+                    }
+                )
+            }
+        }
+
+        VozFase.RESPUESTA -> {
+            Text(
+                respuesta.ifBlank { "Listo." },
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                color = c.onSurface
+            )
+            if (transcripcion.isNotBlank()) {
+                Text(
+                    "Escuché: «$transcripcion»",
+                    fontSize = 12.sp,
+                    color = c.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { cancelar(); onCerrar() },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Cerrar") }
+                Button(
+                    onClick = { iniciar() },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Hablar de nuevo") }
+            }
+        }
+
+        VozFase.ERROR -> {
+            Text(
+                error ?: "Ocurrió un error con la voz.",
+                fontSize = 14.sp,
+                color = c.error
+            )
+            OutlinedButton(
+                onClick = {
+                    error = null
+                    fase = VozFase.INICIO
+                    iniciar()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Volver a intentar") }
         }
     }
 }

@@ -40,8 +40,40 @@ object VozModelo {
         asr(ctx).let { it.isFile && it.length() > MIN_ASR } &&
             vad(ctx).let { it.isFile && it.length() > MIN_VAD }
 
+    private var cache: Model? = null
+
+    /**
+     * Modelo compartido por todos los motores de voz.
+     * Cargarlo tarda varios segundos: se carga una vez y se reutiliza para que
+     * la escucha en primer y segundo plano empiece al instante.
+     */
+    @Synchronized
+    fun modelo(ctx: Context): Model? {
+        cache?.let { return it }
+        if (!soportado() || !listo(ctx)) return null
+        val nucleos = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+        val m = runCatching { Model(asr(ctx), vad(ctx), null, nucleos) }.getOrNull() ?: return null
+        cache = m
+        return m
+    }
+
+    /** Carga el modelo en segundo plano para que el primer «Vendí» no espere */
+    fun precalentar(ctx: Context) {
+        val app = ctx.applicationContext
+        if (cache != null || !soportado() || !listo(app)) return
+        Thread({ runCatching { modelo(app) } }, "voz-precalentar").start()
+    }
+
+    /** Cierra el modelo compartido (al borrar los archivos del modelo) */
+    @Synchronized
+    fun liberar() {
+        runCatching { cache?.close() }
+        cache = null
+    }
+
     /** Borra el modelo descargado: se vuelve a pedir la próxima vez que se use la voz */
     fun borrar(ctx: Context) {
+        liberar()
         asr(ctx).delete()
         vad(ctx).delete()
         File(carpeta(ctx), "en-es-it-pt.tzf.tmp").delete()
@@ -136,9 +168,7 @@ class VozMotor(private val ctx: Context, private val continuo: Boolean = false) 
     fun ejecutar() {
         var grabadora: AudioRecord? = null
         try {
-            val asr = VozModelo.asr(ctx)
-            val vad = VozModelo.vad(ctx)
-            if (!asr.isFile || !vad.isFile) {
+            val modelo = VozModelo.modelo(ctx) ?: run {
                 onError("Falta el modelo de voz.")
                 return
             }
@@ -159,15 +189,15 @@ class VozMotor(private val ctx: Context, private val continuo: Boolean = false) 
                 return
             }
             grabadora = rec
-            Model(asr, vad).use { modelo ->
-                while (!detener) {
+            while (!detener) {
                     var esperaAgotada = false
                     var textoFinal = ""
-                    modelo.makeStreamingRecognizer(language = "es").use { reconocedor ->
-                        runCatching { reconocedor.setContextPhrases(PISTAS) }
+                    // beam 1 = decodificación voraz (la más rápida) con pistas del dominio
+                    modelo.makeStreamingRecognizer(language = "es", beamWidth = 1, lowCpu = false).use { reconocedor ->
+                        runCatching { reconocedor.setContextPhrases(PISTAS, 1.5f) }
                         rec.startRecording()
                         onEscucha()
-                        val cortos = ShortArray(1600) // 100 ms
+                        val cortos = ShortArray(800) // 50 ms: reacción más rápida a «Vendí»
                         val dichas = mutableListOf<Word>()
                         val inicio = System.currentTimeMillis()
                         var inicioOrden = 0L
@@ -239,12 +269,12 @@ class VozMotor(private val ctx: Context, private val continuo: Boolean = false) 
                                 hablo = true
                                 silencioMs = 0
                             } else {
-                                silencioMs += 100
+                                silencioMs += 50
                             }
                             // Solo dijo «Vendí» y se calló: cierra y vuelve a esperar
                             if (!hablo && silencioMs >= SIN_ORDEN_MS) break
                             if (hablo && dichas.isNotEmpty() && silencioMs >= SILENCIO_MS) break
-                            if (hablo && eou >= 0.75 && silencioMs >= 400) break
+                            if (hablo && eou >= 0.75 && silencioMs >= 250) break
                             if (ahora - inicioOrden >= MAX_ORDEN_MS) break
                         }
                         runCatching { rec.stop() }
@@ -275,7 +305,6 @@ class VozMotor(private val ctx: Context, private val continuo: Boolean = false) 
                         return
                     }
                 }
-            }
         } catch (e: Throwable) {
             onError(e.message ?: "No se pudo reconocer la voz.")
         } finally {
@@ -290,13 +319,16 @@ class VozMotor(private val ctx: Context, private val continuo: Boolean = false) 
         private const val TASA = 16000
         private const val MAX_ESPERA_MS = 60_000L
         private const val MAX_ORDEN_MS = 15_000L
-        private const val SIN_ORDEN_MS = 1200
-        private const val SILENCIO_MS = 1600
+        private const val SIN_ORDEN_MS = 900
+        private const val SILENCIO_MS = 1100
         private const val UMBRAL_VOZ = 900
         private val PISTAS = listOf(
-            "vendí", "vendi", "dólares", "pesos", "cup", "efectivo", "transferencia",
-            "cliente", "para", "crea una venta", "fiado", "abono", "cuánto vendí hoy",
-            "quién me debe", "esmalte", "perfume", "crema", "labial"
+            "vendí", "vendi", "dólares", "dólar", "pesos", "cup", "efectivo", "transferencia",
+            "cliente", "para", "crea una venta", "anota una venta", "fiado", "abono",
+            "cuánto vendí hoy", "cuántas ventas hoy", "quién me debe", "cuánto me deben",
+            "cuánto debe", "producto más vendido", "cuánto está el dólar", "la tasa",
+            "abre clientes", "cierra la caja", "abre el catálogo", "abre ajustes",
+            "esmalte", "perfume", "crema", "labial", "esmaltes", "perfumes", "cremas", "labiales"
         )
     }
 }

@@ -173,7 +173,7 @@ object AccesoRapido {
         }
         val comp = if (voz) ComponentName(activity, MosaicoVoz::class.java)
         else ComponentName(activity, MosaicoVendi::class.java)
-        val icono = Icon.createWithResource(activity, R.drawable.ic_mosaico)
+        val icono = Icon.createWithResource(activity, if (voz) R.drawable.ic_mosaico_voz else R.drawable.ic_mosaico)
         try {
             barra.requestAddTileService(comp, if (voz) "Vendí voz" else "Vendí", icono, activity.mainExecutor) { codigo ->
                 val ok = codigo == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
@@ -193,6 +193,7 @@ class MosaicoVendi : TileService() {
         super.onStartListening()
         qsTile?.apply {
             label = "Vendí"
+            icon = Icon.createWithResource(this@MosaicoVendi, R.drawable.ic_mosaico)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) subtitle = "Registrar venta"
             state = Tile.STATE_INACTIVE
             updateTile()
@@ -217,6 +218,7 @@ class MosaicoVoz : TileService() {
         super.onStartListening()
         qsTile?.apply {
             label = "Vendí voz"
+            icon = Icon.createWithResource(this@MosaicoVoz, R.drawable.ic_mosaico_voz)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) subtitle = "Hablar con Vendí"
             state = Tile.STATE_INACTIVE
             updateTile()
