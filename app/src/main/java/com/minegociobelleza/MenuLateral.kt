@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -123,6 +124,9 @@ internal fun MenuVendi(
                 FilaMenu("Herramientas", Icons.Default.Calculate, activo == "herramientas") { onAccion("herramientas") }
                 FilaMenu("Ajustes", Icons.Default.Settings, activo == "ajustes") { onAccion("ajustes") }
                 FilaMenu("Info del negocio", Icons.Default.Business, activo == "info") { onAccion("info") }
+
+                SeccionMenu("Ayuda")
+                FilaMenu("Guía de uso", Icons.AutoMirrored.Filled.MenuBook, activo == "guia") { onAccion("guia") }
             }
 
             SelectorTema(darkMode = darkMode, onToggleDark = onToggleDark)

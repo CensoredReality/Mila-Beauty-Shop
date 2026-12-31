@@ -287,6 +287,7 @@ when (accionRapida) {
 }
 var showInfo by remember { mutableStateOf(false) }
 var showAjustes by remember { mutableStateOf(false) }
+var showGuia by remember { mutableStateOf(false) }
 var showTasa by remember { mutableStateOf(false) }
 var showMetricas by remember { mutableStateOf(false) }
 var showTraspaso by remember { mutableStateOf(false) }
@@ -299,6 +300,7 @@ if (showMetricas) MetricasDialog(sales) { showMetricas = false }
 if (showTasa) HistorialTasaDialog(onClose = { showTasa = false }, onAplicar = { updateRate(it) })
 if (showInfo) InfoNegocioDialog { showInfo = false }
 if (showAjustes) AjustesDialog { showAjustes = false }
+if (showGuia) GuiaUsoDialog { showGuia = false }
 respuestaVoz?.let { texto -> VozRespuestaDialog(texto) { respuestaVoz = null } }
 val pendienteVoz by VozEvento.pendiente.collectAsState()
 LaunchedEffect(pendienteVoz) {
@@ -367,6 +369,7 @@ when (clave) {
 "herramientas" -> { cerrar(); showExtrasSheet = true }
 "ajustes" -> { cerrar(); showAjustes = true }
 "info" -> { cerrar(); showInfo = true }
+"guia" -> { cerrar(); showGuia = true }
 }
 }
 }
