@@ -1,8 +1,12 @@
 package com.minegociobelleza
 
 import android.content.Context
+import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.ToneGenerator
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibrationAttributes
@@ -16,6 +20,7 @@ object Sonidos {
     const val CLAVE_GENERAL = "sonidos"
     const val CLAVE_ENTRADA = "sonido_entrada"
     const val CLAVE_VENTA = "sonido_venta"
+    const val CLAVE_VOZ = "sonido_voz"
 
     /** Un sonido suena solo si el interruptor general y el suyo propio están encendidos */
     fun activo(context: Context, clave: String): Boolean {
@@ -51,6 +56,19 @@ private fun vibrar(context: Context, patron: LongArray) {
             @Suppress("DEPRECATION")
             vibrador.vibrate(patron, -1)
         }
+    }
+}
+
+/**
+ * Aviso de que Vendí está a la escucha tras oír su nombre.
+ * Es un doble pitido de notificación; respeta el interruptor general y el de voz.
+ */
+fun sonidoEscucha(context: Context) {
+    if (!Sonidos.activo(context, Sonidos.CLAVE_VOZ)) return
+    runCatching {
+        val tono = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+        tono.startTone(ToneGenerator.TONE_PROP_ACK, 500)
+        Handler(Looper.getMainLooper()).postDelayed({ runCatching { tono.release() } }, 700)
     }
 }
 

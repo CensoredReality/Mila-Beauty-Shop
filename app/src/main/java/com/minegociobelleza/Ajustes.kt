@@ -106,6 +106,7 @@ fun AjustesDialog(onClose: () -> Unit) {
     var sonidos by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_GENERAL, true)) }
     var sonidoEntrada by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_ENTRADA, true)) }
     var sonidoVenta by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VENTA, true)) }
+    var sonidoVoz by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VOZ, true)) }
     var avisoVenta by remember { mutableStateOf(AccesoRapido.activo(context)) }
     var umbral by remember { mutableIntStateOf(umbralTasaPct(prefs)) }
 
@@ -233,6 +234,12 @@ fun AjustesDialog(onClose: () -> Unit) {
                             ) { on ->
                                 sonidoVenta = on
                                 prefs.edit().putBoolean(Sonidos.CLAVE_VENTA, on).apply()
+                            }
+                            FilaSwitch(
+                                "Voz", "Aviso cuando dices «Vendí» y la app empieza a escuchar.", sonidoVoz, sonidos
+                            ) { on ->
+                                sonidoVoz = on
+                                prefs.edit().putBoolean(Sonidos.CLAVE_VOZ, on).apply()
                             }
                         }
 

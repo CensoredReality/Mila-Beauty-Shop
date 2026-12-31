@@ -433,7 +433,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("Rellenar por voz", fontSize = 14.sp)
+                    Text("Hablar con Vendí", fontSize = 14.sp)
                 }
                 if (vozAbierta) {
                     VozVentaPanel(onCerrar = { vozAbierta = false }) { v ->

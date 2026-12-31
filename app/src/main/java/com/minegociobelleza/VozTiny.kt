@@ -24,6 +24,8 @@ object VozModelo {
     private const val VAD_GZ = "silero_vad.onnx.gz"
     private const val TAM_ASR = 32_201_841L
     private const val TAM_VAD = 1_936_861L
+    private const val MIN_ASR = 30_000_000L
+    private const val MIN_VAD = 500_000L
 
     // El APK solo empaqueta la librería nativa arm64-v8a
     fun soportado(): Boolean = Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }
@@ -35,8 +37,8 @@ object VozModelo {
     fun vad(ctx: Context): File = File(carpeta(ctx), "silero_vad.onnx")
 
     fun listo(ctx: Context): Boolean =
-        asr(ctx).let { it.isFile && it.length() > 30_000_000L } &&
-            vad(ctx).let { it.isFile && it.length() > 500_000L }
+        asr(ctx).let { it.isFile && it.length() > MIN_ASR } &&
+            vad(ctx).let { it.isFile && it.length() > MIN_VAD }
 
     /** Descarga y descomprime los dos archivos. Llama a onProgreso entre 0 y 1. */
     fun descargar(ctx: Context, onProgreso: (Float) -> Unit) {
@@ -51,8 +53,18 @@ object VozModelo {
                 onProgreso((hecho.toFloat() / total).coerceIn(0f, 1f))
             }
         }
-        descargarGz(URL("$BASE/$ASR_GZ"), File(dir, "en-es-it-pt.tzf")) { delta -> avisar(delta) }
-        descargarGz(URL("$BASE/$VAD_GZ"), File(dir, "silero_vad.onnx")) { delta -> avisar(delta) }
+        val destinoAsr = asr(ctx)
+        if (destinoAsr.isFile && destinoAsr.length() > MIN_ASR) {
+            avisar(TAM_ASR)
+        } else {
+            descargarGz(URL("$BASE/$ASR_GZ"), destinoAsr) { delta -> avisar(delta) }
+        }
+        val destinoVad = vad(ctx)
+        if (destinoVad.isFile && destinoVad.length() > MIN_VAD) {
+            avisar(TAM_VAD)
+        } else {
+            descargarGz(URL("$BASE/$VAD_GZ"), destinoVad) { delta -> avisar(delta) }
+        }
         onProgreso(1f)
     }
 
@@ -95,11 +107,15 @@ object VozModelo {
 
 /**
  * Captura el micrófono y lo pasa a TinyASR en vivo (16 kHz, mono, Float32).
- * Todo el trabajo es bloqueante: hay que llamar a ejecutar() en un hilo de fondo.
+ *
+ * Primero espera la palabra clave «Vendí»; al oírla avisa con onPalabra y
+ * pasa a capturar la orden hasta que el usuario calla. Todo el trabajo es
+ * bloqueante: hay que llamar a ejecutar() en un hilo de fondo.
  */
 class VozMotor(private val ctx: Context) {
     @Volatile var detener: Boolean = false
     var onEscucha: () -> Unit = {}
+    var onPalabra: () -> Unit = {}
     var onParcial: (String) -> Unit = {}
     var onFin: (String) -> Unit = {}
     var onError: (String) -> Unit = {}
@@ -139,10 +155,24 @@ class VozMotor(private val ctx: Context) {
                     val cortos = ShortArray(1600) // 100 ms
                     val dichas = mutableListOf<Word>()
                     val inicio = System.currentTimeMillis()
+                    var inicioOrden = 0L
+                    var despierto = false
                     var silencioMs = 0
                     var hablo = false
                     var eou = 0.0
-                    while (!detener && System.currentTimeMillis() - inicio < MAX_MS) {
+
+                    fun revisarLlamada(texto: String) {
+                        if (despierto) return
+                        if (!VozParser.contieneLlamada(texto)) return
+                        despierto = true
+                        inicioOrden = System.currentTimeMillis()
+                        hablo = false
+                        silencioMs = 0
+                        eou = 0.0
+                        onPalabra()
+                    }
+
+                    while (!detener) {
                         val leidos = rec.read(cortos, 0, cortos.size)
                         if (leidos <= 0) {
                             if (leidos < 0) break
@@ -152,16 +182,27 @@ class VozMotor(private val ctx: Context) {
                         var eouLocal = 0.0
                         for (ev in reconocedor.push(pcm)) {
                             when (ev) {
-                                is RecognitionEvent.Commit -> dichas += ev.words
+                                is RecognitionEvent.Commit -> {
+                                    dichas += ev.words
+                                    val texto = Word.render(dichas).trim()
+                                    revisarLlamada(texto)
+                                    if (despierto && texto.isNotBlank()) onParcial(texto)
+                                }
                                 is RecognitionEvent.Replace -> {
                                     dichas.clear()
                                     dichas += ev.words
+                                    val texto = Word.render(dichas).trim()
+                                    revisarLlamada(texto)
+                                    if (despierto && texto.isNotBlank()) onParcial(texto)
                                 }
                                 is RecognitionEvent.Partial -> {
-                                    val texto = Word.render(dichas + ev.open + ev.tail)
-                                    if (texto.isNotBlank()) onParcial(texto)
+                                    val texto = Word.render(dichas + ev.open + ev.tail).trim()
+                                    revisarLlamada(texto)
+                                    if (despierto && texto.isNotBlank()) onParcial(texto)
                                 }
-                                is RecognitionEvent.EndOfUtterance -> eouLocal = maxOf(eouLocal, ev.probability)
+                                is RecognitionEvent.EndOfUtterance -> {
+                                    if (despierto) eouLocal = maxOf(eouLocal, ev.probability)
+                                }
                                 is RecognitionEvent.Unknown -> {}
                             }
                         }
@@ -171,14 +212,26 @@ class VozMotor(private val ctx: Context) {
                             val a = abs(cortos[k].toInt())
                             if (a > pico) pico = a
                         }
+                        val ahora = System.currentTimeMillis()
+                        if (!despierto) {
+                            if (ahora - inicio >= MAX_ESPERA_MS) {
+                                runCatching { rec.stop() }
+                                onError("No escuché «Vendí». Vuelve a intentarlo.")
+                                return
+                            }
+                            continue
+                        }
                         if (pico > UMBRAL_VOZ) {
                             hablo = true
                             silencioMs = 0
-                        } else if (hablo) {
+                        } else {
                             silencioMs += 100
                         }
+                        // Solo dijo «Vendí» y se calló: cierra y deja que el panel vuelva a esperar
+                        if (!hablo && silencioMs >= SIN_ORDEN_MS) break
                         if (hablo && dichas.isNotEmpty() && silencioMs >= SILENCIO_MS) break
                         if (hablo && eou >= 0.75 && silencioMs >= 400) break
+                        if (ahora - inicioOrden >= MAX_ORDEN_MS) break
                     }
                     runCatching { rec.stop() }
                     for (ev in reconocedor.finish()) {
@@ -206,12 +259,14 @@ class VozMotor(private val ctx: Context) {
 
     companion object {
         private const val TASA = 16000
-        private const val MAX_MS = 20_000L
+        private const val MAX_ESPERA_MS = 60_000L
+        private const val MAX_ORDEN_MS = 15_000L
+        private const val SIN_ORDEN_MS = 1200
         private const val SILENCIO_MS = 1600
         private const val UMBRAL_VOZ = 900
         private val PISTAS = listOf(
-            "dólares", "pesos", "cup", "efectivo", "transferencia", "cliente",
-            "esmalte", "perfume", "crema", "labial"
+            "vendí", "vendi", "dólares", "pesos", "cup", "efectivo", "transferencia",
+            "cliente", "para", "crea una venta", "esmalte", "perfume", "crema", "labial"
         )
     }
 }

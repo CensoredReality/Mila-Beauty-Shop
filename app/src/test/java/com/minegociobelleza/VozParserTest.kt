@@ -99,4 +99,42 @@ class VozParserTest {
         val v = VozParser.interpretar("   ")
         assertTrue(!v.hayDatos)
     }
+
+    @Test
+    fun llamadaConOrdenCompleta() {
+        val v = VozParser.interpretar("Vendí, crea una venta de 300 pesos de un Perfume para Ana")
+        assertEquals("Perfume", v.producto)
+        assertEquals("300", v.monto)
+        assertEquals("CUP", v.moneda)
+        assertEquals("Ana", v.cliente)
+        assertTrue(VozParser.contieneLlamada("Vendí, crea una venta de 300 pesos"))
+        assertTrue(VozParser.soloLlamada("Vendí"))
+        assertTrue(VozParser.soloLlamada("Oye, Vendí"))
+        assertTrue(!VozParser.soloLlamada("Vendí, crea una venta"))
+    }
+
+    @Test
+    fun ordenSinLlamada() {
+        val v = VozParser.interpretar("Crea una venta de 300 pesos de un Perfume para Ana")
+        assertEquals("Perfume", v.producto)
+        assertEquals("300", v.monto)
+        assertEquals("CUP", v.moneda)
+        assertEquals("Ana", v.cliente)
+    }
+
+    @Test
+    fun ordenConProductoAntesDelPrecio() {
+        val v = VozParser.interpretar("Vendí, crea una venta de un esmalte para Ana a 5 dólares")
+        assertEquals("Esmalte", v.producto)
+        assertEquals("5", v.monto)
+        assertEquals("USD", v.moneda)
+        assertEquals("Ana", v.cliente)
+    }
+
+    @Test
+    fun productoConDeInteriorSeConserva() {
+        val v = VozParser.interpretar("Crea una venta de 300 pesos de crema de manos para Ana")
+        assertEquals("Crema de manos", v.producto)
+        assertEquals("Ana", v.cliente)
+    }
 }

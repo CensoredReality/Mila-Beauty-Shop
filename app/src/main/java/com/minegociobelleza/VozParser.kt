@@ -21,6 +21,7 @@ data class VozVenta(
  *
  * Ejemplos:
  * - «Vendí un esmalte a cinco dólares» → producto Esmalte, 5 USD.
+ * - «Vendí, crea una venta de 300 pesos de un Perfume para Ana» → Perfume, 300 CUP, Ana.
  * - «Dos perfumes a 300 pesos para Ana» → producto Dos perfumes, 300 CUP, cliente Ana.
  */
 internal object VozParser {
@@ -50,9 +51,13 @@ internal object VozParser {
     )
 
     private val VERBOS_INICIO = setOf(
-        "vendi", "vendo", "vende", "vendimos", "cobre", "cobro", "cobramos", "recibi", "recibimos",
-        "me", "le", "se", "dieron", "dio", "apunta", "apunte", "anota", "anote", "pon", "ponme",
-        "agrega", "agregar", "registra", "registre", "haz", "hice", "nueva", "nuevo", "venta", "cobrar"
+        "vendi", "vendo", "vende", "vendimos", "vendeme", "vender",
+        "cobre", "cobro", "cobramos", "recibi", "recibimos", "cobrame", "cobra",
+        "me", "le", "se", "dieron", "dio", "apunta", "apunte", "anota", "anote",
+        "anotame", "apuntame", "pon", "ponme", "agrega", "agregar", "agregame",
+        "registra", "registre", "registrame", "haz", "hazme", "hice",
+        "crea", "crear", "creame", "nueva", "nuevo", "venta", "cobrar",
+        "oye", "hola", "ey"
     )
     private val ARTICULOS = setOf("un", "una", "el", "la", "los", "las", "lo")
     private val CONECTORES = setOf(
@@ -70,7 +75,19 @@ internal object VozParser {
         "transferencia" to "Transferencia",
         "transferencias" to "Transferencia"
     )
+    private val LLAMADAS = setOf("vendi")
+    private val MULETILLAS = setOf("oye", "hola", "ey")
     private val SOLO_DIGITOS = Regex("^\\d+(?:[.,]\\d+)?$")
+
+    /** ¿La frase llama a Vendí por su nombre? Acepta «Vendí», «vendi» y con puntuación. */
+    fun contieneLlamada(frase: String): Boolean =
+        tokenizar(frase).any { it.norm in LLAMADAS }
+
+    /** ¿La frase solo llama a Vendí, sin ninguna orden después? */
+    fun soloLlamada(frase: String): Boolean {
+        val t = tokenizar(frase).filter { it.norm !in MULETILLAS }
+        return t.isNotEmpty() && t.all { it.norm in LLAMADAS }
+    }
 
     fun interpretar(frase: String): VozVenta {
         val t = tokenizar(frase)
@@ -132,27 +149,31 @@ internal object VozParser {
         }
         val precio = conMoneda ?: mejor
 
-        // 3. Producto: lo dicho antes del precio; si no hay, lo dicho justo después
+        // 3. Producto: lo dicho antes del precio; si no queda, lo dicho justo después
         var producto: String? = null
         if (precio != null) {
             val antes = (0 until precio.span.first)
                 .filter { rangoCliente?.contains(it) != true }
                 .map { t[it].orig to t[it].norm }
                 .toMutableList()
-            while (antes.isNotEmpty() && (antes.last().second in CONECTORES || antes.last().second in PAGOS)) {
-                antes.removeAt(antes.size - 1)
+            fun limpiarBordes(lista: MutableList<Pair<String, String>>) {
+                while (lista.isNotEmpty() && (lista.first().second in VERBOS_INICIO || lista.first().second in ARTICULOS || lista.first().second in CONECTORES)) {
+                    lista.removeAt(0)
+                }
+                while (lista.isNotEmpty() && (lista.last().second in CONECTORES || lista.last().second in PAGOS)) {
+                    lista.removeAt(lista.size - 1)
+                }
             }
-            while (antes.isNotEmpty() && antes.first().second in VERBOS_INICIO) antes.removeAt(0)
-            while (antes.isNotEmpty() && antes.first().second in ARTICULOS) antes.removeAt(0)
+            limpiarBordes(antes)
             antes.removeAll { it.second in PAGOS }
             var texto = antes.joinToString(" ") { it.first }
             if (texto.isBlank()) {
                 val despues = ((precio.span.last + 1) until n)
                     .filter { rangoCliente?.contains(it) != true }
                     .map { t[it].orig to t[it].norm }
-                    .filter { it.second !in PAGOS && it.second !in CONECTORES }
+                    .filter { it.second !in PAGOS }
                     .toMutableList()
-                while (despues.isNotEmpty() && despues.first().second in ARTICULOS) despues.removeAt(0)
+                limpiarBordes(despues)
                 texto = despues.joinToString(" ") { it.first }
             }
             producto = texto.takeIf { it.isNotBlank() }?.let { capitalizar(it) }
@@ -224,7 +245,7 @@ internal object VozParser {
     private fun normalizar(s: String): String {
         val sinAcento = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         return sinAcento.lowercase(Locale.ROOT)
-            .replace("\$", "")
+            .replace("$", "")
             .replace("€", "")
             .trim('"', '“', '”', '(', ')', '¿', '?', '!', '¡', '.', ',', ';', ':', '…', '-')
     }
