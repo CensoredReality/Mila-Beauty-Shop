@@ -55,7 +55,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
         mutableStateOf(Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1) })
     }
     val fmt = remember { SimpleDateFormat("dd/MM/yyyy hh:mm a", Locale("es", "CU")) }
-    var whenLabel by remember { mutableStateOf(fmt.format(selectedCal.time)) }
+    var whenLabel by remember { mutableStateOf(sinCortarHora(fmt.format(selectedCal.time))) }
     var quick by remember { mutableStateOf<String?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -81,7 +81,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                         c.set(Calendar.MINUTE, minute)
                         c.set(Calendar.SECOND, 0)
                         selectedCal = c
-                        whenLabel = fmt.format(c.time)
+                        whenLabel = sinCortarHora(fmt.format(c.time))
                         quick = null
                     },
                     c.get(Calendar.HOUR_OF_DAY),
@@ -170,7 +170,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                             onClick = {
                                 val c = Calendar.getInstance().apply { add(Calendar.HOUR_OF_DAY, 1); set(Calendar.SECOND, 0) }
                                 selectedCal = c
-                                whenLabel = fmt.format(c.time)
+                                whenLabel = sinCortarHora(fmt.format(c.time))
                                 quick = "1h"
                             },
                             label = { Text("En 1 hora") }
@@ -185,7 +185,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                                     set(Calendar.SECOND, 0)
                                 }
                                 selectedCal = c
-                                whenLabel = fmt.format(c.time)
+                                whenLabel = sinCortarHora(fmt.format(c.time))
                                 quick = "manana"
                             },
                             label = { Text("Mañana 9:00") }
@@ -259,7 +259,7 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
                         Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.title, fontWeight = FontWeight.SemiBold)
-                                Text("${item.category} · ${item.whenText}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${item.category} · ${sinCortarHora(item.whenText)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Checkbox(
                                 checked = item.isDone,
@@ -285,3 +285,12 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
         }
     }
 }
+
+/** Une la hora con "a. m." o "PM" para que el formato no se parta en dos líneas */
+internal fun sinCortarHora(texto: String): String =
+    texto.replace(" a. m.", "\u00A0a.\u00A0m.")
+        .replace(" a.\u00A0m.", "\u00A0a.\u00A0m.")
+        .replace(" p. m.", "\u00A0p.\u00A0m.")
+        .replace(" p.\u00A0m.", "\u00A0p.\u00A0m.")
+        .replace(" AM", "\u00A0AM")
+        .replace(" PM", "\u00A0PM")

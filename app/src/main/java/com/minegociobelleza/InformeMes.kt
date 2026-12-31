@@ -246,8 +246,9 @@ fun InformeMesDialog(sales: List<LocalSale>, onClose: () -> Unit) {
                 OutlinedButton(
                     onClick = { desfase-- },
                     shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                ) { Text("‹ Mes") }
+                ) { Text("‹ Mes", maxLines = 1, softWrap = false) }
                 PrimaryActionButton(
                     text = "Compartir",
                     onClick = { compartirInformeMes(context, imagen, anio, mes) },
@@ -257,8 +258,9 @@ fun InformeMesDialog(sales: List<LocalSale>, onClose: () -> Unit) {
                     onClick = { if (desfase < 0) desfase++ },
                     enabled = desfase < 0,
                     shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                ) { Text("Mes ›") }
+                ) { Text("Mes ›", maxLines = 1, softWrap = false) }
             }
         }
     ) {

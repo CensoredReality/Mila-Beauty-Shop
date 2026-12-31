@@ -238,7 +238,10 @@ fun MetricasDialog(sales: List<LocalSale>, onClose: () -> Unit) {
                             )
                         }
                     } else {
-                        // KPIs en celdas compactas, con la variación debajo
+                        // KPIs en celdas compactas, con la variación debajo.
+                        // En pantalla estrecha la cifra puede ocupar dos líneas.
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val kpiEstrecho = maxWidth < 300.dp
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -250,6 +253,7 @@ fun MetricasDialog(sales: List<LocalSale>, onClose: () -> Unit) {
                                 value = d.ventas.toString(),
                                 delta = variacion(ventasAct, ventasPrev),
                                 tono = tonoDe(ventasAct, ventasPrev),
+                                estrecho = kpiEstrecho,
                                 modifier = Modifier.weight(1f)
                             )
                             KpiCell(
@@ -257,6 +261,7 @@ fun MetricasDialog(sales: List<LocalSale>, onClose: () -> Unit) {
                                 value = "${catalogMoney(d.total)} USD",
                                 delta = variacion(d.total, d.totalPrevio),
                                 tono = tonoDe(d.total, d.totalPrevio),
+                                estrecho = kpiEstrecho,
                                 modifier = Modifier.weight(1.25f)
                             )
                             KpiCell(
@@ -264,8 +269,10 @@ fun MetricasDialog(sales: List<LocalSale>, onClose: () -> Unit) {
                                 value = "${catalogMoney(d.ticket)} USD",
                                 delta = variacion(d.ticket, d.ticketPrevio),
                                 tono = tonoDe(d.ticket, d.ticketPrevio),
+                                estrecho = kpiEstrecho,
                                 modifier = Modifier.weight(1.25f)
                             )
+                        }
                         }
 
                         // Productos más vendidos
@@ -417,6 +424,7 @@ private fun KpiCell(
     value: String,
     delta: String?,
     tono: Tono,
+    estrecho: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
@@ -441,7 +449,7 @@ private fun KpiCell(
                 lineHeight = 19.sp,
                 fontWeight = FontWeight.Bold,
                 color = c.onSurface,
-                maxLines = 1,
+                maxLines = if (estrecho) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 style = LocalTextStyle.current.tnum
             )

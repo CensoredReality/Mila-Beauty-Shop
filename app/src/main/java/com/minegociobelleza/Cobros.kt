@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -75,6 +76,7 @@ fun totalUsd(list: List<LocalSale>): BigDecimal =
 
 fun equivalente(list: List<LocalSale>): String = "≈ ${plain(totalUsd(list))} USD en total"
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = null, onSave: (LocalSale) -> Unit) {
     val ctx0 = LocalContext.current
@@ -385,8 +387,12 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                     )
                 }
                 SeccionVenta("Cobro") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(listOf("USD", "CUP", "Mixto", "Otra")) { m ->
+                    // Si no caben en una línea, bajan a la siguiente en vez de cortarse
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf("USD", "CUP", "Mixto", "Otra").forEach { m ->
                             FilterChip(selected = mode == m, onClick = {
                                 if (m == "Mixto" && mode != "Mixto") {
                                     usdText = ""
