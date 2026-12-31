@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,6 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -141,7 +145,7 @@ private fun CabeceraMenu(tasa: String, caja: String, sinRed: Boolean) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
                     painter = painterResource(id = R.drawable.ic_logo),
-                    contentDescription = "Logo",
+                    contentDescription = null,
                     modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp))
                 )
                 Spacer(Modifier.width(10.dp))
@@ -225,7 +229,7 @@ private fun FilaMenu(etiqueta: String, icono: ImageVector, activa: Boolean, onCl
         shape = RoundedCornerShape(16.dp),
         color = fondo,
         contentColor = tinta,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).semantics { selected = activa }
     ) {
         Row(
             Modifier.padding(start = 10.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
@@ -296,7 +300,8 @@ private fun OpcionTema(etiqueta: String, icono: ImageVector, activa: Boolean, mo
         modifier
             .clip(RoundedCornerShape(12.dp))
             .background(fondo)
-            .clickable(onClick = onClick)
+            .heightIn(min = 48.dp)
+            .selectable(selected = activa, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically

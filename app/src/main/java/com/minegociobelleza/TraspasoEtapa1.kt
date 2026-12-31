@@ -144,12 +144,13 @@ internal fun Etapa1Traspaso(
         )
         if (rol == RolTraspaso.ENVIAR) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Código de enlace", fontSize = 11.sp, color = TextoSecT)
+            Text("Código de enlace", fontSize = 12.sp, color = TextoSecT)
             Row(
               modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(SuperficieAltaT)
                 .border(1.dp, BordeT, RoundedCornerShape(999.dp))
-                .clickable { onCopiar() }
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .clickable(onClickLabel = "Copiar código") { onCopiar() }
+                .heightIn(min = 40.dp)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -178,7 +179,7 @@ internal fun Etapa1Traspaso(
           } else {
             Text(
               "El código se lee solo al escanear el QR del otro teléfono.",
-              fontSize = 11.sp, color = TextoSecT, textAlign = TextAlign.Center
+              fontSize = 12.sp, color = TextoSecT, textAlign = TextAlign.Center
             )
           }
         }
@@ -189,7 +190,7 @@ internal fun Etapa1Traspaso(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           Icon(Icons.Default.WifiOff, contentDescription = null, tint = TextoSecT, modifier = Modifier.size(15.dp))
-          Text("No requiere internet ni datos móviles.", fontSize = 11.sp, color = TextoSecT, textAlign = TextAlign.Center)
+          Text("No requiere internet ni datos móviles.", fontSize = 12.sp, color = TextoSecT, textAlign = TextAlign.Center)
         }
       }
     }
@@ -211,7 +212,7 @@ internal fun Etapa1Traspaso(
                 d.deviceName ?: "Dispositivo", fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 color = TextoT, maxLines = 1, overflow = TextOverflow.Ellipsis
               )
-              Text("Toca para conectar", fontSize = 11.sp, color = TextoSecT)
+              Text("Toca para conectar", fontSize = 12.sp, color = TextoSecT)
             }
           }
         }
@@ -282,14 +283,14 @@ private fun GuiaTraspaso() {
           "Al unir, el catálogo agrega productos nuevos y actualiza precios y nombres de los que ya tienes. " +
           "Si eliges reemplazar, solo se cambia lo que trae el paquete y antes se guarda un respaldo. " +
           "El traspaso no lleva clientes, notas, recordatorios, tarjetas ni ajustes: para pasar todo a un teléfono nuevo usa Copia de seguridad.",
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         lineHeight = 15.sp,
         color = TextoSecT
       )
     } else {
       Text(
         "Cuatro pasos. No hace falta internet.",
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         color = TextoSecT
       )
     }
@@ -303,7 +304,7 @@ private fun PasoGuia(numero: String, texto: String) {
       Modifier.size(18.dp).clip(CircleShape).background(EsmeraldaT),
       contentAlignment = Alignment.Center
     ) {
-      Text(numero, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+      Text(numero, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
     }
     Text(texto, fontSize = 12.sp, lineHeight = 16.sp, color = TextoT, modifier = Modifier.weight(1f))
   }

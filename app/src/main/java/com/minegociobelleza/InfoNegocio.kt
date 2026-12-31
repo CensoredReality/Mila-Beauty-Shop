@@ -52,6 +52,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -264,7 +266,7 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
                         )
                         Text(
                             if (hayCambios) "Cambios sin guardar" else "Así aparece en tus tickets",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = if (hayCambios) MaterialTheme.colorScheme.tertiary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -376,7 +378,7 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
                     // Guardar va aquí, junto a WhatsApp: así siempre se llega a él con scroll
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         VendiSecondaryButton(
-                            text = "WhatsApp",
+                            text = "Compartir",
                             onClick = { guardar(); compartir() },
                             modifier = Modifier.weight(1f),
                             icon = Icons.Default.Share
@@ -390,7 +392,7 @@ fun InfoNegocioDialog(onClose: () -> Unit) {
                     }
                     TextButton(
                         onClick = { if (hayCambios) confirmarSalida = true else onClose() },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             "Cerrar sin guardar",
@@ -528,13 +530,13 @@ private fun MedioSlot(
                 )
                 Text(
                     detalle,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = c.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(onClick = onElegir, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = onElegir) {
                 Icon(
                     Icons.Default.Edit,
                     contentDescription = if (imagen == null) "Elegir $titulo" else "Reemplazar $titulo",
@@ -543,7 +545,7 @@ private fun MedioSlot(
                 )
             }
             if (onQuitar != null) {
-                IconButton(onClick = onQuitar, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onQuitar) {
                     Icon(
                         Icons.Default.Delete,
                         contentDescription = "Quitar $titulo",
@@ -581,7 +583,7 @@ private fun HorarioSlot(
         ) {
             Text(
                 etiqueta,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = c.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -626,15 +628,14 @@ private fun HorarioCampo(titulo: String, valor: String, onCambio: (String) -> Un
         if ((inicio == null) != (fin == null)) {
             Text(
                 "Completa apertura y cierre para guardar este horario.",
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         if (inicio != null || fin != null) {
             TextButton(
                 onClick = { inicio = null; fin = null; onCambio("") },
-                contentPadding = PaddingValues(horizontal = 4.dp),
-                modifier = Modifier.heightIn(min = 28.dp)
+                contentPadding = PaddingValues(horizontal = 4.dp)
             ) {
                 Text("Quitar horario", fontSize = 12.sp)
             }
@@ -687,6 +688,7 @@ private fun TarjetaVistaPrevia(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
                 .clickable(onClick = onAlternar)
+                .semantics { stateDescription = if (abierta) "Abierta" else "Cerrada" }
                 .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -708,7 +710,7 @@ private fun TarjetaVistaPrevia(
                 )
                 Text(
                     "Lo que se envía por WhatsApp",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = c.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -754,8 +756,7 @@ private fun TarjetaVistaPrevia(
                 TextButton(
                     onClick = onCopiar,
                     enabled = mensaje.isNotEmpty(),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    modifier = Modifier.heightIn(min = 32.dp)
+                    contentPadding = PaddingValues(horizontal = 6.dp)
                 ) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))

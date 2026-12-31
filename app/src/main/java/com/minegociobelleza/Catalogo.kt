@@ -37,6 +37,9 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -277,7 +280,9 @@ fun CatalogoDialog(onClose: () -> Unit) {
             title = { Text("¿Borrar este producto?") },
             text = { Text(item.name) },
             confirmButton = {
-                TextButton({ scope.launch { db.products().delete(item.id) }; deleting = null }) { Text("Borrar") }
+                TextButton({ scope.launch { db.products().delete(item.id) }; deleting = null }) {
+                    Text("Borrar producto", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
         )
@@ -297,7 +302,11 @@ private fun CategoriaRow(
     onToggle: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onToggle),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onToggle)
+            .semantics { stateDescription = if (abierta) "Abierta" else "Cerrada" },
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -337,7 +346,9 @@ private fun CategoriaRow(
             ) {
                 Text(
                     text = "$cantidad",
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                    modifier = Modifier
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                        .semantics { contentDescription = if (cantidad == 1) "1 producto" else "$cantidad productos" },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -707,7 +718,7 @@ private fun ProductoSelectorRow(
                     }
                 }
             }
-            IconButton(onClick = onMenos, enabled = enCesta, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = onMenos, enabled = enCesta) {
                 Icon(Icons.Default.Remove, "Quitar uno de ${producto.name}", modifier = Modifier.size(18.dp))
             }
             Text(
@@ -718,7 +729,7 @@ private fun ProductoSelectorRow(
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
             )
-            IconButton(onClick = onMas, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = onMas) {
                 Icon(Icons.Default.Add, "Agregar uno de ${producto.name}", modifier = Modifier.size(18.dp))
             }
         }
@@ -793,19 +804,37 @@ fun ReorderCategoriesDialog(
                             tonalElevation = if (isDragging) 6.dp else 0.dp,
                             color = if (isDragging) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-                                    .onSizeChanged { itemHeight = it.height.toFloat() },
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.DragHandle, contentDescription = "Arrastrar",
                                     tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(name, modifier = Modifier.weight(1f).padding(start = 10.dp),
+                                Text(name, modifier = Modifier.weight(1f).padding(start = 8.dp),
                                     fontWeight = if (isDragging) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                                IconButton({ renombrando = name to null }, modifier = Modifier.size(40.dp)) {
+                                    color = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val idx = items.indexOf(name)
+                                IconButton(
+                                    onClick = {
+                                        items.removeAt(idx)
+                                        items.add(idx - 1, name)
+                                    },
+                                    enabled = idx > 0
+                                ) {
+                                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Subir $name",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        items.removeAt(idx)
+                                        items.add(idx + 1, name)
+                                    },
+                                    enabled = idx < items.lastIndex
+                                ) {
+                                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Bajar $name",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp))
+                                }
+                                IconButton({ renombrando = name to null }) {
                                     Icon(Icons.Default.Edit, contentDescription = "Renombrar $name",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp))
@@ -822,7 +851,7 @@ fun ReorderCategoriesDialog(
                                 Text(sub, modifier = Modifier.weight(1f).padding(start = 8.dp),
                                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                IconButton({ renombrando = name to sub }, modifier = Modifier.size(40.dp)) {
+                                IconButton({ renombrando = name to sub }) {
                                     Icon(Icons.Default.Edit, contentDescription = "Renombrar $sub",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(16.dp))

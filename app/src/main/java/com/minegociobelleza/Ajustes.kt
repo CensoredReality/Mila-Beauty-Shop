@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -162,7 +163,7 @@ fun AjustesDialog(onClose: () -> Unit) {
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.size(48.dp))
                     }
                     Text(
                         titulo,
@@ -239,14 +240,17 @@ fun AjustesDialog(onClose: () -> Unit) {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("Al salir y volver a la app, pedir bloqueo:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     OPCIONES_ESPERA.forEach { (valor, texto) ->
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            RadioButton(
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth().selectable(
                                                 selected = espera == valor,
                                                 onClick = {
                                                     espera = valor
                                                     prefs.edit().putInt("lock_timeout", valor).apply()
                                                 }
                                             )
+                                        ) {
+                                            RadioButton(selected = espera == valor, onClick = null)
                                             Text(texto, color = MaterialTheme.colorScheme.onSurface)
                                         }
                                     }
@@ -294,13 +298,13 @@ fun AjustesDialog(onClose: () -> Unit) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { umbral = pct; fijarUmbralTasaPct(prefs, pct) },
+                                        .selectable(
+                                            selected = umbral == pct,
+                                            onClick = { umbral = pct; fijarUmbralTasaPct(prefs, pct) }
+                                        ),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    RadioButton(
-                                        selected = umbral == pct,
-                                        onClick = { umbral = pct; fijarUmbralTasaPct(prefs, pct) }
-                                    )
+                                    RadioButton(selected = umbral == pct, onClick = null)
                                     Text("$pct %", color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }

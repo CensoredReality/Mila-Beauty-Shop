@@ -182,7 +182,7 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                     Button(
                         onClick = { nuevo = true },
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.weight(1f).height(44.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Nuevo pedido", maxLines = 1) }
                     OutlinedButton(
                         onClick = {
@@ -192,13 +192,13 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                         },
                         shape = RoundedCornerShape(16.dp),
                         enabled = pedidos.isNotEmpty(),
-                        modifier = Modifier.weight(1f).height(44.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Compartir", maxLines = 1) }
                 }
                 OutlinedTextField(
                     query, { query = it },
                     label = { Text("Buscar pedido") },
-                    placeholder = { Text("Cliente, producto o nota") },
+                    placeholder = { Text("Ej.: María, esmalte rojo") },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
@@ -272,7 +272,7 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                         VentasWidget.actualizar(context)
                     }
                     borrando = null
-                }) { Text("Sí, borrar") }
+                }) { Text("Borrar pedido", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton({ borrando = null }) { Text("Cancelar") } }
         )
@@ -372,7 +372,7 @@ private fun PedidoCard(
                     )
                     if (pedido.wholesale) Text(
                         "Mayorista",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.tertiary,
                         maxLines = 1
@@ -386,7 +386,7 @@ private fun PedidoCard(
                         Text(
                             text = if (items.size == 1) "1 producto" else "${items.size} productos",
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -427,8 +427,7 @@ private fun PedidoCard(
                     }
                     if (plegable) TextButton(
                         onClick = { abierto = !abierto },
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                        modifier = Modifier.heightIn(min = 36.dp)
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
                     ) {
                         Text(
                             if (abierto) "Ver menos" else "Ver los ${items.size} productos",
@@ -443,9 +442,7 @@ private fun PedidoCard(
                 "📝 ${pedido.note}",
                 modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 4.dp),
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             // Total: franja con cifras tabulares, una sola línea
@@ -493,7 +490,6 @@ private fun PedidoCard(
                 FilledTonalIconButton(
                     onClick = onShare,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.size(40.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -502,7 +498,6 @@ private fun PedidoCard(
                 FilledTonalIconButton(
                     onClick = onEdit,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.size(40.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -511,7 +506,6 @@ private fun PedidoCard(
                 FilledTonalIconButton(
                     onClick = onDelete,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.size(40.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer
@@ -522,7 +516,7 @@ private fun PedidoCard(
                     onClick = onCobrar,
                     shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                    modifier = Modifier.heightIn(min = 40.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text("Cobrar", fontWeight = FontWeight.SemiBold) }
             }
         }

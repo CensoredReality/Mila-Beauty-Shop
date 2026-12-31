@@ -18,7 +18,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -145,7 +144,7 @@ fun NotasPanel() {
                             if (n.body.isNotBlank()) Text(n.body, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
                             Text(fecha.format(Date(n.updated)), fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary)
                         }
-                        TextButton({ compartirNota(context, n) }) { Text("Enviar") }
+                        TextButton({ compartirNota(context, n) }) { Text("Compartir") }
                     }
                 }
             }
@@ -159,12 +158,10 @@ fun NotasPanel() {
         var confirmDelete by remember(start.id) { mutableStateOf(false) }
         val focus = remember(start.id) { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
-        val teclado = LocalSoftwareKeyboardController.current
         // Al abrir la nota, el cursor va al texto y se muestra el teclado
         LaunchedEffect(start.id) {
             delay(400)
             runCatching { focus.requestFocus(); keyboard?.show() }
-            teclado?.show()
         }
         val exists = notas.any { it.id == start.id }
 
@@ -192,8 +189,10 @@ fun NotasPanel() {
                     FilterChip(selected = pinned, onClick = { pinned = !pinned }, label = { Text("📌 Fijar arriba") })
                     Button({ guardar() }, Modifier.fillMaxWidth()) { Text("Guardar") }
                     OutlinedButton({ compartirNota(context, Nota(start.id, title, body, pinned, start.updated)) },
-                        Modifier.fillMaxWidth()) { Text("Enviar por WhatsApp") }
-                    if (exists) TextButton({ confirmDelete = true }, Modifier.fillMaxWidth()) { Text("Borrar nota") }
+                        Modifier.fillMaxWidth()) { Text("Compartir nota") }
+                    if (exists) TextButton({ confirmDelete = true }, Modifier.fillMaxWidth()) {
+                        Text("Borrar nota", color = MaterialTheme.colorScheme.error)
+                    }
                     TextButton({ editing = null }, Modifier.fillMaxWidth()) { Text("Cancelar cambios") }
                 }
             }
@@ -206,7 +205,7 @@ fun NotasPanel() {
                 scope.launch { db.notas().delete(start.id) }
                 confirmDelete = false
                 editing = null
-            }) { Text("Borrar") } },
+            }) { Text("Borrar nota", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancelar") } }
         )
     }

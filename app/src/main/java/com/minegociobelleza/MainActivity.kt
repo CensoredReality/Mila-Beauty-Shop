@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -344,7 +345,7 @@ horizontalArrangement = Arrangement.spacedBy(4.dp)
 ) {
 Image(
 painter = painterResource(id = R.drawable.ic_logo),
-contentDescription = "Logo",
+contentDescription = null,
 modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp))
 )
 Box(
@@ -379,7 +380,7 @@ abriendoInfo = false
 .padding(horizontal = 6.dp, vertical = 4.dp),
 contentAlignment = Alignment.CenterStart
 ) {
-Text("Mi Negocio", fontWeight = FontWeight.Bold)
+Text("Vendí", fontWeight = FontWeight.Bold)
 }
 }
 },
@@ -499,7 +500,10 @@ progress.snapTo(0f)
 Box(
 Modifier
 .size(48.dp)
-.semantics { contentDescription = "Crear" }
+.semantics {
+contentDescription = "Crear venta"
+onClick(label = "Crear venta") { showSale = true; true }
+}
 .pointerInput(idx) {
 detectTapGestures(
 onPress = {
@@ -603,21 +607,20 @@ internal fun CintaDemo(onSalir: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "Modo demo · datos de prueba",
-                fontSize = 11.sp,
+"Modo demo · datos de prueba",
+fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f)
             )
             TextButton(
-                onClick = onSalir,
-                contentPadding = PaddingValues(horizontal = 10.dp),
-                modifier = Modifier.heightIn(min = 30.dp)
-            ) {
-                Text(
-                    "Salir",
-                    fontSize = 11.sp,
+onClick = onSalir,
+contentPadding = PaddingValues(horizontal = 10.dp)
+) {
+Text(
+"Salir",
+fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
             }

@@ -82,8 +82,8 @@ fun HistorialTasaDialog(
     val previa = cierrePrevio?.let { MoneyHelper.parse(it) }
 
     val oscuro = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val linea = if (oscuro) MaterialTheme.colorScheme.secondary else Color(0xFF0E6640)
-    val acento = if (oscuro) MaterialTheme.colorScheme.tertiary else Color(0xFFF6C344)
+    val linea = if (oscuro) MaterialTheme.colorScheme.secondary else MarcaVerde
+    val acento = if (oscuro) MaterialTheme.colorScheme.tertiary else MarcaOro
 
     // Serie de la gráfica: de la más antigua a la más nueva, con la tasa actual al final
     val serie = remember(historial, tasaActual) {
@@ -203,7 +203,7 @@ private fun TarjetaTasaActual(
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
                 "Tasa actual",
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = c.onSurfaceVariant,
                 maxLines = 1
@@ -232,7 +232,7 @@ private fun TarjetaTasaActual(
             }
             Text(
                 "1 USD",
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 color = c.onSurfaceVariant,
                 maxLines = 1
             )
@@ -268,7 +268,7 @@ private fun GraficaTendencia(serie: List<BigDecimal>, linea: Color, acento: Colo
     val c = MaterialTheme.colorScheme
     val rejilla = c.outlineVariant
     val fondoTrazo = linea.copy(alpha = 0.12f)
-    val tamanoTexto = 11.sp
+    val tamanoTexto = 12.sp
 
     if (serie.size < 2) {
         Surface(
@@ -288,12 +288,14 @@ private fun GraficaTendencia(serie: List<BigDecimal>, linea: Color, acento: Colo
     }
 
     Column(Modifier.fillMaxWidth()) {
+        val resumenTendencia = "Tendencia de la tasa: ${serie.size} registros, mínimo ${serie.min().stripTrailingZeros().toPlainString()} CUP, máximo ${serie.max().stripTrailingZeros().toPlainString()} CUP, ahora ${serie.last().stripTrailingZeros().toPlainString()} CUP"
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(124.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(c.surfaceContainerLow)
+                .semantics { contentDescription = resumenTendencia }
         ) {
             val valores = serie.map { it.toFloat() }
             val min = valores.minOrNull() ?: 0f
@@ -422,7 +424,7 @@ private fun FilaTasa(
             Column(Modifier.weight(1f)) {
                 Text(
                     fechaCorta(fecha),
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = c.onSurfaceVariant,
                     maxLines = 1,
                     style = LocalTextStyle.current.tnum
@@ -438,7 +440,7 @@ private fun FilaTasa(
                     )
                     Text(
                         textoDelta,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colorDelta,
                         maxLines = 1,
@@ -448,15 +450,14 @@ private fun FilaTasa(
                 if (esActual) {
                     Text(
                         "Tasa en uso",
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         color = c.onSurfaceVariant,
                         maxLines = 1
                     )
                 }
             }
             IconButton(
-                onClick = onCopiar,
-                modifier = Modifier.size(38.dp)
+                onClick = onCopiar
             ) {
                 Icon(
                     Icons.Default.ContentCopy,
@@ -467,8 +468,7 @@ private fun FilaTasa(
             }
             if (!esActual) {
                 IconButton(
-                    onClick = onAplicar,
-                    modifier = Modifier.size(38.dp)
+                    onClick = onAplicar
                 ) {
                     Icon(
                         Icons.Default.Check,
@@ -478,7 +478,7 @@ private fun FilaTasa(
                     )
                 }
             } else {
-                Spacer(Modifier.width(38.dp))
+                Spacer(Modifier.width(48.dp))
             }
         }
     }

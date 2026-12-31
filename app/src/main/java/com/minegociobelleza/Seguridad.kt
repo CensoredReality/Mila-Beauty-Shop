@@ -155,7 +155,13 @@ fun Puerta(splashActivo: Boolean = false, content: @Composable () -> Unit) {
     if (locked && !splashActivo) Dialog({ activity.moveTaskToBack(true) }, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                Text("Mi Negocio está protegido", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Vendí está protegido", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Confirma tu PIN, patrón o huella para entrar.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
                 Spacer(Modifier.height(20.dp))
                 Button({ ask() }, Modifier.fillMaxWidth()) { Text("Desbloquear") }
             }

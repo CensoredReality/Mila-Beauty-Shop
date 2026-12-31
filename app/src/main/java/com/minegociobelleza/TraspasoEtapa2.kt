@@ -65,12 +65,12 @@ internal fun Etapa2Traspaso(progreso: ProgresoTransferencia, onCancelar: () -> U
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
-                Text(if (progreso.completa) "Completado" else "Transfiriendo", fontSize = 11.sp, color = TextoSecT)
+                Text(if (progreso.completa) "Completado" else "Transfiriendo", fontSize = 12.sp, color = TextoSecT)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Transferido", fontSize = 11.sp, color = TextoSecT)
+                Text("Transferido", fontSize = 12.sp, color = TextoSecT)
                 Text(
                     "${formatoBytes(progreso.enviados)} / ${formatoBytes(progreso.total)}",
                     fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextoT,
@@ -78,7 +78,7 @@ internal fun Etapa2Traspaso(progreso: ProgresoTransferencia, onCancelar: () -> U
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Velocidad", fontSize = 11.sp, color = TextoSecT)
+                Text("Velocidad", fontSize = 12.sp, color = TextoSecT)
                 Text(
                     formatoVelocidad(progreso.velocidadBps),
                     fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = EsmeraldaClaroT,
@@ -91,7 +91,7 @@ internal fun Etapa2Traspaso(progreso: ProgresoTransferencia, onCancelar: () -> U
                 .border(1.dp, BordeT, RoundedCornerShape(24.dp))
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Paquete en curso", fontSize = 11.sp, color = TextoSecT)
+                Text("Paquete en curso", fontSize = 12.sp, color = TextoSecT)
                 Text(
                     progreso.paquete, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = TextoT,
                     style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
@@ -100,7 +100,7 @@ internal fun Etapa2Traspaso(progreso: ProgresoTransferencia, onCancelar: () -> U
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = EsmeraldaClaroT, modifier = Modifier.size(18.dp))
                     Column {
-                        Text("Dispositivo conectado", fontSize = 11.sp, color = TextoSecT)
+                        Text("Dispositivo conectado", fontSize = 12.sp, color = TextoSecT)
                         Text(progreso.dispositivo, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextoT)
                     }
                 }

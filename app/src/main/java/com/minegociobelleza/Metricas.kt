@@ -193,7 +193,7 @@ fun MetricasDialog(sales: List<LocalSale>, onClose: () -> Unit) {
 
                 Text(
                     "Comparado con los ${rango.dias} días anteriores",
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = c.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -302,8 +302,8 @@ fun MetricasDialog(sales: List<LocalSale>, onClose: () -> Unit) {
                                         ) {
                                             Text(
                                                 text = (i + 1).toString(),
-                                                modifier = Modifier.width(22.dp).padding(vertical = 3.dp),
-                                                fontSize = 11.sp,
+                                                modifier = Modifier.width(24.dp).padding(vertical = 3.dp),
+                                                fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 textAlign = TextAlign.Center,
                                                 color = if (i == 0) c.onPrimaryContainer else c.onSurfaceVariant,
@@ -359,7 +359,7 @@ fun MetricasDialog(sales: List<LocalSale>, onClose: () -> Unit) {
                                     ) {
                                         Text(
                                             etiquetaHora(e.first),
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             color = c.onSurfaceVariant,
                                             maxLines = 1,
                                             style = LocalTextStyle.current.tnum
@@ -381,7 +381,7 @@ fun MetricasDialog(sales: List<LocalSale>, onClose: () -> Unit) {
                                         }
                                         Text(
                                             if (e.second == 1) "1 venta" else "${e.second} ventas",
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = c.onSurfaceVariant,
                                             maxLines = 1,
@@ -429,7 +429,7 @@ private fun KpiCell(
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(
                 label,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = c.onSurfaceVariant,
                 maxLines = 1,
@@ -446,9 +446,9 @@ private fun KpiCell(
                 style = LocalTextStyle.current.tnum
             )
             Text(
-                delta ?: "sin datos previos",
-                fontSize = 10.sp,
-                lineHeight = 13.sp,
+                delta ?: "sin datos",
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
                 fontWeight = if (delta != null) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (delta != null) colorTono(tono) else c.onSurfaceVariant.copy(alpha = 0.7f),
                 maxLines = 1,
@@ -468,7 +468,7 @@ private fun etiquetaHora(hora: Int): String =
 private fun SectionLabel(text: String) {
     Text(
         text,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,

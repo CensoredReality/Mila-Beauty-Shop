@@ -124,11 +124,11 @@ class CapturasNegocioTest {
     }
 
     @Test
-    fun guardar_va_junto_a_whatsapp() {
+    fun guardar_va_junto_a_compartir() {
         abrir(oscuro = true)
         // Los dos botones viven dentro del scroll, no en un pie fijo
         compose.onNodeWithText("Guardar").assertExists()
-        compose.onNodeWithText("WhatsApp").assertExists()
+        compose.onNodeWithText("Compartir").assertExists()
         compose.onNodeWithText("Cerrar sin guardar").assertExists()
     }
 }

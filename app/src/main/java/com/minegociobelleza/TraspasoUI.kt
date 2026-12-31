@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -23,6 +24,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,7 +55,8 @@ internal fun CapsulaT(texto: String, activo: Boolean, onClick: () -> Unit, modif
             .clip(RoundedCornerShape(999.dp))
             .background(if (activo) EsmeraldaT else SuperficieAltaT)
             .border(1.dp, if (activo) EsmeraldaClaroT.copy(alpha = 0.5f) else BordeT, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
+            .heightIn(min = 48.dp)
+            .selectable(selected = activo, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -81,6 +86,7 @@ internal fun TarjetaRol(
             .background(if (activo) EsmeraldaSuaveT else SuperficieT)
             .border(1.dp, if (activo) EsmeraldaClaroT.copy(alpha = 0.55f) else BordeT, RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
+            .semantics { selected = activo }
             .padding(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -92,7 +98,7 @@ internal fun TarjetaRol(
                 Icon(icono, contentDescription = null, tint = if (activo) Color.White else TextoSecT, modifier = Modifier.size(21.dp))
             }
             Text(titulo, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextoT)
-            Text(sub, fontSize = 11.sp, color = TextoSecT, lineHeight = 15.sp)
+            Text(sub, fontSize = 12.sp, color = TextoSecT, lineHeight = 16.sp)
         }
     }
 }
@@ -152,7 +158,7 @@ internal fun MetricaT(valor: String, titulo: String, detalle: String, destacada:
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
             )
             Text(titulo, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextoT)
-            Text(detalle, fontSize = 11.sp, color = TextoSecT)
+            Text(detalle, fontSize = 12.sp, color = TextoSecT)
         }
     }
 }

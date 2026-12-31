@@ -164,6 +164,7 @@ fun ClientesDialog(
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var limiteDe by remember { mutableStateOf<FichaCliente?>(null) }
+    var cobrandoTodo by remember { mutableStateOf<FichaCliente?>(null) }
 
     val fichas = remember(sales, clientes) { fichasDeClientes(sales, clientes) }
     val visibles = remember(fichas, query) {
@@ -245,7 +246,6 @@ fun ClientesDialog(
                                         f.nombre,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -271,7 +271,7 @@ fun ClientesDialog(
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(onClick = { limiteDe = f }) { Text("Límite") }
-                                    if (f.pendientes > 0) TextButton(onClick = { cobrarTodo(f) }) {
+                                    if (f.pendientes > 0) TextButton(onClick = { cobrandoTodo = f }) {
                                         Text("Cobrar todo")
                                     }
                                 }
@@ -281,6 +281,26 @@ fun ClientesDialog(
                 }
             }
         }
+    }
+
+    cobrandoTodo?.let { f ->
+        AlertDialog(
+            onDismissRequest = { cobrandoTodo = null },
+            title = { Text("¿Cobrar todo lo de ${f.nombre}?") },
+            text = {
+                Text(
+                    if (f.pendientes == 1) "Se marcará 1 venta como cobrada y dejará de contar como deuda."
+                    else "Se marcarán ${f.pendientes} ventas como cobradas (${montoUsd(f.deudaUsd)} USD) y dejarán de contar como deuda."
+                )
+            },
+            confirmButton = {
+                TextButton({
+                    cobrarTodo(f)
+                    cobrandoTodo = null
+                }) { Text("Cobrar todo") }
+            },
+            dismissButton = { TextButton({ cobrandoTodo = null }) { Text("Cancelar") } }
+        )
     }
 
     limiteDe?.let { f ->

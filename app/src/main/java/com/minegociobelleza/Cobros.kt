@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -550,7 +552,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                             enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Enviar ticket por WhatsApp", fontSize = 13.sp) }
+                        ) { Text("Compartir ticket como texto", fontSize = 13.sp) }
                         OutlinedButton(
                             onClick = { compartirTicketImagen(ctx, datosTicket()) },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -566,8 +568,8 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
             onDismissRequest = { showAnomaly = false },
             title = { Text("Posible error") },
             text = { Text(anomalyMessage) },
-            confirmButton = { TextButton(onClick = { showAnomaly = false; doSave() }) { Text("Sí, guardar") } },
-            dismissButton = { TextButton(onClick = { showAnomaly = false }) { Text("No") } }
+            confirmButton = { TextButton(onClick = { showAnomaly = false; doSave() }) { Text("Guardar igual") } },
+            dismissButton = { TextButton(onClick = { showAnomaly = false }) { Text("Volver a revisar") } }
         )
     }
 }
@@ -702,7 +704,7 @@ private fun FiadoToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, fa
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onCheckedChange(!checked) }
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
                 .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -718,14 +720,14 @@ private fun FiadoToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, fa
                     if (faltaNombre) "Escribe el nombre del cliente para guardar la deuda."
                     else if (checked) "No entra en la caja de hoy. Se suma a la deuda del cliente."
                     else "Apágalo si el cliente paga ahora y la venta entra en la caja.",
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     color = if (faltaNombre) c.error
                     else if (checked) c.onTertiaryContainer.copy(alpha = 0.85f) else c.onSurfaceVariant,
                     maxLines = 3
                 )
             }
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            Switch(checked = checked, onCheckedChange = null)
         }
     }
 }

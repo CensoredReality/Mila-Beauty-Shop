@@ -53,7 +53,7 @@ internal fun Etapa3Traspaso(
           Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = EsmeraldaClaroT, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
-          Text("Origen del paquete", fontSize = 11.sp, color = TextoSecT)
+          Text("Origen del paquete", fontSize = 12.sp, color = TextoSecT)
           Text(
             v.paquete.deviceName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextoT,
             maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -98,7 +98,7 @@ internal fun Etapa3Traspaso(
               if (cats.isEmpty()) null
               else "${cats.size} ${if (cats.size == 1) "categoría nueva" else "categorías nuevas"}"
             ).joinToString(" · ").ifEmpty { "Sin cambios en el catálogo" },
-            fontSize = 11.sp, color = TextoSecT,
+            fontSize = 12.sp, color = TextoSecT,
             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
           )
           if (cats.isNotEmpty()) {
@@ -127,7 +127,7 @@ internal fun Etapa3Traspaso(
             if (v.pedidosNuevos == 0) "No hay pedidos nuevos"
             else "${v.pedidosNuevos} ${if (v.pedidosNuevos == 1) "nuevo" else "nuevos"} · " +
               "${v.pedidosExistentes} ya ${if (v.pedidosExistentes == 1) "existe" else "existen"}",
-            fontSize = 11.sp, color = TextoSecT,
+            fontSize = 12.sp, color = TextoSecT,
             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
           )
         }
@@ -171,7 +171,7 @@ internal fun Etapa3Traspaso(
             )
             Text(
               "${d.cantidad} ${if (d.cantidad == 1) "venta" else "ventas"}",
-              fontSize = 11.sp, color = TextoSecT,
+              fontSize = 12.sp, color = TextoSecT,
               style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
             )
           }
@@ -183,7 +183,7 @@ internal fun Etapa3Traspaso(
         }
         if (i < diasVisibles.lastIndex) HorizontalDivider(color = BordeT)
       }
-      if (v.dias.size > 4) Text("+ ${v.dias.size - 4} días más en el paquete", fontSize = 11.sp, color = TextoSecT)
+      if (v.dias.size > 4) Text("+ ${v.dias.size - 4} días más en el paquete", fontSize = 12.sp, color = TextoSecT)
     }
     if (v.pagos.isNotEmpty()) {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,9 +200,9 @@ internal fun Etapa3Traspaso(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-              Text(p.etiqueta, fontSize = 11.sp, color = TextoT)
+              Text(p.etiqueta, fontSize = 12.sp, color = TextoT)
               Text(
-                "· ${p.cantidad}", fontSize = 11.sp, color = EsmeraldaClaroT,
+                "· ${p.cantidad}", fontSize = 12.sp, color = EsmeraldaClaroT,
                 fontWeight = FontWeight.Bold,
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
               )
@@ -241,7 +241,7 @@ internal fun Etapa3Traspaso(
         "Antes guarda un respaldo y lo borra al terminar. Si algo falla, tus datos quedan como estaban.\n\n" +
         "El traspaso no lleva clientes, notas, recordatorios, tarjetas ni ajustes: para pasar todo a un " +
         "teléfono nuevo usa Copia de seguridad.",
-      fontSize = 11.sp, color = TextoSecT, lineHeight = 16.sp
+      fontSize = 12.sp, color = TextoSecT, lineHeight = 16.sp
     )
     Spacer(Modifier.height(100.dp))
   }
