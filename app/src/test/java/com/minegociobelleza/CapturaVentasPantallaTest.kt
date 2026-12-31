@@ -31,6 +31,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performScrollToNode
@@ -166,8 +167,10 @@ class CapturaVentasPantallaTest {
         }
         compose.waitForIdle()
         guardar("ventas-pantalla-completa.png")
-        // Baja hasta el día con montos largos para verlo completo junto al rail
-        compose.onAllNodes(hasScrollAction())[1].performScrollToNode(hasText("Martes 29/12/2026"))
+        // Baja hasta el día con montos largos para verlo completo junto al rail.
+        // Se elige la LazyColumn (tiene ScrollToIndex) y no las filas con scroll horizontal.
+        compose.onNode(hasScrollAction() and hasScrollToIndexAction())
+            .performScrollToNode(hasText("Martes 29/12/2026"))
         compose.waitForIdle()
         guardar("ventas-pantalla-dia-largo.png")
     }
