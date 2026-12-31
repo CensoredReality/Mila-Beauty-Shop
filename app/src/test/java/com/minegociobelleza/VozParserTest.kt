@@ -137,4 +137,22 @@ class VozParserTest {
         assertEquals("Crema de manos", v.producto)
         assertEquals("Ana", v.cliente)
     }
+
+    @Test
+    fun productoConCantidadEnDigitos() {
+        val v = VozParser.interpretar("3 esmaltes a 15 dólares para Luis")
+        assertEquals("3 esmaltes", v.producto)
+        assertEquals(3, v.cantidad)
+        assertEquals("15", v.monto)
+        assertEquals("USD", v.moneda)
+        assertEquals("Luis", v.cliente)
+    }
+
+    @Test
+    fun productoParaClienteSinPrecio() {
+        val v = VozParser.interpretar("Vendí un perfume para Ana")
+        assertEquals("Perfume", v.producto)
+        assertEquals("Ana", v.cliente)
+        assertNull(v.monto)
+    }
 }

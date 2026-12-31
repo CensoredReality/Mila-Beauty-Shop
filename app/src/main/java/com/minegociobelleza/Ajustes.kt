@@ -519,10 +519,15 @@ fun AjustesDialog(onClose: () -> Unit) {
 
                                 FilaSwitch(
                                     "Escuchar «Vendí» en segundo plano",
-                                    "Se activa al salir de la app y se apaga al volver. Usa el micrófono y gasta batería.",
+                                    "Se activa al salir de la app y se apaga al volver. Se apaga solo a los 15 minutos sin uso.",
                                     vozFondo,
                                     activado = modeloVozListo
                                 ) { on -> activarFondo(on) }
+                                if (!modeloVozListo) Text(
+                                    "Primero descarga el modelo para activar el segundo plano.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
 
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -557,9 +562,10 @@ fun AjustesDialog(onClose: () -> Unit) {
                             TextButton(
                                 onClick = {
                                     VozStats.reiniciar(context)
+                                    VozAlias.limpiar(context)
                                     statsVoz = VozStats.leer(context)
                                 }
-                            ) { Text("Borrar estadísticas de voz", fontSize = 12.sp) }
+                            ) { Text("Borrar estadísticas y aprendizajes de voz", fontSize = 12.sp) }
                         }
                     }
                 }

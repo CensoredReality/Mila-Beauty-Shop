@@ -12,7 +12,8 @@ class VozCentroTest {
     private val products = listOf(
         Product(1L, "Perfumes", "Perfume", "10", "4000"),
         Product(2L, "Esmaltes", "Esmalte", "5", "2000"),
-        Product(3L, "Cremas", "Crema de manos", "", "1500")
+        Product(3L, "Cremas", "Crema de manos", "", "1500"),
+        Product(4L, "Perfumes", "Perfume Árabe", "12", "4800")
     )
     private val clientes = listOf(
         Cliente(1L, "Ana Pérez", "ana perez", "", 10L),
@@ -84,6 +85,30 @@ class VozCentroTest {
         assertTrue(w.fiado)
         assertEquals("100", w.abono)
         assertEquals("CUP", w.abonoMoneda)
+    }
+
+    @Test
+    fun aliasAprendidoCambiaProducto() {
+        val v = VozParser.interpretar("Dos perfumes para Ana")
+        val r = VozCatalogo.resolver(
+            v, products, clientes, "USD", BigDecimal("400"),
+            aliasProductos = mapOf("perfumes" to "Perfume Árabe")
+        )
+        assertEquals("2× Perfume Árabe", r.datos.producto)
+        assertEquals("24", r.datos.monto)
+        assertEquals("perfumes", VozAlias.claveProducto("Dos perfumes"))
+    }
+
+    @Test
+    fun filtroDeOrdenesUtilesEnSegundoPlano() {
+        assertTrue(VozOrdenes.pareceOrden("Vendí, crea una venta de 300 pesos de un perfume para Ana"))
+        assertTrue(VozOrdenes.pareceOrden("Vendí un esmalte a 5 dólares"))
+        assertTrue(VozOrdenes.pareceOrden("Vendí un perfume para Ana"))
+        assertTrue(VozOrdenes.pareceOrden("cuánto vendí hoy"))
+        assertTrue(VozOrdenes.pareceOrden("Vendí, abre clientes"))
+        assertTrue(!VozOrdenes.pareceOrden("Vendí"))
+        assertTrue(!VozOrdenes.pareceOrden("Vendí todo"))
+        assertTrue(!VozOrdenes.pareceOrden("Vendí dos perfumes"))
     }
 
     @Test

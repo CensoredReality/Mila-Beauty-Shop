@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -71,6 +72,12 @@ class VozFondoServicio : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // «Apagar» desde el aviso: no vuelve a escuchar hasta que el usuario lo encienda
+        if (intent?.action == ACCION_APAGAR) {
+            VozFondo.fijarActivo(applicationContext, false)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         runCatching { startForeground(ID_ESCUCHA, avisoEscucha()) }
         if (motor != null) return START_NOT_STICKY
         if (!VozFondo.puede(this)) {
@@ -84,15 +91,25 @@ class VozFondoServicio : Service() {
             if (!VozParser.interpretar(texto).hayDatos) sonidoEscucha(applicationContext)
         }
         m.onOrden = { texto ->
-            VozEvento.pendiente.value = texto
-            // En Android moderno abrir la app desde el fondo puede bloquearse;
-            // el aviso con la orden deja siempre un camino a un toque.
-            avisarOrden(texto)
-            runCatching { startActivity(AccesoRapido.intentVozOrden(applicationContext, texto)) }
-            stopSelf()
+            // En segundo plano solo se atienden órdenes útiles: así una frase
+            // casual con «Vendí» no llena la barra de avisos.
+            if (VozOrdenes.pareceOrden(texto)) {
+                VozEvento.pendiente.value = texto
+                // En Android moderno abrir la app desde el fondo puede bloquearse;
+                // el aviso con la orden deja siempre un camino a un toque.
+                avisarOrden(texto)
+                runCatching { startActivity(AccesoRapido.intentVozOrden(applicationContext, texto)) }
+                m.detener = true
+                stopSelf()
+            }
         }
         m.onError = { stopSelf() }
         scope.launch { m.ejecutar() }
+        // Ahorro de batería: si nadie llama a Vendí en 15 minutos, deja de escuchar
+        scope.launch {
+            delay(IDLE_MS)
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
@@ -134,15 +151,21 @@ class VozFondoServicio : Service() {
             this, 4110, AccesoRapido.intentVoz(applicationContext),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val apagar = PendingIntent.getService(
+            this, 4113,
+            Intent(this, VozFondoServicio::class.java).setAction(ACCION_APAGAR),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         return NotificationCompat.Builder(this, CANAL_ESCUCHA)
             .setSmallIcon(R.drawable.ic_mosaico)
             .setContentTitle("Vendí escucha")
-            .setContentText("Di «Vendí» para dictar una venta.")
+            .setContentText("Di «Vendí» para dictar una venta. Se apaga solo en 15 minutos.")
             .setOngoing(true)
             .setSilent(true)
             .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(pi)
+            .addAction(0, "Apagar", apagar)
             .build()
     }
 
@@ -169,5 +192,7 @@ class VozFondoServicio : Service() {
         private const val CANAL_ORDEN = "vendi_voz_orden"
         private const val ID_ESCUCHA = 4111
         private const val ID_ORDEN = 4112
+        private const val ACCION_APAGAR = "apagar"
+        private const val IDLE_MS = 15L * 60L * 1000L
     }
 }

@@ -22,6 +22,81 @@ object VozEvento {
     val pendiente = MutableStateFlow<String?>(null)
 }
 
+/**
+ * Aprendizaje de correcciones: si el usuario cambia el producto o el cliente que
+ * entendió Vendí, se recuerda la corrección para la próxima vez. Vive solo en el teléfono.
+ */
+object VozAlias {
+    private const val CLAVE = "voz_alias"
+    private const val MAX = 60
+    private val CANTIDADES_INICIO = setOf(
+        "un", "una", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho",
+        "nueve", "diez", "once", "doce", "quince", "veinte"
+    )
+
+    private fun norm(s: String): String = VozParser.normalizar(s)
+        .replace(Regex("\\s+"), " ").trim()
+
+    /** Clave sin cantidad al inicio: «Dos perfumes» y «perfumes» comparten clave */
+    fun claveProducto(texto: String): String {
+        val partes = norm(texto).split(" ").filter { it.isNotBlank() }.toMutableList()
+        if (partes.size > 1) {
+            val p = partes[0]
+            if (p.toIntOrNull() != null || p in CANTIDADES_INICIO) partes.removeAt(0)
+        }
+        return partes.joinToString(" ")
+    }
+
+    private fun leerMapa(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val o = JSONObject(raw)
+            val m = linkedMapOf<String, String>()
+            o.keys().forEach { k ->
+                val v = o.optString(k)
+                if (k.isNotBlank() && v.isNotBlank()) m[k] = v
+            }
+            m.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun guardarMapa(ctx: Context, clave: String, mapa: Map<String, String>) {
+        val o = JSONObject()
+        mapa.entries.toList().takeLast(MAX).forEach { (k, v) -> o.put(k, v) }
+        Demo.prefs(ctx).edit().putString(clave, o.toString()).apply()
+    }
+
+    fun productos(ctx: Context): Map<String, String> =
+        leerMapa(Demo.prefs(ctx).getString(CLAVE + "_prod", null))
+
+    fun clientes(ctx: Context): Map<String, String> =
+        leerMapa(Demo.prefs(ctx).getString(CLAVE + "_cli", null))
+
+    fun registrarProducto(ctx: Context, dicho: String, corregido: String) {
+        val k = claveProducto(dicho)
+        val v = corregido.trim()
+        if (k.isBlank() || v.isBlank() || norm(v) == k) return
+        val m = productos(ctx).toMutableMap()
+        m.remove(k)
+        m[k] = v
+        guardarMapa(ctx, CLAVE + "_prod", m)
+    }
+
+    fun registrarCliente(ctx: Context, dicho: String, corregido: String) {
+        val k = normCliente(dicho)
+        val v = corregido.trim()
+        if (k.isBlank() || v.isBlank() || normCliente(v) == k) return
+        val m = clientes(ctx).toMutableMap()
+        m.remove(k)
+        m[k] = v
+        guardarMapa(ctx, CLAVE + "_cli", m)
+    }
+
+    fun limpiar(ctx: Context) {
+        Demo.prefs(ctx).edit().remove(CLAVE + "_prod").remove(CLAVE + "_cli").apply()
+    }
+}
+
 /** Estadísticas de aprendizaje: cuántas ventas se aplicaron por voz y cuántas se corrigieron */
 object VozStats {
     private const val CLAVE = "voz_stats"
@@ -106,7 +181,9 @@ data class VozBaseVenta(
     val usd: String,
     val cup: String,
     val curText: String,
-    val client: String
+    val client: String,
+    val productoDicho: String = "",
+    val clienteDicho: String = ""
 )
 
 /** Resultado ya enriquecido con catálogo y agenda */
@@ -202,16 +279,22 @@ internal object VozCatalogo {
         products: List<Product>,
         clientes: List<Cliente>,
         monedaPreferida: String,
-        rate: BigDecimal
+        rate: BigDecimal,
+        aliasProductos: Map<String, String> = emptyMap(),
+        aliasClientes: Map<String, String> = emptyMap()
     ): VozResuelta {
         val cantidad = v.cantidad ?: cantidadDeProducto(v.producto)
-        val producto = v.producto?.let { mejorProducto(it, products) }
+        val textoProducto = v.producto?.let { p ->
+            aliasProductos[VozAlias.claveProducto(p)] ?: p
+        }
+        val producto = textoProducto?.let { mejorProducto(it, products) }
         val nombreProducto = when {
-            producto == null -> v.producto
+            producto == null -> textoProducto
             cantidad > 1 -> "$cantidad× ${producto.name}"
             else -> producto.name
         }
-        val cliente = v.cliente?.let { mejorCliente(it, clientes) }
+        val textoCliente = v.cliente?.let { c -> aliasClientes[normCliente(c)] ?: c }
+        val cliente = textoCliente?.let { mejorCliente(it, clientes) }
         var datos = v.copy(producto = nombreProducto, cliente = cliente, cantidad = cantidad.takeIf { it > 1 })
 
         // Sin monto dicho y con producto del catálogo: usa su precio y arma las líneas del ticket
@@ -274,6 +357,29 @@ internal object VozOrdenes {
 
     private fun monto(v: BigDecimal): String =
         v.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+    /**
+     * ¿La frase parece una orden útil? Sirve para el modo en segundo plano:
+     * evita abrir avisos por frases casuales que solo dijeron «Vendí».
+     */
+    fun pareceOrden(frase: String): Boolean {
+        val n = norm(frase)
+        if (n.contains("cuanto vendi hoy") || n.contains("cuanto llevo hoy") ||
+            n.contains("ventas de hoy") || n.contains("cuanto he vendido") ||
+            n.contains("total de hoy") || n.contains("quien me debe") ||
+            n.contains("cuanto me deben") || n.contains("me deben") ||
+            n.contains("deudas") || n.contains("por cobrar") || n.contains("ayuda") ||
+            n.contains("que puedes hacer") || n.contains("que sabes hacer") ||
+            n.contains("comandos") || n.contains("abre ") || n.contains("abrir ") ||
+            n.startsWith("ver ") || n == "clientes" || n == "cierre" || n == "catalogo" ||
+            n == "ventas" || n == "ajustes" || n.contains("cierra la caja") ||
+            n.contains("cerrar caja") || n.contains("cierre de caja")
+        ) return true
+        val v = VozParser.interpretar(frase)
+        if (v.monto != null || v.cliente != null || v.pago != null || v.fiado || v.abono != null) return true
+        val inicio = norm(frase).split(" ").firstOrNull() ?: ""
+        return v.producto != null && inicio in setOf("crea", "crear", "creame", "anota", "anotame", "apunta", "registra", "registrame", "agrega", "agregame", "haz", "hazme")
+    }
 
     fun resumenVenta(v: VozVenta): String {
         val partes = mutableListOf<String>()
@@ -400,11 +506,22 @@ object VozHabla {
             tts = TextToSpeech(app) { estado ->
                 val t = tts
                 if (estado == TextToSpeech.SUCCESS && t != null) {
-                    runCatching { t.language = Locale("es", "ES") }
+                    val okEs = runCatching { t.setLanguage(Locale("es", "ES")) }
+                        .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED) >= TextToSpeech.LANG_AVAILABLE
+                    if (!okEs) {
+                        val okEs2 = runCatching { t.setLanguage(Locale("es")) }
+                            .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED) >= TextToSpeech.LANG_AVAILABLE
+                        if (!okEs2) runCatching { t.setLanguage(Locale.getDefault()) }
+                    }
                     listo = true
                     pendiente?.let {
                         runCatching { t.speak(it, TextToSpeech.QUEUE_FLUSH, null, "vendi_voz") }
                     }
+                    pendiente = null
+                } else {
+                    // Si el teléfono no tiene voz, no se queda intentando para siempre
+                    runCatching { tts?.shutdown() }
+                    tts = null
                     pendiente = null
                 }
             }

@@ -261,7 +261,11 @@ fun NuevaVenta(
     // usa el precio del catálogo y arma la línea del ticket.
     fun aplicarVoz(v0: VozVenta) {
         val preferida = if (mode == "CUP" || (mode == "Mixto" && cupText.isNotBlank() && usdText.isBlank())) "CUP" else "USD"
-        val res = VozCatalogo.resolver(v0, products, clientesAgenda, preferida, rate)
+        val res = VozCatalogo.resolver(
+            v0, products, clientesAgenda, preferida, rate,
+            aliasProductos = VozAlias.productos(ctx0),
+            aliasClientes = VozAlias.clientes(ctx0)
+        )
         val v = res.datos
         // Foto previa para «Deshacer»
         val prevMode = mode; val prevProduct = product; val prevClient = client
@@ -345,7 +349,11 @@ fun NuevaVenta(
         vozCambios = cambios.distinct()
         vozResaltado = marcar
         vozAplicada = true
-        vozBase = VozBaseVenta(product.trim(), usdText, cupText, curText, client.trim())
+        vozBase = VozBaseVenta(
+            product.trim(), usdText, cupText, curText, client.trim(),
+            productoDicho = v0.producto ?: "",
+            clienteDicho = v0.cliente ?: ""
+        )
         deshacerVoz = {
             mode = prevMode; product = prevProduct; client = prevClient
             usdText = prevUsd; cupText = prevCup; curText = prevCurText; curRate = prevCurRate
@@ -398,12 +406,21 @@ fun NuevaVenta(
     val doSave: () -> Unit = {
         if (vozAplicada) {
             vozBase?.let { b ->
+                val cambiaProducto = product.trim() != b.product
+                val cambiaCliente = client.trim() != b.client
                 VozStats.guardada(
                     ctx,
-                    corregidoProducto = product.trim() != b.product,
+                    corregidoProducto = cambiaProducto,
                     corregidoMonto = usdText != b.usd || cupText != b.cup || curText != b.curText,
-                    corregidoCliente = client.trim() != b.client
+                    corregidoCliente = cambiaCliente
                 )
+                // Aprende la corrección para la próxima vez
+                if (cambiaProducto && b.productoDicho.isNotBlank() && product.isNotBlank()) {
+                    VozAlias.registrarProducto(ctx, b.productoDicho, product.trim())
+                }
+                if (cambiaCliente && b.clienteDicho.isNotBlank() && client.isNotBlank()) {
+                    VozAlias.registrarCliente(ctx, b.clienteDicho, client.trim())
+                }
             }
             vozAplicada = false; vozCambios = emptyList(); vozResaltado = emptySet()
             vozBase = null; deshacerVoz = null
