@@ -1,0 +1,102 @@
+package com.minegociobelleza
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VozParserTest {
+    @Test
+    fun esmalteEnDolares() {
+        val v = VozParser.interpretar("Vendí un esmalte a cinco dólares")
+        assertEquals("Esmalte", v.producto)
+        assertEquals("5", v.monto)
+        assertEquals("USD", v.moneda)
+        assertNull(v.cliente)
+    }
+
+    @Test
+    fun dosPerfumesEnPesosParaCliente() {
+        val v = VozParser.interpretar("Dos perfumes a 300 pesos para Ana")
+        assertEquals("Dos perfumes", v.producto)
+        assertEquals("300", v.monto)
+        assertEquals("CUP", v.moneda)
+        assertEquals("Ana", v.cliente)
+    }
+
+    @Test
+    fun numeroEnPalabrasYPagoEfectivo() {
+        val v = VozParser.interpretar("Cobré trescientos cincuenta pesos en efectivo")
+        assertNull(v.producto)
+        assertEquals("350", v.monto)
+        assertEquals("CUP", v.moneda)
+        assertEquals("Efectivo", v.pago)
+    }
+
+    @Test
+    fun decimalYTransferencia() {
+        val v = VozParser.interpretar("Esmalte a 5.50 dólares por transferencia")
+        assertEquals("Esmalte", v.producto)
+        assertEquals("5.5", v.monto)
+        assertEquals("USD", v.moneda)
+        assertEquals("Transferencia", v.pago)
+    }
+
+    @Test
+    fun centavosConLaPalabraCon() {
+        val v = VozParser.interpretar("Cinco con cincuenta dólares")
+        assertNull(v.producto)
+        assertEquals("5.5", v.monto)
+        assertEquals("USD", v.moneda)
+    }
+
+    @Test
+    fun milQuinientos() {
+        val v = VozParser.interpretar("Sacapuntas a mil quinientos pesos")
+        assertEquals("Sacapuntas", v.producto)
+        assertEquals("1500", v.monto)
+        assertEquals("CUP", v.moneda)
+    }
+
+    @Test
+    fun productoDespuesDelPrecio() {
+        val v = VozParser.interpretar("A 10 dólares el esmalte")
+        assertEquals("Esmalte", v.producto)
+        assertEquals("10", v.monto)
+        assertEquals("USD", v.moneda)
+    }
+
+    @Test
+    fun montoSinMonedaUsaElModoActual() {
+        val v = VozParser.interpretar("Un esmalte a 5")
+        assertEquals("Esmalte", v.producto)
+        assertEquals("5", v.monto)
+        assertNull(v.moneda)
+    }
+
+    @Test
+    fun clienteAntesDelProducto() {
+        val v = VozParser.interpretar("Cliente Juan Pérez dos esmaltes a 8 dólares")
+        assertEquals("Juan Pérez", v.cliente)
+        assertEquals("Dos esmaltes", v.producto)
+        assertEquals("8", v.monto)
+        assertEquals("USD", v.moneda)
+    }
+
+    @Test
+    fun fraseSinDatosNoInventa() {
+        val v = VozParser.interpretar("No entendí nada")
+        assertNull(v.producto)
+        assertNull(v.monto)
+        assertNull(v.moneda)
+        assertNull(v.cliente)
+        assertNull(v.pago)
+        assertTrue(!v.hayDatos)
+    }
+
+    @Test
+    fun fraseVacia() {
+        val v = VozParser.interpretar("   ")
+        assertTrue(!v.hayDatos)
+    }
+}

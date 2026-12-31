@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -100,6 +101,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     var catalogOpen by remember { mutableStateOf(false) }
     var borradorRestaurado by remember { mutableStateOf(borrador != null) }
     var showQr by remember { mutableStateOf(false) }
+    var vozAbierta by remember { mutableStateOf(false) }
     // Firma del aviso de cobro repetido que el usuario ya dio por bueno
     var duplicadoIgnorado by remember { mutableStateOf("") }
     // La sugerencia se oculta en esta hoja cuando se usa o se dice «Ahora no»
@@ -226,6 +228,40 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
     val otherCupPreview = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
     val totalUsdPreview = if (rate.signum() > 0) usd.add(cup.add(otherCupPreview).divide(rate, 2, RoundingMode.HALF_UP)) else BigDecimal.ZERO
     val hayMontos = usd.signum() > 0 || cup.signum() > 0 || other.signum() > 0
+
+    // Aplica al formulario lo que la voz entendió; el usuario aún revisa y guarda.
+    fun aplicarVoz(v: VozVenta) {
+        v.producto?.takeIf { it.isNotBlank() }?.let {
+            product = it
+            if (lineasJson.isNotBlank()) {
+                lineasJson = ""
+                catalogAmountsLocked = false
+            }
+        }
+        v.cliente?.takeIf { it.isNotBlank() }?.let { client = it }
+        v.monto?.takeIf { it.isNotBlank() }?.let { m ->
+            catalogAmountsLocked = false
+            when (v.moneda) {
+                "USD" -> { mode = "USD"; usdText = m }
+                "CUP" -> { mode = "CUP"; cupText = m }
+                else -> when (mode) {
+                    "CUP" -> cupText = m
+                    "Mixto" -> if (usdText.isBlank()) usdText = m else cupText = m
+                    "Otra" -> curText = m
+                    else -> { mode = "USD"; usdText = m }
+                }
+            }
+        }
+        v.pago?.let { pg ->
+            val via = if (pg == "Transferencia") "Transferencia" else ""
+            when (mode) {
+                "CUP" -> viaCup = via
+                "Mixto" -> { viaCup = via; viaUsd = via }
+                "Otra" -> viaOther = via
+                else -> viaUsd = via
+            }
+        }
+    }
 
     // Aviso de cobro repetido: se calcula mientras escribes y nunca bloquea el guardado.
     // Al editar una venta guardada no se muestra: la propia venta aparecería como repetida.
@@ -385,6 +421,25 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                         },
                         onSeguirRevisando = { duplicadoIgnorado = firmaDuplicado }
                     )
+                }
+                OutlinedButton(
+                    onClick = { vozAbierta = true },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        Icons.Default.Mic,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Rellenar por voz", fontSize = 14.sp)
+                }
+                if (vozAbierta) {
+                    VozVentaPanel(onCerrar = { vozAbierta = false }) { v ->
+                        aplicarVoz(v)
+                        vozAbierta = false
+                    }
                 }
                 SeccionVenta("Cobro") {
                     // Si no caben en una línea, bajan a la siguiente en vez de cortarse
