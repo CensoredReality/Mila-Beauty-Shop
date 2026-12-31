@@ -46,14 +46,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class VozFase { INICIO, DESCARGANDO, ESPERANDO, ESCUCHANDO, RESULTADO, ERROR }
+private enum class VozFase { INICIO, DESCARGANDO, ESPERANDO, ESCUCHANDO, RESULTADO, RESPUESTA, ERROR }
 
 /**
  * Panel de voz para Nueva venta.
  *
  * Flujo: se abre y espera a que digas «Vendí». Al oírlo suena un aviso y pasa a
  * escuchar la orden («crea una venta de 300 pesos de un perfume para Ana»).
- * Muestra lo que entendió y solo lo aplica al formulario cuando pulsas «Aplicar».
+ * También responde consultas («cuánto vendí hoy»). Muestra lo que entendió y
+ * solo aplica la venta al formulario cuando pulsas «Aplicar».
  */
 @Composable
 fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
@@ -73,6 +74,7 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
     var parcial by remember { mutableStateOf("") }
     var transcripcion by remember { mutableStateOf("") }
     var resultado by remember { mutableStateOf<VozVenta?>(null) }
+    var respuesta by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var motor by remember { mutableStateOf<VozMotor?>(null) }
     var trabajo by remember { mutableStateOf<Job?>(null) }
@@ -82,16 +84,19 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
         parcial = ""
         transcripcion = ""
         resultado = null
+        respuesta = ""
         error = null
         fase = VozFase.ESPERANDO
         val m = VozMotor(ctx)
         motor?.detener = true
         motor = m
         val anterior = trabajo
-        m.onPalabra = {
+        m.onPalabra = { texto ->
+            // Si la frase ya trae la orden completa, no hace falta el aviso de escucha
+            val yaTieneDatos = VozParser.interpretar(texto).hayDatos
             scope.launch(Dispatchers.Main) {
                 if (motor !== m) return@launch
-                sonidoEscucha(ctx)
+                if (!yaTieneDatos) sonidoEscucha(ctx)
                 parcial = ""
                 fase = VozFase.ESCUCHANDO
             }
@@ -100,17 +105,36 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
             scope.launch(Dispatchers.Main) { if (motor === m) parcial = texto }
         }
         m.onFin = { texto ->
-            scope.launch(Dispatchers.Main) {
+            scope.launch(Dispatchers.IO) {
                 if (motor !== m) return@launch
-                val r = VozParser.interpretar(texto)
                 // Solo dijo «Vendí» (o no llegó la orden): vuelve a esperar la llamada
-                if (!r.hayDatos && (texto.isBlank() || VozParser.soloLlamada(texto))) {
-                    iniciar()
+                if (texto.isBlank() || VozParser.soloLlamada(texto)) {
+                    withContext(Dispatchers.Main) { if (motor === m) iniciar() }
                     return@launch
                 }
-                transcripcion = texto
-                resultado = r
-                fase = VozFase.RESULTADO
+                val res = VozOrdenes.ejecutar(ctx, texto)
+                withContext(Dispatchers.Main) {
+                    if (motor !== m) return@withContext
+                    transcripcion = texto
+                    parcial = ""
+                    when (res) {
+                        is VozResultado.Venta -> {
+                            resultado = res.datos
+                            fase = VozFase.RESULTADO
+                            VozHabla.hablar(ctx, res.respuesta)
+                        }
+                        is VozResultado.Respuesta -> {
+                            respuesta = res.texto
+                            fase = VozFase.RESPUESTA
+                            VozHabla.hablar(ctx, res.texto)
+                        }
+                        is VozResultado.Abrir -> {
+                            respuesta = res.texto + " Cierra esta ventana y ábrelo desde el menú."
+                            fase = VozFase.RESPUESTA
+                            VozHabla.hablar(ctx, res.texto)
+                        }
+                    }
+                }
             }
         }
         m.onError = { msg ->
@@ -175,6 +199,7 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
         onDispose {
             motor?.detener = true
             motor = null
+            VozHabla.callar()
         }
     }
 
@@ -242,7 +267,7 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
                         )
                         error?.let { Text(it, fontSize = 12.sp, color = c.error) }
                         Button(
-                            onClick = { pedirLeerPermiso(pedirPermiso) },
+                            onClick = { pedirPermiso.launch(Manifest.permission.RECORD_AUDIO) },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Permitir micrófono") }
                     } else {
@@ -284,7 +309,7 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
                         color = c.onSurface
                     )
                     Text(
-                        "Cuando suene el aviso, di la venta: «crea una venta de 300 pesos de un perfume para Ana».",
+                        "Cuando suene el aviso, di la venta: «crea una venta de 300 pesos de un perfume para Ana». También puedes preguntar «cuánto vendí hoy» o «quién me debe».",
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
                         color = c.onSurfaceVariant
@@ -338,6 +363,10 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
                         }
                         r.cliente?.let { Text("Cliente: $it", fontSize = 14.sp, color = c.onSurface) }
                         r.pago?.let { Text("Pago: $it", fontSize = 14.sp, color = c.onSurface) }
+                        r.abono?.let {
+                            Text("Pago parcial: $it ${r.abonoMoneda ?: ""}".trim(), fontSize = 14.sp, color = c.onSurface)
+                        }
+                        if (r.fiado) Text("Fiado: sí", fontSize = 14.sp, color = c.onSurface)
                     } else {
                         Text(
                             "No entendí los datos. Prueba con una frase como «Vendí, crea una venta de 300 pesos de un perfume para Ana».",
@@ -376,6 +405,34 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
                     }
                 }
 
+                VozFase.RESPUESTA -> {
+                    Text(
+                        respuesta.ifBlank { "Listo." },
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = c.onSurface
+                    )
+                    if (transcripcion.isNotBlank()) {
+                        Text(
+                            "Escuché: «$transcripcion»",
+                            fontSize = 12.sp,
+                            color = c.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { onCerrar() },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Cerrar") }
+                        Button(
+                            onClick = { iniciar() },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Hablar de nuevo") }
+                    }
+                }
+
                 VozFase.ERROR -> {
                     Text(
                         error ?: "Ocurrió un error con la voz.",
@@ -394,8 +451,4 @@ fun VozVentaPanel(onCerrar: () -> Unit, onAplicar: (VozVenta) -> Unit) {
             }
         }
     }
-}
-
-private fun pedirLeerPermiso(launcher: androidx.activity.result.ActivityResultLauncher<String>) {
-    launcher.launch(Manifest.permission.RECORD_AUDIO)
 }

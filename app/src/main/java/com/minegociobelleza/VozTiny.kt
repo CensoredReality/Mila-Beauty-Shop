@@ -40,6 +40,14 @@ object VozModelo {
         asr(ctx).let { it.isFile && it.length() > MIN_ASR } &&
             vad(ctx).let { it.isFile && it.length() > MIN_VAD }
 
+    /** Borra el modelo descargado: se vuelve a pedir la próxima vez que se use la voz */
+    fun borrar(ctx: Context) {
+        asr(ctx).delete()
+        vad(ctx).delete()
+        File(carpeta(ctx), "en-es-it-pt.tzf.tmp").delete()
+        File(carpeta(ctx), "silero_vad.onnx.tmp").delete()
+    }
+
     /** Descarga y descomprime los dos archivos. Llama a onProgreso entre 0 y 1. */
     fun descargar(ctx: Context, onProgreso: (Float) -> Unit) {
         val dir = carpeta(ctx)
@@ -111,13 +119,17 @@ object VozModelo {
  * Primero espera la palabra clave «Vendí»; al oírla avisa con onPalabra y
  * pasa a capturar la orden hasta que el usuario calla. Todo el trabajo es
  * bloqueante: hay que llamar a ejecutar() en un hilo de fondo.
+ *
+ * Con [continuo] = true no devuelve el control tras cada orden: vuelve a esperar
+ * «Vendí» y entrega cada orden con onOrden. Así funciona el modo en segundo plano.
  */
-class VozMotor(private val ctx: Context) {
+class VozMotor(private val ctx: Context, private val continuo: Boolean = false) {
     @Volatile var detener: Boolean = false
     var onEscucha: () -> Unit = {}
-    var onPalabra: () -> Unit = {}
+    var onPalabra: (String) -> Unit = {}
     var onParcial: (String) -> Unit = {}
     var onFin: (String) -> Unit = {}
+    var onOrden: (String) -> Unit = {}
     var onError: (String) -> Unit = {}
 
     @SuppressLint("MissingPermission")
@@ -148,103 +160,120 @@ class VozMotor(private val ctx: Context) {
             }
             grabadora = rec
             Model(asr, vad).use { modelo ->
-                modelo.makeStreamingRecognizer(language = "es").use { reconocedor ->
-                    runCatching { reconocedor.setContextPhrases(PISTAS) }
-                    rec.startRecording()
-                    onEscucha()
-                    val cortos = ShortArray(1600) // 100 ms
-                    val dichas = mutableListOf<Word>()
-                    val inicio = System.currentTimeMillis()
-                    var inicioOrden = 0L
-                    var despierto = false
-                    var silencioMs = 0
-                    var hablo = false
-                    var eou = 0.0
+                while (!detener) {
+                    var esperaAgotada = false
+                    var textoFinal = ""
+                    modelo.makeStreamingRecognizer(language = "es").use { reconocedor ->
+                        runCatching { reconocedor.setContextPhrases(PISTAS) }
+                        rec.startRecording()
+                        onEscucha()
+                        val cortos = ShortArray(1600) // 100 ms
+                        val dichas = mutableListOf<Word>()
+                        val inicio = System.currentTimeMillis()
+                        var inicioOrden = 0L
+                        var despierto = false
+                        var silencioMs = 0
+                        var hablo = false
+                        var eou = 0.0
 
-                    fun revisarLlamada(texto: String) {
-                        if (despierto) return
-                        if (!VozParser.contieneLlamada(texto)) return
-                        despierto = true
-                        inicioOrden = System.currentTimeMillis()
-                        hablo = false
-                        silencioMs = 0
-                        eou = 0.0
-                        onPalabra()
-                    }
-
-                    while (!detener) {
-                        val leidos = rec.read(cortos, 0, cortos.size)
-                        if (leidos <= 0) {
-                            if (leidos < 0) break
-                            continue
+                        fun revisarLlamada(texto: String) {
+                            if (despierto) return
+                            if (!VozParser.contieneLlamada(texto)) return
+                            despierto = true
+                            inicioOrden = System.currentTimeMillis()
+                            hablo = false
+                            silencioMs = 0
+                            eou = 0.0
+                            onPalabra(texto)
                         }
-                        val pcm = FloatArray(leidos) { cortos[it] / 32768f }
-                        var eouLocal = 0.0
-                        for (ev in reconocedor.push(pcm)) {
-                            when (ev) {
-                                is RecognitionEvent.Commit -> {
-                                    dichas += ev.words
-                                    val texto = Word.render(dichas).trim()
-                                    revisarLlamada(texto)
-                                    if (despierto && texto.isNotBlank()) onParcial(texto)
+
+                        while (!detener) {
+                            val leidos = rec.read(cortos, 0, cortos.size)
+                            if (leidos <= 0) {
+                                if (leidos < 0) break
+                                continue
+                            }
+                            val pcm = FloatArray(leidos) { cortos[it] / 32768f }
+                            var eouLocal = 0.0
+                            for (ev in reconocedor.push(pcm)) {
+                                when (ev) {
+                                    is RecognitionEvent.Commit -> {
+                                        dichas += ev.words
+                                        val texto = Word.render(dichas).trim()
+                                        revisarLlamada(texto)
+                                        if (despierto && texto.isNotBlank()) onParcial(texto)
+                                    }
+                                    is RecognitionEvent.Replace -> {
+                                        dichas.clear()
+                                        dichas += ev.words
+                                        val texto = Word.render(dichas).trim()
+                                        revisarLlamada(texto)
+                                        if (despierto && texto.isNotBlank()) onParcial(texto)
+                                    }
+                                    is RecognitionEvent.Partial -> {
+                                        val texto = Word.render(dichas + ev.open + ev.tail).trim()
+                                        revisarLlamada(texto)
+                                        if (despierto && texto.isNotBlank()) onParcial(texto)
+                                    }
+                                    is RecognitionEvent.EndOfUtterance -> {
+                                        if (despierto) eouLocal = maxOf(eouLocal, ev.probability)
+                                    }
+                                    is RecognitionEvent.Unknown -> {}
                                 }
+                            }
+                            if (eouLocal > 0.0) eou = eouLocal
+                            var pico = 0
+                            for (k in 0 until leidos) {
+                                val a = abs(cortos[k].toInt())
+                                if (a > pico) pico = a
+                            }
+                            val ahora = System.currentTimeMillis()
+                            if (!despierto) {
+                                if (ahora - inicio >= MAX_ESPERA_MS) {
+                                    esperaAgotada = true
+                                    break
+                                }
+                                continue
+                            }
+                            if (pico > UMBRAL_VOZ) {
+                                hablo = true
+                                silencioMs = 0
+                            } else {
+                                silencioMs += 100
+                            }
+                            // Solo dijo «Vendí» y se calló: cierra y vuelve a esperar
+                            if (!hablo && silencioMs >= SIN_ORDEN_MS) break
+                            if (hablo && dichas.isNotEmpty() && silencioMs >= SILENCIO_MS) break
+                            if (hablo && eou >= 0.75 && silencioMs >= 400) break
+                            if (ahora - inicioOrden >= MAX_ORDEN_MS) break
+                        }
+                        runCatching { rec.stop() }
+                        for (ev in reconocedor.finish()) {
+                            when (ev) {
+                                is RecognitionEvent.Commit -> dichas += ev.words
                                 is RecognitionEvent.Replace -> {
                                     dichas.clear()
                                     dichas += ev.words
-                                    val texto = Word.render(dichas).trim()
-                                    revisarLlamada(texto)
-                                    if (despierto && texto.isNotBlank()) onParcial(texto)
                                 }
-                                is RecognitionEvent.Partial -> {
-                                    val texto = Word.render(dichas + ev.open + ev.tail).trim()
-                                    revisarLlamada(texto)
-                                    if (despierto && texto.isNotBlank()) onParcial(texto)
-                                }
-                                is RecognitionEvent.EndOfUtterance -> {
-                                    if (despierto) eouLocal = maxOf(eouLocal, ev.probability)
-                                }
-                                is RecognitionEvent.Unknown -> {}
+                                else -> {}
                             }
                         }
-                        if (eouLocal > 0.0) eou = eouLocal
-                        var pico = 0
-                        for (k in 0 until leidos) {
-                            val a = abs(cortos[k].toInt())
-                            if (a > pico) pico = a
-                        }
-                        val ahora = System.currentTimeMillis()
-                        if (!despierto) {
-                            if (ahora - inicio >= MAX_ESPERA_MS) {
-                                runCatching { rec.stop() }
-                                onError("No escuché «Vendí». Vuelve a intentarlo.")
-                                return
-                            }
-                            continue
-                        }
-                        if (pico > UMBRAL_VOZ) {
-                            hablo = true
-                            silencioMs = 0
-                        } else {
-                            silencioMs += 100
-                        }
-                        // Solo dijo «Vendí» y se calló: cierra y deja que el panel vuelva a esperar
-                        if (!hablo && silencioMs >= SIN_ORDEN_MS) break
-                        if (hablo && dichas.isNotEmpty() && silencioMs >= SILENCIO_MS) break
-                        if (hablo && eou >= 0.75 && silencioMs >= 400) break
-                        if (ahora - inicioOrden >= MAX_ORDEN_MS) break
+                        textoFinal = Word.render(dichas).trim()
                     }
-                    runCatching { rec.stop() }
-                    for (ev in reconocedor.finish()) {
-                        when (ev) {
-                            is RecognitionEvent.Commit -> dichas += ev.words
-                            is RecognitionEvent.Replace -> {
-                                dichas.clear()
-                                dichas += ev.words
-                            }
-                            else -> {}
-                        }
+                    if (detener) break
+                    if (esperaAgotada) {
+                        if (continuo) continue
+                        onError("No escuché «Vendí». Vuelve a intentarlo.")
+                        return
                     }
-                    onFin(Word.render(dichas).trim())
+                    if (continuo) {
+                        if (textoFinal.isNotBlank() && !VozParser.soloLlamada(textoFinal)) {
+                            onOrden(textoFinal)
+                        }
+                    } else {
+                        onFin(textoFinal)
+                        return
+                    }
                 }
             }
         } catch (e: Throwable) {
@@ -266,7 +295,8 @@ class VozMotor(private val ctx: Context) {
         private const val UMBRAL_VOZ = 900
         private val PISTAS = listOf(
             "vendí", "vendi", "dólares", "pesos", "cup", "efectivo", "transferencia",
-            "cliente", "para", "crea una venta", "esmalte", "perfume", "crema", "labial"
+            "cliente", "para", "crea una venta", "fiado", "abono", "cuánto vendí hoy",
+            "quién me debe", "esmalte", "perfume", "crema", "labial"
         )
     }
 }

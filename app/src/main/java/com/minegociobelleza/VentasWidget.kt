@@ -137,6 +137,7 @@ class VentasWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.w_btn_venta, acceso(1, "nueva_venta"))
             v.setOnClickPendingIntent(R.id.w_btn_cierre, acceso(2, "cierre"))
             v.setOnClickPendingIntent(R.id.w_btn_pedidos, acceso(3, "pedidos"))
+            v.setOnClickPendingIntent(R.id.w_btn_voz, acceso(5, "voz"))
             v.setOnClickPendingIntent(R.id.w_imagen, acceso(4, ""))
             return v
         }

@@ -1,0 +1,429 @@
+package com.minegociobelleza
+
+import android.content.Context
+import android.speech.tts.TextToSpeech
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.Normalizer
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Evento de voz que llega desde el mosaico, el aviso o el servicio en segundo plano */
+object VozEvento {
+    val pendiente = MutableStateFlow<String?>(null)
+}
+
+/** Estadísticas de aprendizaje: cuántas ventas se aplicaron por voz y cuántas se corrigieron */
+object VozStats {
+    private const val CLAVE = "voz_stats"
+
+    data class Datos(
+        val aplicadas: Int = 0,
+        val guardadas: Int = 0,
+        val corregidas: Int = 0,
+        val corregidoProducto: Int = 0,
+        val corregidoMonto: Int = 0,
+        val corregidoCliente: Int = 0
+    )
+
+    fun leer(ctx: Context): Datos {
+        val raw = Demo.prefs(ctx).getString(CLAVE, null) ?: return Datos()
+        return runCatching {
+            val o = JSONObject(raw)
+            Datos(
+                aplicadas = o.optInt("aplicadas"),
+                guardadas = o.optInt("guardadas"),
+                corregidas = o.optInt("corregidas"),
+                corregidoProducto = o.optInt("producto"),
+                corregidoMonto = o.optInt("monto"),
+                corregidoCliente = o.optInt("cliente")
+            )
+        }.getOrDefault(Datos())
+    }
+
+    private fun escribir(ctx: Context, d: Datos) {
+        val o = JSONObject()
+            .put("aplicadas", d.aplicadas).put("guardadas", d.guardadas).put("corregidas", d.corregidas)
+            .put("producto", d.corregidoProducto).put("monto", d.corregidoMonto).put("cliente", d.corregidoCliente)
+        Demo.prefs(ctx).edit().putString(CLAVE, o.toString()).apply()
+    }
+
+    fun aplicada(ctx: Context) {
+        escribir(ctx, leer(ctx).let { it.copy(aplicadas = it.aplicadas + 1) })
+    }
+
+    fun guardada(ctx: Context, corregidoProducto: Boolean, corregidoMonto: Boolean, corregidoCliente: Boolean) {
+        val d = leer(ctx)
+        val corregido = corregidoProducto || corregidoMonto || corregidoCliente
+        escribir(
+            ctx,
+            d.copy(
+                guardadas = d.guardadas + 1,
+                corregidas = d.corregidas + if (corregido) 1 else 0,
+                corregidoProducto = d.corregidoProducto + if (corregidoProducto) 1 else 0,
+                corregidoMonto = d.corregidoMonto + if (corregidoMonto) 1 else 0,
+                corregidoCliente = d.corregidoCliente + if (corregidoCliente) 1 else 0
+            )
+        )
+    }
+
+    fun reiniciar(ctx: Context) {
+        Demo.prefs(ctx).edit().remove(CLAVE).apply()
+    }
+
+    fun resumen(ctx: Context): String {
+        val d = leer(ctx)
+        if (d.aplicadas == 0 && d.guardadas == 0) {
+            return "Aún no has usado la voz para llenar una venta."
+        }
+        val partes = mutableListOf<String>()
+        partes += "${d.aplicadas} ${if (d.aplicadas == 1) "venta" else "ventas"} por voz"
+        if (d.guardadas > 0) {
+            val errores = listOfNotNull(
+                "producto".takeIf { d.corregidoProducto > 0 }?.let { "$it (${d.corregidoProducto})" },
+                "monto".takeIf { d.corregidoMonto > 0 }?.let { "$it (${d.corregidoMonto})" },
+                "cliente".takeIf { d.corregidoCliente > 0 }?.let { "$it (${d.corregidoCliente})" }
+            )
+            partes += if (errores.isEmpty()) "guardaste ${d.guardadas} sin corregir nada"
+            else "corregiste ${d.corregidas} de ${d.guardadas}: ${errores.joinToString(", ")}"
+        }
+        return partes.joinToString(". ") + "."
+    }
+}
+
+/** Valores que Vendí aplicó con la voz, para comparar al guardar y medir correcciones */
+data class VozBaseVenta(
+    val product: String,
+    val usd: String,
+    val cup: String,
+    val curText: String,
+    val client: String
+)
+
+/** Resultado ya enriquecido con catálogo y agenda */
+internal data class VozResuelta(
+    val datos: VozVenta,
+    val lineasJson: String? = null,
+    val productoId: Long? = null,
+    val cantidad: Int = 1,
+    val monedaCatalogo: String? = null,
+    val totalUsd: String? = null,
+    val totalCup: String? = null
+)
+
+/** Cruza lo entendido por la voz con el catálogo, la agenda de clientes y la tasa */
+internal object VozCatalogo {
+    private data class Norm(val texto: String, val palabras: List<String>)
+
+    private fun norm(s: String): Norm {
+        val sinAcento = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        val limpio = sinAcento.lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9ñ ]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        val palabras = limpio.split(" ").filter { it.isNotBlank() }.map { singular(it) }
+        return Norm(limpio, palabras)
+    }
+
+    private fun singular(w: String): String =
+        if (w.length > 3 && w.endsWith("s")) w.dropLast(1) else w
+
+    private fun palabraIgual(a: String, b: String): Boolean =
+        a == b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)))
+
+    private val CANTIDADES = mapOf(
+        "un" to 1, "una" to 1, "uno" to 1, "dos" to 2, "tres" to 3, "cuatro" to 4,
+        "cinco" to 5, "seis" to 6, "siete" to 7, "ocho" to 8, "nueve" to 9, "diez" to 10,
+        "once" to 11, "doce" to 12, "quince" to 15, "veinte" to 20
+    )
+
+    private fun cantidadDeProducto(texto: String?): Int {
+        if (texto.isNullOrBlank()) return 1
+        val primera = VozParser.normalizar(texto).split(" ").firstOrNull() ?: return 1
+        val n = primera.toIntOrNull() ?: CANTIDADES[primera] ?: return 1
+        return n.coerceIn(1, 999)
+    }
+
+    private fun sinCantidad(texto: String): String {
+        val t = texto.trim().split(Regex("\\s+")).toMutableList()
+        if (t.size <= 1) return texto
+        val p = VozParser.normalizar(t[0])
+        if (p.toIntOrNull() != null || p in CANTIDADES) t.removeAt(0)
+        return t.joinToString(" ")
+    }
+
+    private fun mejorProducto(consultado: String, products: List<Product>): Product? {
+        val q = norm(sinCantidad(consultado))
+        if (q.palabras.isEmpty()) return null
+        var mejor: Product? = null
+        var mejorPuntaje = 0
+        for (p in products) {
+            val n = norm(p.name)
+            if (n.palabras.isEmpty()) continue
+            val comunes = n.palabras.count { w -> q.palabras.any { palabraIgual(w, it) } }
+            if (comunes == 0) continue
+            var puntaje = comunes * 100 / n.palabras.size
+            if (n.texto == q.texto) puntaje += 120
+            else if (n.texto.contains(q.texto) || q.texto.contains(n.texto)) puntaje += 50
+            if (puntaje > mejorPuntaje) {
+                mejorPuntaje = puntaje
+                mejor = p
+            }
+        }
+        return mejor?.takeIf { mejorPuntaje >= 100 }
+    }
+
+    private fun mejorCliente(consultado: String, clientes: List<Cliente>): String {
+        val q = normCliente(consultado)
+        val exacto = clientes.firstOrNull { it.nombreNorm == q }
+        if (exacto != null) return exacto.nombre
+        val porInicio = clientes
+            .filter { it.nombreNorm.startsWith(q) || q.startsWith(it.nombreNorm) }
+            .maxByOrNull { it.ultimoUso }
+        return porInicio?.nombre ?: consultado.trim()
+    }
+
+    private fun monto(v: BigDecimal): String =
+        v.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+    private fun pos(s: String?): BigDecimal? = s?.let { MoneyHelper.parse(it) }?.takeIf { it.signum() > 0 }
+
+    fun resolver(
+        v: VozVenta,
+        products: List<Product>,
+        clientes: List<Cliente>,
+        monedaPreferida: String,
+        rate: BigDecimal
+    ): VozResuelta {
+        val cantidad = v.cantidad ?: cantidadDeProducto(v.producto)
+        val producto = v.producto?.let { mejorProducto(it, products) }
+        val nombreProducto = when {
+            producto == null -> v.producto
+            cantidad > 1 -> "$cantidad× ${producto.name}"
+            else -> producto.name
+        }
+        val cliente = v.cliente?.let { mejorCliente(it, clientes) }
+        var datos = v.copy(producto = nombreProducto, cliente = cliente, cantidad = cantidad.takeIf { it > 1 })
+
+        // Sin monto dicho y con producto del catálogo: usa su precio y arma las líneas del ticket
+        if (producto != null && v.monto == null) {
+            val unitUsd = pos(producto.priceUsd)
+                ?: pos(producto.priceCup)?.takeIf { rate.signum() > 0 }
+                    ?.divide(rate, 2, RoundingMode.HALF_UP)
+                ?: BigDecimal.ZERO
+            val unitCup = pos(producto.priceCup)
+                ?: pos(producto.priceUsd)?.multiply(rate)
+                ?: BigDecimal.ZERO
+            if (unitUsd.signum() > 0 || unitCup.signum() > 0) {
+                val totalUsd = unitUsd.multiply(BigDecimal(cantidad))
+                val totalCup = unitCup.multiply(BigDecimal(cantidad))
+                val linea = JSONArray().put(
+                    JSONObject().put("name", producto.name).put("qty", cantidad)
+                        .put("usd", monto(totalUsd)).put("cup", monto(totalCup))
+                        .put("especial", false).put("uUsd", monto(unitUsd)).put("uCup", monto(unitCup))
+                ).toString()
+                val moneda = when {
+                    monedaPreferida == "CUP" && unitCup.signum() > 0 -> "CUP"
+                    unitUsd.signum() > 0 -> "USD"
+                    else -> "CUP"
+                }
+                datos = datos.copy(
+                    monto = if (moneda == "USD") monto(totalUsd) else monto(totalCup),
+                    moneda = moneda
+                )
+                return VozResuelta(
+                    datos = datos,
+                    lineasJson = linea,
+                    productoId = producto.id,
+                    cantidad = cantidad,
+                    monedaCatalogo = moneda,
+                    totalUsd = monto(totalUsd),
+                    totalCup = monto(totalCup)
+                )
+            }
+        }
+        return VozResuelta(datos = datos, productoId = producto?.id, cantidad = cantidad)
+    }
+}
+
+/** Lo que Vendí entendió de una frase */
+sealed class VozResultado {
+    /** Para llenar el formulario de venta */
+    data class Venta(val datos: VozVenta, val respuesta: String) : VozResultado()
+
+    /** Una consulta o frase informativa; se responde y, si se puede, se habla */
+    data class Respuesta(val texto: String) : VozResultado()
+
+    /** Abrir una pantalla de la app */
+    data class Abrir(val destino: String, val texto: String) : VozResultado()
+}
+
+/** Clasifica la orden dicha y ejecuta consultas sencillas con los datos del negocio */
+internal object VozOrdenes {
+    private fun norm(s: String): String = VozParser.normalizar(s)
+        .replace(Regex("\\s+"), " ").trim()
+
+    private fun monto(v: BigDecimal): String =
+        v.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+    fun resumenVenta(v: VozVenta): String {
+        val partes = mutableListOf<String>()
+        v.producto?.let { partes += it }
+        v.monto?.let { m ->
+            val mon = v.moneda ?: ""
+            partes += listOf(m, mon).filter { it.isNotBlank() }.joinToString(" ")
+        }
+        v.cliente?.let { partes += "para $it" }
+        v.pago?.let { partes += "con $it" }
+        v.abono?.let { partes += "abono $it ${v.abonoMoneda ?: ""}".trim() }
+        if (v.fiado) partes += "fiado"
+        return if (partes.isEmpty()) "No entendí los datos."
+        else "Esto entendí: ${partes.joinToString(", ")}."
+    }
+
+    suspend fun ejecutar(ctx: Context, frase: String): VozResultado {
+        val n = norm(frase)
+        val db = AppDatabase.get(ctx)
+
+        if (n.contains("cuanto vendi hoy") || n.contains("cuanto llevo hoy") ||
+            n.contains("ventas de hoy") || n.contains("cuanto he vendido") ||
+            n.contains("total de hoy")
+        ) {
+            val hoy = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            val sales = db.sales().all().filter { it.isPaid && it.dateKey == hoy }
+            val total = totalUsd(sales)
+            val cup = sales.fold(BigDecimal.ZERO) { a, s ->
+                a.add(
+                    (MoneyHelper.parse(s.paidCup) ?: BigDecimal.ZERO)
+                        .subtract(MoneyHelper.parse(s.vueltoCup) ?: BigDecimal.ZERO)
+                )
+            }
+            val texto = when {
+                sales.isEmpty() -> "Hoy no tienes ventas cobradas."
+                cup.signum() > 0 -> "Hoy llevas ${sales.size} ${if (sales.size == 1) "venta" else "ventas"}: " +
+                    "${monto(total)} USD y ${monto(cup)} CUP."
+                else -> "Hoy llevas ${sales.size} ${if (sales.size == 1) "venta" else "ventas"} por ${monto(total)} USD."
+            }
+            return VozResultado.Respuesta(texto)
+        }
+
+        if (n.contains("quien me debe") || n.contains("cuanto me deben") ||
+            n.contains("me deben") || n.contains("deudas") || n.contains("por cobrar")
+        ) {
+            val sales = db.sales().all().filter { !it.isPaid && !esClienteGenerico(it.client) }
+            if (sales.isEmpty()) return VozResultado.Respuesta("No tienes ventas fiadas pendientes.")
+            val total = sales.fold(BigDecimal.ZERO) { a, s ->
+                a.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO)
+            }
+            val porCliente = sales.groupBy { normCliente(it.client) }
+            val mayor = porCliente.entries.maxByOrNull { e ->
+                e.value.fold(BigDecimal.ZERO) { a, s -> a.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO) }
+            }
+            val deudaMayor = mayor?.value?.fold(BigDecimal.ZERO) { a, s ->
+                a.add(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO)
+            }
+            val nombreMayor = mayor?.value?.firstOrNull()?.client?.trim()
+            val texto = buildString {
+                append("Te deben ${monto(total)} USD de ${porCliente.size} ")
+                append(if (porCliente.size == 1) "cliente." else "clientes.")
+                if (nombreMayor != null && deudaMayor != null) {
+                    append(" El mayor es $nombreMayor con ${monto(deudaMayor)} USD.")
+                }
+            }
+            return VozResultado.Respuesta(texto)
+        }
+
+        if (n.contains("ayuda") || n.contains("que puedes hacer") ||
+            n.contains("que sabes hacer") || n.contains("comandos")
+        ) {
+            return VozResultado.Respuesta(
+                "Puedes decir: «Vendí, crea una venta de 300 pesos de un perfume para Ana», " +
+                    "«Vendí, vende un esmalte a 5 dólares fiado para Ana», " +
+                    "«Vendí, cuánto vendí hoy», «Vendí, quién me debe», " +
+                    "«Vendí, abre clientes» o «Vendí, cierra la caja»."
+            )
+        }
+
+        // Si la frase ya trae datos de venta, es una venta
+        val v = VozParser.interpretar(frase)
+        if (v.hayDatos) return VozResultado.Venta(v, resumenVenta(v))
+
+        if (n.contains("abre clientes") || n.contains("abrir clientes") ||
+            n.contains("ver clientes") || n == "clientes"
+        ) return VozResultado.Abrir("clientes", "Abriendo clientes.")
+        if (n.contains("cierra la caja") || n.contains("cierre de caja") ||
+            n.contains("cerrar caja") || n == "cierre" || n.contains("abre cierre") ||
+            n.contains("abrir cierre")
+        ) return VozResultado.Abrir("cierre", "Abriendo el cierre de caja.")
+        if (n.contains("abre el catalogo") || n.contains("abrir catalogo") ||
+            n.contains("ver catalogo") || n == "catalogo"
+        ) return VozResultado.Abrir("catalogo", "Abriendo el catálogo de productos.")
+        if (n.contains("abre ventas") || n.contains("ver ventas") || n == "ventas") {
+            return VozResultado.Abrir("ventas", "Abriendo las ventas.")
+        }
+        if (n.contains("abre ajustes") || n.contains("abrir ajustes") || n == "ajustes") {
+            return VozResultado.Abrir("ajustes", "Abriendo los ajustes.")
+        }
+
+        return VozResultado.Respuesta(
+            "No entendí. Prueba: «Vendí, crea una venta de 300 pesos de un perfume para Ana»."
+        )
+    }
+}
+
+/** Voz del teléfono para responder en voz alta. Respeta el interruptor de sonido de voz */
+object VozHabla {
+    private var tts: TextToSpeech? = null
+    private var listo = false
+    private var pendiente: String? = null
+
+    fun hablar(ctx: Context, texto: String) {
+        if (texto.isBlank()) return
+        if (!Sonidos.activo(ctx, Sonidos.CLAVE_VOZ)) return
+        val app = ctx.applicationContext
+        val actual = tts
+        if (actual != null && listo) {
+            runCatching { actual.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "vendi_voz") }
+            return
+        }
+        pendiente = texto
+        if (actual == null) {
+            tts = TextToSpeech(app) { estado ->
+                val t = tts
+                if (estado == TextToSpeech.SUCCESS && t != null) {
+                    runCatching { t.language = Locale("es", "ES") }
+                    listo = true
+                    pendiente?.let {
+                        runCatching { t.speak(it, TextToSpeech.QUEUE_FLUSH, null, "vendi_voz") }
+                    }
+                    pendiente = null
+                }
+            }
+        }
+    }
+
+    fun callar() {
+        runCatching { tts?.stop() }
+    }
+}
+
+/** Respuesta de Vendí a una orden dicha por voz */
+@Composable
+fun VozRespuestaDialog(texto: String, onCerrar: () -> Unit) {
+    LaunchedEffect(texto) { VozHabla.callar() }
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        title = { Text("Vendí") },
+        text = { Text(texto) },
+        confirmButton = { TextButton(onClick = onCerrar) { Text("Entendido") } }
+    )
+}

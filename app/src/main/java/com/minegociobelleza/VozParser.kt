@@ -10,9 +10,15 @@ data class VozVenta(
     val monto: String? = null,
     val moneda: String? = null,
     val cliente: String? = null,
-    val pago: String? = null
+    val pago: String? = null,
+    val cantidad: Int? = null,
+    val fiado: Boolean = false,
+    val abono: String? = null,
+    val abonoMoneda: String? = null
 ) {
-    val hayDatos: Boolean get() = producto != null || monto != null || cliente != null || pago != null
+    val hayDatos: Boolean
+        get() = producto != null || monto != null || cliente != null || pago != null ||
+            fiado || abono != null
 }
 
 /**
@@ -23,6 +29,7 @@ data class VozVenta(
  * - «Vendí un esmalte a cinco dólares» → producto Esmalte, 5 USD.
  * - «Vendí, crea una venta de 300 pesos de un Perfume para Ana» → Perfume, 300 CUP, Ana.
  * - «Dos perfumes a 300 pesos para Ana» → producto Dos perfumes, 300 CUP, cliente Ana.
+ * - «Vende un esmalte a 5 dólares fiado a Ana» → fiado, cliente Ana.
  */
 internal object VozParser {
     private data class Tok(val orig: String, val norm: String)
@@ -66,14 +73,21 @@ internal object VozParser {
     private val CONECTORES_PRECIO = setOf(
         "a", "por", "en", "de", "del", "son", "cuesta", "vale", "sale", "doy", "dieron"
     )
+    private val FIADO = setOf("fiado", "fiada", "fiar", "fia")
+    private val ABONO = setOf("abono", "abone", "abona", "adelanto")
     private val TOPES_CLIENTE = setOf(
         "a", "por", "en", "con", "de", "del", "el", "la", "los", "las", "que", "y",
-        "para", "cliente"
+        "para", "cliente", "fiado", "fiada", "fiar", "fia", "abono", "abone", "abona", "adelanto"
     )
     private val PAGOS = mapOf(
         "efectivo" to "Efectivo",
         "transferencia" to "Transferencia",
         "transferencias" to "Transferencia"
+    )
+    private val VERBOS_VENTA = setOf(
+        "vendi", "vendo", "vende", "vendeme", "vender", "crea", "crear", "creame",
+        "anota", "anotame", "apunta", "apuntame", "registra", "registrame",
+        "agrega", "agregame", "pon", "ponme", "cobra", "cobrame", "haz", "hazme"
     )
     private val LLAMADAS = setOf("vendi")
     private val MULETILLAS = setOf("oye", "hola", "ey")
@@ -94,12 +108,32 @@ internal object VozParser {
         if (t.isEmpty()) return VozVenta()
         val n = t.size
 
+        // 0. Fiado y pago parcial: «fiado», «abonó 100 pesos»
+        val fiado = t.any { it.norm in FIADO }
+        var rangoAbono: IntRange? = null
+        var abono: String? = null
+        var abonoMoneda: String? = null
+        for (i in 0 until n) {
+            if (t[i].norm !in ABONO) continue
+            var j = i + 1
+            if (j < n && t[j].norm == "de") j++
+            val (valor, fin) = leerNumero(t, j)
+            if (valor != null) {
+                val mon = if (fin < n) PALABRAS_MONEDA[t[fin].norm] else null
+                abono = montoTexto(valor)
+                abonoMoneda = mon
+                rangoAbono = i..(if (mon != null) fin else fin - 1)
+                break
+            }
+        }
+
         // 1. Cliente: «para Ana», «cliente Ana», «a nombre de Ana»
         var cliente: String? = null
         var rangoCliente: IntRange? = null
         for (i in 0 until n) {
             val nombreIni: Int = when {
                 t[i].norm == "para" || t[i].norm == "cliente" -> i + 1
+                i + 1 < n && t[i].norm in FIADO && t[i + 1].norm == "a" -> i + 2
                 i + 2 < n && t[i].norm == "a" && t[i + 1].norm == "nombre" && t[i + 2].norm == "de" -> i + 3
                 else -> -1
             }
@@ -120,17 +154,28 @@ internal object VozParser {
             }
         }
 
+        fun esRuido(i: Int): Boolean {
+            val w = t[i].norm
+            return rangoCliente?.contains(i) == true || rangoAbono?.contains(i) == true ||
+                w in FIADO || w in ABONO
+        }
+
         // 2. Precio: el último número con moneda; si no hay moneda, el último número válido
         var mejor: Precio? = null
         var conMoneda: Precio? = null
         var i = 0
         while (i < n) {
-            if (rangoCliente?.contains(i) == true) {
+            if (esRuido(i)) {
                 i++
                 continue
             }
             val (valor, fin) = leerNumero(t, i)
             if (valor == null || fin <= i) {
+                i++
+                continue
+            }
+            // Si el número cae dentro del abono o del cliente, no es el precio
+            if ((i..(fin - 1)).any { esRuido(it) }) {
                 i++
                 continue
             }
@@ -149,34 +194,51 @@ internal object VozParser {
         }
         val precio = conMoneda ?: mejor
 
-        // 3. Producto: lo dicho antes del precio; si no queda, lo dicho justo después
+        // 3. Producto: lo dicho antes del precio; si no queda, lo dicho justo después.
+        // Sin precio también se toma si hay cliente, pago, fiado o un verbo de venta:
+        // así «dos perfumes para Ana» usa el precio del catálogo.
         var producto: String? = null
-        if (precio != null) {
-            val antes = (0 until precio.span.first)
-                .filter { rangoCliente?.contains(it) != true }
-                .map { t[it].orig to t[it].norm }
-                .toMutableList()
+        var cantidad: Int? = null
+        val haySenalDeVenta = precio != null || cliente != null || t.any { it.norm in PAGOS } ||
+            fiado || abono != null || t.firstOrNull()?.norm in VERBOS_VENTA
+        if (haySenalDeVenta) {
             fun limpiarBordes(lista: MutableList<Pair<String, String>>) {
-                while (lista.isNotEmpty() && (lista.first().second in VERBOS_INICIO || lista.first().second in ARTICULOS || lista.first().second in CONECTORES)) {
+                while (lista.isNotEmpty() && (
+                        lista.first().second in VERBOS_INICIO ||
+                            lista.first().second in ARTICULOS ||
+                            lista.first().second in CONECTORES
+                        )
+                ) {
                     lista.removeAt(0)
                 }
-                while (lista.isNotEmpty() && (lista.last().second in CONECTORES || lista.last().second in PAGOS)) {
+                while (lista.isNotEmpty() && (
+                        lista.last().second in CONECTORES || lista.last().second in PAGOS
+                        )
+                ) {
                     lista.removeAt(lista.size - 1)
                 }
             }
+            val limiteAntes = precio?.span?.first ?: n
+            val antes = (0 until limiteAntes)
+                .filterNot { esRuido(it) }
+                .map { t[it].orig to t[it].norm }
+                .toMutableList()
             limpiarBordes(antes)
-            antes.removeAll { it.second in PAGOS }
+            antes.removeAll { it.second in PAGOS || it.second in FIADO || it.second in ABONO }
             var texto = antes.joinToString(" ") { it.first }
-            if (texto.isBlank()) {
+            if (texto.isBlank() && precio != null) {
                 val despues = ((precio.span.last + 1) until n)
-                    .filter { rangoCliente?.contains(it) != true }
+                    .filterNot { esRuido(it) }
                     .map { t[it].orig to t[it].norm }
                     .filter { it.second !in PAGOS }
                     .toMutableList()
                 limpiarBordes(despues)
                 texto = despues.joinToString(" ") { it.first }
             }
-            producto = texto.takeIf { it.isNotBlank() }?.let { capitalizar(it) }
+            if (texto.isNotBlank()) {
+                cantidad = cantidadDeTexto(texto)
+                producto = capitalizar(texto)
+            }
         }
 
         // 4. Forma de pago
@@ -189,8 +251,21 @@ internal object VozParser {
             monto = precio?.let { montoTexto(it.valor) },
             moneda = precio?.moneda,
             cliente = cliente,
-            pago = pago
+            pago = pago,
+            cantidad = cantidad,
+            fiado = fiado,
+            abono = abono,
+            abonoMoneda = abonoMoneda
         )
+    }
+
+    /** Cantidad dicha al inicio del producto: «dos perfumes», «3 esmaltes». */
+    private fun cantidadDeTexto(texto: String): Int? {
+        val toks = tokenizar(texto)
+        if (toks.isEmpty()) return null
+        val first = toks[0].norm
+        val v = if (SOLO_DIGITOS.matches(first)) first.toIntOrNull() else NUMEROS[first]
+        return v?.takeIf { it in 2..99 }
     }
 
     /** Lee un número en dígitos o en palabras («cinco», «mil quinientos», «cinco con cincuenta»). */
@@ -242,7 +317,7 @@ internal object VozParser {
             .map { Tok(it, normalizar(it)) }
             .filter { it.norm.isNotBlank() }
 
-    private fun normalizar(s: String): String {
+    fun normalizar(s: String): String {
         val sinAcento = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         return sinAcento.lowercase(Locale.ROOT)
             .replace("$", "")

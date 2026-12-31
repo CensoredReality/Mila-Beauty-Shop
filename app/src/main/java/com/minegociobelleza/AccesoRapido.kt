@@ -49,6 +49,41 @@ object AccesoRapido {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+    /** Abre la app con el panel de voz listo para escuchar «Vendí» */
+    fun intentVoz(context: Context): Intent =
+        Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("accion", "voz")
+        }
+
+    fun pendienteVoz(context: Context): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            AVISO_ID + 1,
+            intentVoz(context),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    /** Abre la app con una orden ya entendida en segundo plano */
+    fun intentVozOrden(context: Context, texto: String): Intent =
+        Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("accion", "voz_orden")
+            putExtra("voz_texto", texto)
+        }
+
+    fun pendienteVozOrden(context: Context, texto: String): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            AVISO_ID + 2,
+            intentVozOrden(context, texto),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
     fun activo(context: Context): Boolean =
         Demo.prefs(context)
             .getBoolean(CLAVE_AVISO, false)
@@ -106,6 +141,7 @@ object AccesoRapido {
             .setShowWhen(false)
             .setContentIntent(pi)
             .addAction(0, "Registrar venta", pi)
+            .addAction(0, "Hablar con Vendí", pendienteVoz(context))
             .build()
         runCatching {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -125,7 +161,7 @@ object AccesoRapido {
      * En Android 13 o más nuevo aparece una ventana del sistema para confirmarlo.
      * Antes de esa versión se devuelve false y se explica cómo hacerlo a mano.
      */
-    fun pedirMosaico(activity: Activity, resultado: (Boolean) -> Unit) {
+    fun pedirMosaico(activity: Activity, voz: Boolean = false, resultado: (Boolean) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             resultado(false)
             return
@@ -135,10 +171,11 @@ object AccesoRapido {
             resultado(false)
             return
         }
-        val comp = ComponentName(activity, MosaicoVendi::class.java)
+        val comp = if (voz) ComponentName(activity, MosaicoVoz::class.java)
+        else ComponentName(activity, MosaicoVendi::class.java)
         val icono = Icon.createWithResource(activity, R.drawable.ic_mosaico)
         try {
-            barra.requestAddTileService(comp, "Vendí", icono, activity.mainExecutor) { codigo ->
+            barra.requestAddTileService(comp, if (voz) "Vendí voz" else "Vendí", icono, activity.mainExecutor) { codigo ->
                 val ok = codigo == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
                     codigo == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
                 resultado(ok)
@@ -169,6 +206,30 @@ class MosaicoVendi : TileService() {
         } else {
             @Suppress("DEPRECATION")
             startActivityAndCollapse(AccesoRapido.intentVenta(this))
+        }
+    }
+}
+
+/** Mosaico "Vendí voz" de Ajustes rápidos: un toque y pide el desbloqueo para dictar */
+class MosaicoVoz : TileService() {
+
+    override fun onStartListening() {
+        super.onStartListening()
+        qsTile?.apply {
+            label = "Vendí voz"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) subtitle = "Hablar con Vendí"
+            state = Tile.STATE_INACTIVE
+            updateTile()
+        }
+    }
+
+    override fun onClick() {
+        super.onClick()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(AccesoRapido.pendienteVoz(this))
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(AccesoRapido.intentVoz(this))
         }
     }
 }
