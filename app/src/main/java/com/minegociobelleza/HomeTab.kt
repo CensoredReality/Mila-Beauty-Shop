@@ -58,14 +58,15 @@ fun HomeTab(
     LazyColumn(
         modifier = Modifier.fillMaxSize().vendiEdgeFade(
             topFadeHeight = topSpace + VendiScroll.TopFadeExtra,
-            bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra
+            bottomFadeHeight = 0.dp
         ),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
             top = topSpace,
-            // Espacio holgado para que la barra de abajo no tape la última acción
-            bottom = bottomSpace + 24.dp
+            // Simetría: misma distancia del escrito "Creado por J.A.P.M" a la tarjeta
+            // de arriba (12 dp del ritmo + 4 + 4 dp) que al extremo inferior del scroll
+            bottom = bottomSpace + 20.dp
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
