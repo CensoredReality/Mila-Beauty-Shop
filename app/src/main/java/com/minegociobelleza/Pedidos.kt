@@ -170,7 +170,7 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
                             else "${pedidos.size} ${if (pedidos.size == 1) "pedido" else "pedidos"} · no cuentan como venta hasta cobrarse",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                            maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
                     }
                     TextButton(onClose, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("Cerrar") }
@@ -485,7 +485,7 @@ private fun PedidoCard(
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilledTonalIconButton(
                     onClick = onShare,

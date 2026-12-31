@@ -13,6 +13,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -53,12 +55,17 @@ private fun FilaSwitch(
     activado: Boolean = true,
     onCambio: (Boolean) -> Unit
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = marcado, enabled = activado, role = Role.Switch, onValueChange = onCambio)
+    ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(titulo, color = MaterialTheme.colorScheme.onSurface)
             Text(detalle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = marcado, onCheckedChange = onCambio, enabled = activado)
+        Switch(checked = marcado, onCheckedChange = null, enabled = activado)
     }
 }
 

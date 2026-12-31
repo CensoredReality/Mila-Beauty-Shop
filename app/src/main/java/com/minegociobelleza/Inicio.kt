@@ -240,8 +240,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
                         )
                     }
                     IconButton(
-                        onClick = { editandoMeta = true },
-                        modifier = Modifier.size(32.dp)
+                        onClick = { editandoMeta = true }
                     ) {
                         Icon(
                             Icons.Default.Edit,
@@ -434,8 +433,7 @@ fun BloqueCambio(
                                 tempName = null
                                 tempRate = null
                                 tempAmount = "10"
-                            },
-                            modifier = Modifier.size(32.dp)
+                            }
                         ) {
                             Icon(
                                 Icons.Default.Close,

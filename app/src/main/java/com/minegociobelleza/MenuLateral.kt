@@ -153,8 +153,8 @@ private fun CabeceraMenu(tasa: String, caja: String, sinRed: Boolean) {
                     Text("Vendí", fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(
                         "Tu negocio, en orden",
-                        fontSize = 11.sp,
-                        color = cs.onPrimary.copy(alpha = 0.78f),
+                        fontSize = 12.sp,
+                        color = cs.onPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -171,7 +171,7 @@ private fun CabeceraMenu(tasa: String, caja: String, sinRed: Boolean) {
                         ) {
                             Icon(Icons.Default.CloudOff, contentDescription = null, modifier = Modifier.size(12.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Sin conexión", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text("Sin conexión", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                 }
@@ -189,15 +189,15 @@ private fun DatoCabecera(etiqueta: String, valor: String, modifier: Modifier = M
     val cs = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = cs.onPrimary.copy(alpha = 0.14f),
-        contentColor = cs.onPrimary,
+        color = cs.primaryContainer,
+        contentColor = cs.onPrimaryContainer,
         modifier = modifier
     ) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Text(etiqueta, fontSize = 10.sp, color = cs.onPrimary.copy(alpha = 0.78f), maxLines = 1)
+            Text(etiqueta, fontSize = 12.sp, color = cs.onPrimaryContainer.copy(alpha = 0.8f), maxLines = 1)
             Text(
                 valor,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -239,13 +239,13 @@ private fun FilaMenu(etiqueta: String, icono: ImageVector, activa: Boolean, onCl
                 Modifier
                     .size(34.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (activa) cs.primary.copy(alpha = 0.16f) else cs.surfaceContainerHigh),
+                    .background(if (activa) cs.primary else cs.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     icono,
                     contentDescription = null,
-                    tint = if (activa) cs.primary else cs.onSurfaceVariant,
+                    tint = if (activa) cs.onPrimary else cs.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -264,7 +264,7 @@ private fun FilaMenu(etiqueta: String, icono: ImageVector, activa: Boolean, onCl
                         .width(3.dp)
                         .height(18.dp)
                         .clip(RoundedCornerShape(50.dp))
-                        .background(cs.primary)
+                        .background(cs.onSecondaryContainer)
                 )
             }
         }

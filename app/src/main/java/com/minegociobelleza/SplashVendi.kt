@@ -32,6 +32,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -141,6 +144,10 @@ fun SplashVendi(
                 val t = tiempo.value * duracionS
                 val pFin = svTramo(SPLASH_FINAL, duracionS, t)
                 alpha = 1f - pFin * pFin
+            }
+            .semantics {
+                contentDescription = "Entrada de Vendí"
+                onClick(label = "Saltar la entrada") { salir = true; true }
             }
             .pointerInput(Unit) {
                 detectTapGestures { salir = true }

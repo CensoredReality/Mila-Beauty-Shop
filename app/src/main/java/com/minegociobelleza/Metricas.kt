@@ -450,7 +450,7 @@ private fun KpiCell(
                 fontSize = 12.sp,
                 lineHeight = 15.sp,
                 fontWeight = if (delta != null) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (delta != null) colorTono(tono) else c.onSurfaceVariant.copy(alpha = 0.7f),
+                color = if (delta != null) colorTono(tono) else c.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = LocalTextStyle.current.tnum

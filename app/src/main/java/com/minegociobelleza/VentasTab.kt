@@ -245,7 +245,7 @@ fun VentasTab(
                 },
                 trailingIcon = if (query.isEmpty()) null else {
                     {
-                        IconButton({ query = "" }, modifier = Modifier.size(40.dp)) {
+                        IconButton({ query = "" }) {
                             Icon(Icons.Default.Close, contentDescription = "Borrar búsqueda", modifier = Modifier.size(18.dp))
                         }
                     }
@@ -559,7 +559,7 @@ internal fun TarjetaVentaTicket(
                                 Text(
                                     "MAYORISTA",
                                     color = emerald,
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false,
@@ -577,7 +577,7 @@ internal fun TarjetaVentaTicket(
                     ) {
                         Text(
                             if (sale.isPaid) "Cobrada" else "Por cobrar",
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (sale.isPaid) (if (oscuro) c.onSecondary else Color.White) else tinta,
                             maxLines = 1,
@@ -863,7 +863,7 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                                     Surface(color = c.tertiary, shape = RoundedCornerShape(50.dp)) {
                                         Text(
                                             "DEMO",
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = c.onTertiary,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)

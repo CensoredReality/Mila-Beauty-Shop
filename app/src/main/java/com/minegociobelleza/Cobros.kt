@@ -430,7 +430,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                         }
                     }
                     if (otra) {
-                        AmountInput(cur, { cur = it.uppercase().take(8) }, label = "Moneda (EUR, MLC...)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
+                        AmountInput(cur, { cur = it.uppercase().take(8) }, label = "Moneda (EUR, MLC…)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
                         monto(curText, "Cantidad en $cur") { curText = it }
                         monto(curRate, "Tasa: 1 $cur = ¿cuántos CUP?") { curRate = it }
                         pago(viaOther) { viaOther = it }
@@ -523,7 +523,7 @@ fun NuevaVenta(rate: BigDecimal, onDismiss: () -> Unit, existing: LocalSale? = n
                         monto(abonoText, "Pago parcial (cuánto pagó en parte)") { abonoText = it }
                         Text(
                             "Si el cliente pagó algo, escríbelo y la deuda será el total menos ese monto. Si lo dejas en blanco, la deuda es el total del monto. La moneda del pago parcial puede ser USD, CUP u otra.",
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

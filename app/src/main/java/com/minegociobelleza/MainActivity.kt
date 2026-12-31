@@ -6,10 +6,16 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
@@ -504,6 +510,13 @@ Modifier
 contentDescription = "Crear venta"
 onClick(label = "Crear venta") { showSale = true; true }
 }
+.focusable()
+.onKeyEvent { e ->
+if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.Spacebar || e.key == Key.DirectionCenter)) {
+showSale = true
+true
+} else false
+}
 .pointerInput(idx) {
 detectTapGestures(
 onPress = {
@@ -558,7 +571,7 @@ NavigationRailItem(
 selected = selected,
 onClick = { selectedTab = idx },
 icon = { Icon(icon, contentDescription = label) },
-label = { Text(label, fontSize = 10.sp) },
+label = { Text(label, fontSize = 12.sp) },
 alwaysShowLabel = false
 )
 }

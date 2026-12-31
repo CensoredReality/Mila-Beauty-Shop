@@ -24,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -140,7 +143,8 @@ internal fun Etapa1Traspaso(
         }
         Text(
           estadoTexto, fontSize = 13.sp,
-          color = if (error != null) ErrorT else TextoT, textAlign = TextAlign.Center
+          color = if (error != null) ErrorT else TextoT, textAlign = TextAlign.Center,
+          modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
         if (rol == RolTraspaso.ENVIAR) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -165,7 +165,7 @@ fun BankCardItem(
                         TextButton(
                             onClick = onFav,
                             interactionSource = favSrc,
-                            modifier = Modifier.size(34.dp).then(favMod),
+                            modifier = favMod,
                             contentPadding = PaddingValues(0.dp)
                         ) {
                             Text(

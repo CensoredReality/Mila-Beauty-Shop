@@ -83,7 +83,7 @@ fun HistorialTasaDialog(
 
     val oscuro = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val linea = if (oscuro) MaterialTheme.colorScheme.secondary else MarcaVerde
-    val acento = if (oscuro) MaterialTheme.colorScheme.tertiary else MarcaOro
+    val acento = MaterialTheme.colorScheme.tertiary
 
     // Serie de la gráfica: de la más antigua a la más nueva, con la tasa actual al final
     val serie = remember(historial, tasaActual) {

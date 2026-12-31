@@ -202,7 +202,7 @@ fun ExitoVenta(onFinish: () -> Unit) {
                 "¡Venta exitosa!", color = Color.White.copy(alpha = textoAlpha),
                 fontSize = 22.sp, fontWeight = FontWeight.Bold
             )
-            Text("Vendí", color = color.copy(alpha = textoAlpha), fontSize = 16.sp)
+            Text("Vendí", color = Color(0xFF7EF0D4).copy(alpha = textoAlpha), fontSize = 16.sp)
         }
     }
 }
