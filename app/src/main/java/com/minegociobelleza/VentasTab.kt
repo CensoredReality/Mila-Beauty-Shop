@@ -208,6 +208,7 @@ fun VentasTab(
         }
     }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     val bottomSpace = vendiBottomSpace()
     var viewMode by remember { mutableIntStateOf(0) }
     var expandedDay by remember { mutableStateOf<String?>(todayKey) }
@@ -278,6 +279,17 @@ fun VentasTab(
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        if (sales.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(onClick = { exportarVentasXlsx(context, if (lista.isEmpty()) sales else lista) }, shape = RoundedCornerShape(16.dp)) { Text("Excel", fontSize = 13.sp) }
+                OutlinedButton(onClick = { exportarVentasCsv(context, if (lista.isEmpty()) sales else lista) }, shape = RoundedCornerShape(16.dp)) { Text("CSV", fontSize = 13.sp) }
+                OutlinedButton(onClick = { exportarVentasPdf(context, if (lista.isEmpty()) sales else lista) }, shape = RoundedCornerShape(16.dp)) { Text("PDF", fontSize = 13.sp) }
             }
         }
 

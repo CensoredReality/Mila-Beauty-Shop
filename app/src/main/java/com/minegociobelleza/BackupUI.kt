@@ -211,6 +211,20 @@ Icons.Default.Share,
 "Comparte tus ventas en un archivo que abre Excel."
 ) { menu = false; onExportar() }
 OpcionRespaldo(
+Icons.Default.Share,
+"Compartir copia en la nube",
+"Crea una copia y la comparte con Drive, correo u otra app."
+) {
+if (Demo.activo) toast("El Modo demo no guarda copias de seguridad")
+else {
+menu = false
+scope.launch {
+val texto = textoCopia(context, "")
+compartirCopia(context, texto)
+}
+}
+}
+OpcionRespaldo(
 Icons.Default.SwapHoriz,
 "Traspaso rápido (sin conexión)",
 "Pasa ventas, catálogo y pedidos a otro teléfono."

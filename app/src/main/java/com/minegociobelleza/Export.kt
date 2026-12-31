@@ -13,6 +13,10 @@ import java.io.File
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
+import android.graphics.pdf.PdfDocument
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Color as GColor
 import java.util.Locale
 
 /** Tipo MIME del libro .xlsx */
@@ -60,6 +64,130 @@ fun exportarVentasXlsx(context: Context, sales: List<LocalSale>) {
                     "No se pudo crear el Excel: ${e.message ?: "error desconocido"}",
                     Toast.LENGTH_LONG
                 ).show()
+            }
+        }
+    }
+}
+
+/** Comparte una lista de ventas como CSV (texto separado por comas) */
+fun exportarVentasCsv(context: Context, sales: List<LocalSale>) {
+    val app = context.applicationContext
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        try {
+            val sb = StringBuilder()
+            sb.appendLine("Fecha,Cliente,Producto,Monto USD,Moneda otra,Monto otra,Pagado USD,Pagado CUP,Vuelto CUP,Via USD,Via CUP,Via otra,Mayorista,Estado")
+            sales.sortedBy { it.id }.forEach { s ->
+                fun csv(v: String): String {
+                    val t = v.replace("\"", "\"\"")
+                    return if (t.contains(",") || t.contains("\"") || t.contains("\n")) "\"$t\"" else t
+                }
+                sb.appendLine(listOf(
+                    s.dateKey,
+                    csv(s.client),
+                    csv(s.product),
+                    s.amountUsd,
+                    csv(s.otherCur),
+                    s.otherAmt,
+                    s.paidUsd,
+                    s.paidCup,
+                    s.vueltoCup,
+                    csv(s.viaUsd),
+                    csv(s.viaCup),
+                    csv(s.viaOther),
+                    if (s.wholesale) "Mayorista" else "Regular",
+                    if (s.isPaid) "Cobrada" else "Por cobrar"
+                ).joinToString(","))
+            }
+            val dir = File(app.cacheDir, "exportar").apply { mkdirs() }
+            val marca = if (Demo.activo) "DEMO-" else ""
+            val nombre = "Ventas-Vendi-$marca${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.csv"
+            val file = File(dir, nombre)
+            file.writeText(sb.toString(), Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(app, "com.minegociobelleza.files", file)
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("text/csv")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_SUBJECT, "Ventas · Vendí (CSV)")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            withContext(Dispatchers.Main) {
+                runCatching { app.startActivity(Intent.createChooser(send, "Exportar ventas CSV").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        } catch (e: Exception) {
+            withContext(Dispatchers.Main) {
+                Toast.makeText(app, "No se pudo crear el CSV: ${e.message ?: "error desconocido"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
+
+/** Comparte una lista de ventas como PDF sencillo */
+fun exportarVentasPdf(context: Context, sales: List<LocalSale>) {
+    val app = context.applicationContext
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        try {
+            val doc = PdfDocument()
+            val pageWidth = 595
+            val pageHeight = 842
+            val margin = 40f
+            val paint = Paint().apply { textSize = 10f; color = GColor.BLACK }
+            val bold = Paint().apply { textSize = 10f; color = GColor.BLACK; isFakeBoldText = true }
+            val titlePaint = Paint().apply { textSize = 16f; color = GColor.BLACK; isFakeBoldText = true }
+
+            var page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+            var canvas: Canvas = page.canvas
+            var y = margin
+            canvas.drawText("Ventas · Vendí", margin, y, titlePaint)
+            y += 20f
+            canvas.drawText("Generado: ${SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(Date())}", margin, y, paint)
+            y += 20f
+            val header = listOf("Fecha", "Cliente", "Producto", "USD", "Estado")
+            val cols = floatArrayOf(margin, 110f, 250f, 430f, 500f)
+            header.forEachIndexed { i, h -> canvas.drawText(h, cols[i], y, bold) }
+            y += 16f
+            canvas.drawLine(margin, y, pageWidth - margin, y, paint)
+            y += 12f
+
+            sales.sortedBy { it.id }.forEach { s ->
+                if (y > pageHeight - 60f) {
+                    doc.finishPage(page)
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, doc.pages.size + 1).create())
+                    canvas = page.canvas
+                    y = margin
+                }
+                val row = listOf(
+                    s.dateKey,
+                    s.client.take(18),
+                    s.product.take(22),
+                    s.amountUsd,
+                    if (s.isPaid) "Cobrada" else "Por cobrar"
+                )
+                row.forEachIndexed { i, v -> canvas.drawText(v, cols[i], y, paint) }
+                y += 14f
+            }
+
+            y += 10f
+            canvas.drawText("Total ventas: ${sales.size}", margin, y, bold)
+            doc.finishPage(page)
+
+            val dir = File(app.cacheDir, "exportar").apply { mkdirs() }
+            val marca = if (Demo.activo) "DEMO-" else ""
+            val nombre = "Ventas-Vendi-$marca${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.pdf"
+            val file = File(dir, nombre)
+            file.outputStream().use { doc.writeTo(it) }
+            doc.close()
+
+            val uri = FileProvider.getUriForFile(app, "com.minegociobelleza.files", file)
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("application/pdf")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_SUBJECT, "Ventas · Vendí (PDF)")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            withContext(Dispatchers.Main) {
+                runCatching { app.startActivity(Intent.createChooser(send, "Exportar ventas PDF").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        } catch (e: Exception) {
+            withContext(Dispatchers.Main) {
+                Toast.makeText(app, "No se pudo crear el PDF: ${e.message ?: "error desconocido"}", Toast.LENGTH_LONG).show()
             }
         }
     }

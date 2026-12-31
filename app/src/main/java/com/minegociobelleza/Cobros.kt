@@ -122,6 +122,9 @@ fun NuevaVenta(
     val sales by AppDatabase.get(ctx0).sales().observeAll().collectAsState(initial = emptyList())
     val clientesAgenda by AppDatabase.get(ctx0).clientes().observeAll().collectAsState(initial = emptyList())
     val scopeCliente = rememberCoroutineScope()
+    val btPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
     var lineasJson by remember { mutableStateOf(borrador?.lines ?: existing?.lines ?: "") }
     var catalogAmountsLocked by remember {
         mutableStateOf((borrador?.lines ?: existing?.lines)?.isNotBlank() == true)
@@ -780,6 +783,29 @@ fun NuevaVenta(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Compartir imagen del ticket", fontSize = 13.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                val tienePermiso = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
+                                    androidx.core.content.ContextCompat.checkSelfPermission(
+                                        ctx, android.Manifest.permission.BLUETOOTH_CONNECT
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (!tienePermiso) {
+                                    btPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+                                } else {
+                                    scopeCliente.launch {
+                                        val r = imprimirTicketBluetooth(ctx, datosTicket().joinToString("\n"))
+                                        android.widget.Toast.makeText(
+                                            ctx,
+                                            if (r.isSuccess) "Impreso ✓" else "No se pudo imprimir: ${r.exceptionOrNull()?.message}",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            },
+                            enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Imprimir ticket por Bluetooth", fontSize = 13.sp) }
                     }
                 }
         }
