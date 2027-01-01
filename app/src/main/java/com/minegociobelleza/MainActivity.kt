@@ -378,6 +378,7 @@ when (clave) {
 Scaffold(
 containerColor = Color.Transparent,
 topBar = {
+Box(Modifier.fillMaxWidth()) {
 TopAppBar(
 navigationIcon = {
 IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
@@ -442,7 +443,6 @@ Text("Vendí", fontWeight = FontWeight.Bold)
 }
 },
 actions = {
-Box(Modifier.padding(end = 8.dp)) { LogoDinamico(pagerState = pagerState, darkMode = darkMode) }
 IconButton(onClick = { showBuscar = true }) {
 Icon(Icons.Default.Search, contentDescription = "Buscar")
 }
@@ -463,6 +463,15 @@ containerColor = MaterialTheme.colorScheme.surface,
 titleContentColor = MaterialTheme.colorScheme.onSurface
 )
 )
+Box(
+Modifier
+.matchParentSize()
+.statusBarsPadding(),
+contentAlignment = Alignment.Center
+) {
+LogoDinamico(pagerState = pagerState, darkMode = darkMode)
+}
+}
 }
 ) { padding ->
 val layoutDir = LocalLayoutDirection.current
