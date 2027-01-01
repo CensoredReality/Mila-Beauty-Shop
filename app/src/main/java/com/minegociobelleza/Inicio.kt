@@ -61,9 +61,9 @@ internal fun conMiles(texto: String): String =
 internal fun montoUsd(valor: BigDecimal): String =
     conMiles(valor.setScale(2, RoundingMode.HALF_UP).toPlainString())
 
-/** Cabecera de Inicio: saludo, nombre del negocio, botón de voz y tarjeta héroe de hoy */
+/** Cabecera de Inicio: saludo, nombre del negocio y tarjeta héroe de hoy */
 @Composable
-fun Cabecera(hoy: List<LocalSale>, onVoz: () -> Unit = {}, onCierre: () -> Unit = {}) {
+fun Cabecera(hoy: List<LocalSale>, onCierre: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { Demo.prefs(context) }
     var name by remember { mutableStateOf(prefs.getString("biz_name", "") ?: "") }
@@ -104,34 +104,6 @@ fun Cabecera(hoy: List<LocalSale>, onVoz: () -> Unit = {}, onCierre: () -> Unit 
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-            // Botón pequeño de voz, al estilo Vendí: contorno fino y color del tema
-            Surface(
-                onClick = onVoz,
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.height(32.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.Mic,
-                        contentDescription = "Hablar con Vendí",
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        "Voz",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.secondary,
-                        maxLines = 1
-                    )
-                }
             }
             IconButton({ draft = name }) {
                 Icon(

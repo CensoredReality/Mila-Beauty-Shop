@@ -30,7 +30,6 @@ fun HomeTab(
     sales: List<LocalSale>,
     onUpdateRate: (String) -> Unit,
     onNavigate: (Int) -> Unit,
-    onVoz: () -> Unit = {},
     onCierre: () -> Unit = {}
 ) {
     val topSpace = vendiTopSpace()
@@ -71,7 +70,7 @@ fun HomeTab(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(key = "cabecera") { Cabecera(ventasHoy, onVoz, onCierre) }
+        item(key = "cabecera") { Cabecera(ventasHoy, onCierre) }
 
         // Corazón de Inicio: el CTA va primero, en el eje central y a un toque
         item(key = "cta") { Accesos(onNavigate) }

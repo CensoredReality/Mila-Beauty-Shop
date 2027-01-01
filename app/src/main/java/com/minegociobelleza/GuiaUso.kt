@@ -136,8 +136,7 @@ private val SECCIONES = listOf(
             Bloque.Subtitulo("Cabecera"),
             lista(
                 "Saludo según la hora y nombre del negocio. Si no hay nombre guardado se muestra **Tu negocio**.",
-                "Toca el **lápiz** junto al nombre para abrirlo: campo **Nombre**, **Guardar** y **Cancelar**.",
-                "Botón **Voz**: abre los comandos de voz."
+                "Toca el **lápiz** junto al nombre para abrirlo: campo **Nombre**, **Guardar** y **Cancelar**."
             ),
             Bloque.Subtitulo("Tarjeta «Cobrado hoy»"),
             lista(
@@ -345,7 +344,7 @@ private val SECCIONES = listOf(
             Bloque.Texto("Abre tocando **Vendí** en la barra superior. Guarda logo, **Nombre del negocio**, **Dirección**, **Teléfono** y **Horarios** para los tickets."),
             Bloque.Subtitulo("Ajustes"),
             lista(
-                "Grupos: **Sonidos**, **Seguridad y privacidad**, **Registrar venta sin abrir la app**, **Avisos inteligentes**, **Voz**.",
+                "Grupos: **Sonidos**, **Seguridad y privacidad**, **Registrar venta sin abrir la app**, **Avisos inteligentes**.",
                 "Interruptor **Modo demostración**: prueba la app con datos falsos sin tocar tus datos reales. Se muestra la cinta **Modo demo · datos de prueba** con **Salir**."
             ),
             Bloque.Subtitulo("Copia de seguridad"),
@@ -364,7 +363,7 @@ private val SECCIONES = listOf(
             Bloque.Subtitulo("Widget «Vendí · Hoy»"),
             lista(
                 "Muestra lo cobrado hoy en USD y CUP, el número de ventas, la última venta y los pedidos pendientes, con un anillo que compara USD y CUP.",
-                "Botones **Vender** (abre Nueva venta) y **Voz** (abre los comandos de voz).",
+                "Botón **Vender** (abre Nueva venta).",
                 "Tócalo para abrir Vendí.",
                 "Sin ventas hoy muestra **Toca Vender para empezar**."
             ),

@@ -68,20 +68,5 @@
             android:textSize="13sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/w_btn_voz"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_margin="3dp"
-            android:minHeight="44dp"
-            android:background="@drawable/widget_btn"
-            android:gravity="center"
-            android:maxLines="2"
-            android:ellipsize="end"
-            android:text="Voz"
-            android:textColor="#0A3D33"
-            android:textSize="13sp"
-            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

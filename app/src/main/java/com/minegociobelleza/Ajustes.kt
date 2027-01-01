@@ -33,9 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /** Busca la Activity detrás del Context (Android 13 pide una Activity para el mosaico) */
@@ -110,20 +108,13 @@ fun AjustesDialog(onClose: () -> Unit) {
     var sonidos by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_GENERAL, true)) }
     var sonidoEntrada by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_ENTRADA, true)) }
     var sonidoVenta by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VENTA, true)) }
-    var sonidoVoz by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VOZ, true)) }
     var avisoVenta by remember { mutableStateOf(AccesoRapido.activo(context)) }
     var avisoCierre by remember { mutableStateOf(CierreAviso.activo(prefs)) }
     var horaCierre by remember { mutableIntStateOf(CierreAviso.hora(prefs)) }
     var minutoCierre by remember { mutableIntStateOf(CierreAviso.minuto(prefs)) }
     var umbral by remember { mutableIntStateOf(umbralTasaPct(prefs)) }
-    var vozFondo by remember { mutableStateOf(VozFondo.activo(context)) }
-    var modeloVozListo by remember { mutableStateOf(VozModelo.listo(context)) }
-    var descargandoVoz by remember { mutableStateOf(false) }
-    var progresoVoz by remember { mutableStateOf(0f) }
-    var statsVoz by remember { mutableStateOf(VozStats.leer(context)) }
-    val alcanceVoz = rememberCoroutineScope()
 
-    // 0 = lista de grupos, 1 = sonidos, 2 = seguridad, 3 = registrar venta sin abrir la app, 4 = avisos, 5 = voz
+    // 0 = lista de grupos, 1 = sonidos, 2 = seguridad, 3 = registrar venta sin abrir la app, 4 = avisos
     var seccion by remember { mutableIntStateOf(0) }
 
     val permisoAviso = rememberLauncherForActivityResult(
@@ -137,59 +128,6 @@ fun AjustesDialog(onClose: () -> Unit) {
         } else {
             avisoVenta = false
             Toast.makeText(context, "Sin permiso de notificaciones no se puede mostrar el aviso", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    lateinit var activarFondo: (Boolean) -> Unit
-    val permisoMicroVoz = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { ok ->
-        if (ok) activarFondo(true)
-        else {
-            vozFondo = false
-            Toast.makeText(context, "Sin permiso del micrófono no se puede usar la voz", Toast.LENGTH_LONG).show()
-        }
-    }
-    val permisoNotifVoz = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { ok ->
-        if (ok) activarFondo(true)
-        else {
-            vozFondo = false
-            Toast.makeText(context, "Sin permiso de notificaciones no se puede avisar en segundo plano", Toast.LENGTH_LONG).show()
-        }
-    }
-    activarFondo = { on ->
-        if (!on) {
-            vozFondo = false
-            VozFondo.apagar(context)
-        } else when {
-            !VozModelo.soportado() -> {
-                vozFondo = false
-                Toast.makeText(context, "Este teléfono no admite la voz local", Toast.LENGTH_LONG).show()
-            }
-            !modeloVozListo -> {
-                vozFondo = false
-                Toast.makeText(context, "Descarga el modelo de voz primero", Toast.LENGTH_LONG).show()
-            }
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
-                PackageManager.PERMISSION_GRANTED -> {
-                vozFondo = false
-                permisoMicroVoz.launch(Manifest.permission.RECORD_AUDIO)
-            }
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED -> {
-                vozFondo = false
-                permisoNotifVoz.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-            else -> {
-                vozFondo = true
-                VozFondo.fijarActivo(context, true)
-                // Se arranca ahora, con la app visible; queda listo y escucha al salir
-                VozFondo.asegurarServicio(context)
-                Toast.makeText(context, "Vendí escuchará «Vendí» al salir de la app", Toast.LENGTH_LONG).show()
-            }
         }
     }
 
@@ -248,7 +186,6 @@ fun AjustesDialog(onClose: () -> Unit) {
         2 -> "Seguridad y privacidad"
         3 -> "Registrar venta"
         4 -> "Avisos inteligentes"
-        5 -> "Voz"
         else -> "Ajustes"
     }
 
@@ -300,8 +237,6 @@ fun AjustesDialog(onClose: () -> Unit) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             FilaGrupo("Avisos inteligentes", "Salto de la tasa, cobros repetidos y cierre de caja.") { seccion = 4 }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            FilaGrupo("Voz", "Modelo, segundo plano y aprendizaje.") { seccion = 5 }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             FilaSwitch(
                                 "Modo demostración",
                                 "Prueba la app con datos falsos. Tus ventas reales no cambian.",
@@ -335,12 +270,6 @@ fun AjustesDialog(onClose: () -> Unit) {
                             ) { on ->
                                 sonidoVenta = on
                                 prefs.edit().putBoolean(Sonidos.CLAVE_VENTA, on).apply()
-                            }
-                            FilaSwitch(
-                                "Voz", "Aviso cuando dices «Vendí» y la app empieza a escuchar.", sonidoVoz, sonidos
-                            ) { on ->
-                                sonidoVoz = on
-                                prefs.edit().putBoolean(Sonidos.CLAVE_VOZ, on).apply()
                             }
                         }
 
@@ -494,7 +423,7 @@ fun AjustesDialog(onClose: () -> Unit) {
                                         onClick = {
                                             val actividad = context.actividad()
                                             if (actividad == null) return@OutlinedButton
-                                            AccesoRapido.pedirMosaico(actividad, voz = false) { ok ->
+                                            AccesoRapido.pedirMosaico(actividad) { ok ->
                                                 val texto = if (ok) "Mosaico listo. Baja la cortina y toca Vendí."
                                                 else "Baja la cortina, toca el lápiz y arrastra Vendí a la primera fila."
                                                 Toast.makeText(context, texto, Toast.LENGTH_LONG).show()
@@ -502,138 +431,10 @@ fun AjustesDialog(onClose: () -> Unit) {
                                         },
                                         modifier = Modifier.fillMaxWidth()
                                     ) { Text("Añadir mosaico") }
-                                    OutlinedButton(
-                                        onClick = {
-                                            val actividad = context.actividad()
-                                            if (actividad == null) return@OutlinedButton
-                                            AccesoRapido.pedirMosaico(actividad, voz = true) { ok ->
-                                                val texto = if (ok) "Mosaico de voz listo. Baja la cortina y toca «Vendí voz»."
-                                                else "Baja la cortina, toca el lápiz y arrastra «Vendí voz» a la primera fila."
-                                                Toast.makeText(context, texto, Toast.LENGTH_LONG).show()
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Añadir mosaico «Vendí voz»") }
                                 }
                             }
                         }
 
-                        5 -> {
-                            if (!VozModelo.soportado()) {
-                                Text(
-                                    "Este teléfono no admite el reconocimiento de voz local (solo teléfonos arm64).",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                Text(
-                                    if (modeloVozListo) "Modelo de español: listo. La voz funciona sin internet."
-                                    else "Modelo de español: falta descargarlo (unos 34 MB, mejor con wifi).",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (descargandoVoz) {
-                                    LinearProgressIndicator(
-                                        progress = { progresoVoz },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Text(
-                                        "Descargando… ${(progresoVoz * 100).toInt()} %",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                } else if (!modeloVozListo) {
-                                    Button(
-                                        onClick = {
-                                            descargandoVoz = true
-                                            progresoVoz = 0f
-                                            alcanceVoz.launch {
-                                                runCatching {
-                                                    withContext(Dispatchers.IO) {
-                                                        VozModelo.descargar(context.applicationContext) { p ->
-                                                            alcanceVoz.launch { progresoVoz = p }
-                                                        }
-                                                    }
-                                                }.onSuccess {
-                                                    modeloVozListo = true
-                                                    descargandoVoz = false
-                                                    progresoVoz = 1f
-                                                    Toast.makeText(context, "Modelo de voz listo", Toast.LENGTH_SHORT).show()
-                                                }.onFailure { e ->
-                                                    descargandoVoz = false
-                                                    Toast.makeText(
-                                                        context,
-                                                        "No se pudo descargar: ${e.message ?: "error de red"}",
-                                                        Toast.LENGTH_LONG
-                                                    ).show()
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Descargar modelo") }
-                                } else {
-                                    OutlinedButton(
-                                        onClick = {
-                                            VozModelo.borrar(context.applicationContext)
-                                            modeloVozListo = false
-                                            vozFondo = false
-                                            VozFondo.apagar(context)
-                                            Toast.makeText(context, "Modelo de voz borrado", Toast.LENGTH_SHORT).show()
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Borrar modelo") }
-                                }
-
-                                FilaSwitch(
-                                    "Escuchar «Vendí» en segundo plano",
-                                    "Se activa al salir de la app y se apaga al volver. Se apaga solo a los 15 minutos sin uso.",
-                                    vozFondo,
-                                    activado = modeloVozListo
-                                ) { on -> activarFondo(on) }
-                                if (!modeloVozListo) Text(
-                                    "Primero descarga el modelo para activar el segundo plano.",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Text(
-                                "Privacidad",
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                "La voz se reconoce en el teléfono con TinyASR. El audio no se envía a internet. Solo se descarga el modelo una vez.",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Text(
-                                "Aprendizaje",
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                remember(statsVoz) { VozStats.resumen(context) },
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                "Cuando corriges un campo antes de guardar, Vendí lo cuenta para mejorar el parser y las pistas. Los datos se quedan en el teléfono.",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            TextButton(
-                                onClick = {
-                                    VozStats.reiniciar(context)
-                                    VozAlias.limpiar(context)
-                                    statsVoz = VozStats.leer(context)
-                                }
-                            ) { Text("Borrar estadísticas y aprendizajes de voz", fontSize = 12.sp) }
-                        }
                     }
                 }
             }

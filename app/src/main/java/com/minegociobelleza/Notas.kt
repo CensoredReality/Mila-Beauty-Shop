@@ -2,8 +2,6 @@ package com.minegociobelleza
 
 import android.content.Context
 import android.content.Intent
-import android.speech.RecognizerIntent
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -186,7 +184,6 @@ fun NotasPanel(queryInicial: String? = null) {
                     OutlinedTextField(body, { body = it }, label = { Text("Nota") }, minLines = 10,
                         modifier = Modifier.fillMaxWidth().focusRequester(focus)
                             .onFocusChanged { if (it.isFocused) keyboard?.show() })
-                            Text("🎤 Toca el campo de la nota y usa el micrófono del teclado para dictar lo que quieras.", fontSize = 12.sp)
                     FilterChip(selected = pinned, onClick = { pinned = !pinned }, label = { Text("📌 Fijar arriba") })
                     Button({ guardar() }, Modifier.fillMaxWidth()) { Text("Guardar") }
                     OutlinedButton({ compartirNota(context, Nota(start.id, title, body, pinned, start.updated)) },

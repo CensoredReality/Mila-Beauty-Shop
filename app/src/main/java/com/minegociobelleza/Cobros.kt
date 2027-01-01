@@ -8,7 +8,6 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -90,7 +88,6 @@ fun NuevaVenta(
     rate: BigDecimal,
     onDismiss: () -> Unit,
     existing: LocalSale? = null,
-    vozInicial: String? = null,
     onRecordatorio: ((LocalReminder) -> Unit)? = null,
     onSave: (LocalSale) -> Unit
 ) {
@@ -115,12 +112,6 @@ fun NuevaVenta(
     var catalogOpen by remember { mutableStateOf(false) }
     var borradorRestaurado by remember { mutableStateOf(borrador != null) }
     var showQr by remember { mutableStateOf(false) }
-    var vozCambios by remember { mutableStateOf<List<String>>(emptyList()) }
-    var vozResaltado by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var vozAplicada by remember { mutableStateOf(false) }
-    var vozBase by remember { mutableStateOf<VozBaseVenta?>(null) }
-    var deshacerVoz by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var vozInicialAplicada by remember { mutableStateOf(false) }
     // Firma del aviso de cobro repetido que el usuario ya dio por bueno
     var duplicadoIgnorado by remember { mutableStateOf("") }
     // La sugerencia se oculta en esta hoja cuando se usa o se dice «Ahora no»
@@ -241,14 +232,10 @@ fun NuevaVenta(
         value: String,
         label: String,
         readOnly: Boolean = false,
-        resaltar: Boolean = false,
         onChange: (String) -> Unit
     ) = AmountInput(
         value, onChange, label = label,
-        modifier = Modifier.fillMaxWidth().then(
-            if (resaltar) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
-            else Modifier
-        ),
+        modifier = Modifier.fillMaxWidth(),
         readOnly = readOnly
     )
 
@@ -299,125 +286,6 @@ fun NuevaVenta(
     val totalUsdPreview = if (rate.signum() > 0) usd.add(cup.add(otherCupPreview).divide(rate, 2, RoundingMode.HALF_UP)) else BigDecimal.ZERO
     val hayMontos = usd.signum() > 0 || cup.signum() > 0 || other.signum() > 0
 
-    // Aplica al formulario lo que la voz entendió; el usuario aún revisa y guarda.
-    // Cruza producto y cliente con el catálogo y la agenda; si no se dijo monto,
-    // usa el precio del catálogo y arma la línea del ticket.
-    fun aplicarVoz(v0: VozVenta) {
-        val preferida = if (mode == "CUP" || (mode == "Mixto" && cupText.isNotBlank() && usdText.isBlank())) "CUP" else "USD"
-        val res = VozCatalogo.resolver(
-            v0, products, clientesAgenda, preferida, rate,
-            aliasProductos = VozAlias.productos(ctx0),
-            aliasClientes = VozAlias.clientes(ctx0)
-        )
-        val v = res.datos
-        // Foto previa para «Deshacer»
-        val prevMode = mode; val prevProduct = product; val prevClient = client
-        val prevUsd = usdText; val prevCup = cupText; val prevCurText = curText; val prevCurRate = curRate
-        val prevViaUsd = viaUsd; val prevViaCup = viaCup; val prevViaOther = viaOther
-        val prevFiado = fiado; val prevAbono = abonoText; val prevAbonoMon = abonoMoneda
-        val prevLineas = lineasJson; val prevLocked = catalogAmountsLocked
-        val cambios = mutableListOf<String>()
-        val marcar = mutableSetOf<String>()
-
-        v.producto?.takeIf { it.isNotBlank() }?.let { nombre ->
-            if (nombre != product) cambios += "Producto"
-            product = nombre
-            marcar += "producto"
-            CestaVenta.limpiar()
-            if (res.lineasJson != null) {
-                lineasJson = res.lineasJson
-                catalogAmountsLocked = true
-                res.productoId?.let { id -> CestaVenta.cart[id] = res.cantidad }
-            } else if (lineasJson.isNotBlank()) {
-                lineasJson = ""
-                catalogAmountsLocked = false
-            }
-        }
-        v.cliente?.takeIf { it.isNotBlank() }?.let { nombre ->
-            if (nombre != client) cambios += "Cliente"
-            client = nombre
-            marcar += "cliente"
-        }
-        if (res.lineasJson != null) {
-            when (res.monedaCatalogo) {
-                "CUP" -> { mode = "CUP"; cupText = res.totalCup ?: "" }
-                else -> { mode = "USD"; usdText = res.totalUsd ?: "" }
-            }
-            cambios += "Monto"
-            marcar += "monto"
-        } else {
-            v.monto?.takeIf { it.isNotBlank() }?.let { m ->
-                catalogAmountsLocked = false
-                when (v.moneda) {
-                    "USD" -> { mode = "USD"; usdText = m }
-                    "CUP" -> { mode = "CUP"; cupText = m }
-                    else -> when (mode) {
-                        "CUP" -> cupText = m
-                        "Mixto" -> if (usdText.isBlank()) usdText = m else cupText = m
-                        "Otra" -> curText = m
-                        else -> { mode = "USD"; usdText = m }
-                    }
-                }
-                cambios += "Monto"
-                marcar += "monto"
-            }
-        }
-        v.pago?.let { pg ->
-            val via = if (pg == "Transferencia") "Transferencia" else ""
-            when (mode) {
-                "CUP" -> viaCup = via
-                "Mixto" -> { viaCup = via; viaUsd = via }
-                "Otra" -> viaOther = via
-                else -> viaUsd = via
-            }
-            cambios += "Pago"
-            marcar += "pago"
-        }
-        if (v.fiado) {
-            fiado = true
-            cambios += "Fiado"
-            marcar += "fiado"
-        }
-        v.abono?.takeIf { it.isNotBlank() }?.let { a ->
-            fiado = true
-            abonoText = a
-            abonoMoneda = when (v.abonoMoneda) {
-                "CUP" -> "CUP"
-                "USD" -> "USD"
-                else -> if (mode == "Otra") cur.trim().ifBlank { "USD" } else "USD"
-            }
-            cambios += "Pago parcial"
-            marcar += "fiado"
-        }
-        vozCambios = cambios.distinct()
-        vozResaltado = marcar
-        vozAplicada = true
-        vozBase = VozBaseVenta(
-            product.trim(), usdText, cupText, curText, client.trim(),
-            productoDicho = v0.producto ?: "",
-            clienteDicho = v0.cliente ?: ""
-        )
-        deshacerVoz = {
-            mode = prevMode; product = prevProduct; client = prevClient
-            usdText = prevUsd; cupText = prevCup; curText = prevCurText; curRate = prevCurRate
-            viaUsd = prevViaUsd; viaCup = prevViaCup; viaOther = prevViaOther
-            fiado = prevFiado; abonoText = prevAbono; abonoMoneda = prevAbonoMon
-            lineasJson = prevLineas; catalogAmountsLocked = prevLocked
-            CestaVenta.limpiar()
-            vozCambios = emptyList(); vozResaltado = emptySet(); vozAplicada = false
-            vozBase = null; deshacerVoz = null
-        }
-        VozStats.aplicada(ctx0)
-    }
-
-    // Orden de voz que llega desde la hoja de Inicio, el aviso o el segundo plano
-    LaunchedEffect(vozInicial) {
-        if (vozInicial != null && !vozInicialAplicada) {
-            vozInicialAplicada = true
-            aplicarVoz(VozParser.interpretar(vozInicial))
-        }
-    }
-
     // Aviso de cobro repetido: se calcula mientras escribes y nunca bloquea el guardado.
     // Al editar una venta guardada no se muestra: la propia venta aparecería como repetida.
     val firmaDuplicado = "$product\u0000$usdText\u0000$cupText\u0000$curText"
@@ -446,27 +314,6 @@ fun NuevaVenta(
     }
 
     val doSave: () -> Unit = {
-        if (vozAplicada) {
-            vozBase?.let { b ->
-                val cambiaProducto = product.trim() != b.product
-                val cambiaCliente = client.trim() != b.client
-                VozStats.guardada(
-                    ctx,
-                    corregidoProducto = cambiaProducto,
-                    corregidoMonto = usdText != b.usd || cupText != b.cup || curText != b.curText,
-                    corregidoCliente = cambiaCliente
-                )
-                // Aprende la corrección para la próxima vez
-                if (cambiaProducto && b.productoDicho.isNotBlank() && product.isNotBlank()) {
-                    VozAlias.registrarProducto(ctx, b.productoDicho, product.trim())
-                }
-                if (cambiaCliente && b.clienteDicho.isNotBlank() && client.isNotBlank()) {
-                    VozAlias.registrarCliente(ctx, b.clienteDicho, client.trim())
-                }
-            }
-            vozAplicada = false; vozCambios = emptyList(); vozResaltado = emptySet()
-            vozBase = null; deshacerVoz = null
-        }
         vibrarOk(ctx)
         limpiarBorrador(prefs)
         borradorRestaurado = false
@@ -614,45 +461,6 @@ fun NuevaVenta(
                         onSeguirRevisando = { duplicadoIgnorado = firmaDuplicado }
                     )
                 }
-                if (vozAplicada) {
-                    val col = MaterialTheme.colorScheme
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = col.secondaryContainer,
-                        border = BorderStroke(1.dp, col.primary.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = col.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    if (vozCambios.isEmpty()) "Vendí no cambió ningún campo."
-                                    else "Vendí llenó: ${vozCambios.joinToString(", ")}.",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = col.onSecondaryContainer
-                                )
-                                Text(
-                                    "Revisa los campos resaltados y pulsa Guardar.",
-                                    fontSize = 12.sp,
-                                    color = col.onSecondaryContainer
-                                )
-                            }
-                            deshacerVoz?.let { undo ->
-                                TextButton(onClick = { undo() }) { Text("Deshacer", fontSize = 12.sp) }
-                            }
-                        }
-                    }
-                }
                 SeccionVenta("Cobro") {
                     // Si no caben en una línea, bajan a la siguiente en vez de cortarse
                     FlowRow(
@@ -704,7 +512,7 @@ fun NuevaVenta(
                     }
                     if (otra) {
                         AmountInput(cur, { cur = it.uppercase().take(8) }, label = "Moneda (EUR, MLC…)", keyboardType = KeyboardType.Text, modifier = Modifier.fillMaxWidth())
-                        monto(curText, "Cantidad en $cur", resaltar = "monto" in vozResaltado) { curText = it }
+                        monto(curText, "Cantidad en $cur") { curText = it }
                         monto(curRate, "Tasa: 1 $cur = ¿cuántos CUP?") { curRate = it }
                         pago(viaOther) { viaOther = it }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -714,12 +522,12 @@ fun NuevaVenta(
                         }
                     }
                     if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) {
-                        monto(usdText, "Cantidad en USD", readOnly = catalogAmountsLocked, resaltar = "monto" in vozResaltado) { usdText = it }
+                        monto(usdText, "Cantidad en USD", readOnly = catalogAmountsLocked) { usdText = it }
                         if (!catalogAmountsLocked) ChipRedondeo(usdText, "USD", onAplicar = { usdText = it })
                         pago(viaUsd) { viaUsd = it }
                     }
                     if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) {
-                        monto(cupText, "Cantidad en CUP", readOnly = catalogAmountsLocked, resaltar = "monto" in vozResaltado) { cupText = it }
+                        monto(cupText, "Cantidad en CUP", readOnly = catalogAmountsLocked) { cupText = it }
                         if (!catalogAmountsLocked) ChipRedondeo(cupText, "CUP", onAplicar = { cupText = it })
                         pago(viaCup) { viaCup = it }
                     }
@@ -773,10 +581,7 @@ fun NuevaVenta(
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().then(
-                            if ("producto" in vozResaltado) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
-                            else Modifier
-                        )
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 SeccionVenta("Cliente y condiciones") {
@@ -784,10 +589,7 @@ fun NuevaVenta(
                         client, { client = it },
                         label = "Cliente (opcional)",
                         keyboardType = KeyboardType.Text,
-                        modifier = Modifier.fillMaxWidth().then(
-                            if ("cliente" in vozResaltado) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
-                            else Modifier
-                        )
+                        modifier = Modifier.fillMaxWidth()
                     )
                     if (sugerenciasCliente.isNotEmpty()) {
                         LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
@@ -811,7 +613,7 @@ fun NuevaVenta(
                                 FilterChip(selected = abonoMoneda == c, onClick = { abonoMoneda = c }, label = { Text(c) })
                             }
                         }
-                        monto(abonoText, "Pago parcial (cuánto pagó en parte)", resaltar = "fiado" in vozResaltado) { abonoText = it }
+                        monto(abonoText, "Pago parcial (cuánto pagó en parte)") { abonoText = it }
                         Text(
                             "Si el cliente pagó algo, escríbelo y la deuda será el total menos ese monto. Si lo dejas en blanco, la deuda es el total del monto. La moneda del pago parcial puede ser USD, CUP u otra.",
                             fontSize = 12.sp,
