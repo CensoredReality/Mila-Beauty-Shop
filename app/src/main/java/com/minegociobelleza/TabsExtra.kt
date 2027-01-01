@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,12 +43,18 @@ import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.*
 
+/** Guarda el recordatorio en edición para que sobreviva al cambio de pestaña */
+private val RecordatorioSaver = listSaver<LocalReminder?, Any?>(
+    save = { r -> if (r == null) emptyList() else listOf(r.id, r.title, r.category, r.whenText, r.isDone, r.triggerAtMillis, r.client, r.saleId) },
+    restore = { l -> if (l.isEmpty()) null else LocalReminder(l[0] as Long, l[1] as String, l[2] as String, l[3] as String, l[4] as Boolean, l[5] as Long, l[6] as String, l[7] as Long) }
+)
+
 @Composable
 fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -> Unit) {
     val context = LocalContext.current
     val bottomSpace = vendiBottomSpace()
-    var mostrandoForm by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<LocalReminder?>(null) }
+    var mostrandoForm by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable(stateSaver = RecordatorioSaver) { mutableStateOf<LocalReminder?>(null) }
     var deleting by remember { mutableStateOf<LocalReminder?>(null) }
     var help by remember { mutableStateOf(false) }
 

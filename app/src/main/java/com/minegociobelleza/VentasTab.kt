@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -221,11 +222,11 @@ fun VentasTab(
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val bottomSpace = vendiBottomSpace()
-    var viewMode by remember { mutableIntStateOf(0) }
+    var viewMode by rememberSaveable { mutableIntStateOf(0) }
     var exportarAbierto by remember { mutableStateOf(false) }
-    var expandedDay by remember { mutableStateOf<String?>(todayKey) }
-    var query by remember { mutableStateOf("") }
-    var filtro by remember { mutableIntStateOf(0) }
+    var expandedDay by rememberSaveable { mutableStateOf<String?>(todayKey) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filtro by rememberSaveable { mutableIntStateOf(0) }
     // Búsqueda que llega desde la búsqueda global del menú superior
     LaunchedEffect(busquedaInicial) {
         if (!busquedaInicial.isNullOrBlank()) {

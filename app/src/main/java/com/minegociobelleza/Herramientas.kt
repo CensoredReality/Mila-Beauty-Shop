@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -247,7 +248,7 @@ fun ToolsTab(
     roundingStep: Int,
     onUpdateRounding: (Int) -> Unit
 ) {
-    var mode by remember { mutableIntStateOf(0) } // 0 = Conversor, 1 = Cobro mixto, 2 = Precio
+    var mode by rememberSaveable { mutableIntStateOf(0) } // 0 = Conversor, 1 = Cobro mixto, 2 = Precio
     val bottomSpace = vendiBottomSpace()
 
     Column(
@@ -269,8 +270,8 @@ fun ToolsTab(
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (mode) {
                     0 -> {
-                        var input by remember { mutableStateOf("") }
-                        var usdToCup by remember { mutableStateOf(true) }
+                        var input by rememberSaveable { mutableStateOf("") }
+                        var usdToCup by rememberSaveable { mutableStateOf(true) }
                         val valIn = MoneyHelper.parse(input) ?: BigDecimal.ZERO
                         val result = if (usdToCup) {
                             "${MoneyHelper.usdToCup(valIn, rate, roundingStep)} CUP"
@@ -318,9 +319,9 @@ fun ToolsTab(
                         }
                     }
                     1 -> {
-                        var totalUsd by remember { mutableStateOf("") }
-                        var paidUsd by remember { mutableStateOf("") }
-                        var paidCup by remember { mutableStateOf("") }
+                        var totalUsd by rememberSaveable { mutableStateOf("") }
+                        var paidUsd by rememberSaveable { mutableStateOf("") }
+                        var paidCup by rememberSaveable { mutableStateOf("") }
                         val total = MoneyHelper.parse(totalUsd) ?: BigDecimal.ZERO
                         val pUsd = MoneyHelper.parse(paidUsd) ?: BigDecimal.ZERO
                         val pCup = MoneyHelper.parse(paidCup) ?: BigDecimal.ZERO
@@ -370,9 +371,9 @@ fun ToolsTab(
                         )
                     }
                     2 -> {
-                        var costUsd by remember { mutableStateOf("") }
-                        var extraUsd by remember { mutableStateOf("") }
-                        var marginPct by remember { mutableStateOf("30") }
+                        var costUsd by rememberSaveable { mutableStateOf("") }
+                        var extraUsd by rememberSaveable { mutableStateOf("") }
+                        var marginPct by rememberSaveable { mutableStateOf("30") }
                         val cost = MoneyHelper.parse(costUsd) ?: BigDecimal.ZERO
                         val extra = MoneyHelper.parse(extraUsd) ?: BigDecimal.ZERO
                         val margin = MoneyHelper.parse(marginPct) ?: BigDecimal.ZERO
@@ -409,8 +410,8 @@ fun ToolsTab(
 
                         HorizontalDivider()
                         Text("En CUP", fontWeight = FontWeight.Bold)
-                        var costCup by remember { mutableStateOf("") }
-                        var extraCup by remember { mutableStateOf("") }
+                        var costCup by rememberSaveable { mutableStateOf("") }
+                        var extraCup by rememberSaveable { mutableStateOf("") }
                         val totalCup = (MoneyHelper.parse(costCup) ?: BigDecimal.ZERO)
                             .add(MoneyHelper.parse(extraCup) ?: BigDecimal.ZERO)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

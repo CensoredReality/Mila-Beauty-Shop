@@ -36,6 +36,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -185,7 +187,8 @@ dismissButton = { TextButton(onClick = { descartarErrorPrevio(this@MainActivity)
 fun BellezaMainApp(darkMode: Boolean = false, onToggleDarkMode: () -> Unit = {}) {
 val context = LocalContext.current
 val prefs = remember { Demo.prefs(context) }
-var selectedTab by remember { mutableIntStateOf(0) }
+val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
+val selectedTab = pagerState.currentPage
 var showExtrasSheet by remember { mutableStateOf(false) }
 var showSale by remember { mutableStateOf(false) }
 var rateText by remember { mutableStateOf(prefs.getString("rate", "400") ?: "400") }
@@ -264,6 +267,13 @@ fun updateRounding(step: Int) { roundingStep = step; prefs.edit().putInt("roundi
 val drawerState = rememberDrawerState(DrawerValue.Closed)
 val drawerScope = rememberCoroutineScope()
 var menuAction by remember { mutableStateOf<String?>(null) }
+// Salto de pestaña con la misma duración y curva que el resto de la navegación
+fun irA(tab: Int, action: String? = null) {
+    menuAction = action
+    scope.launch {
+        pagerState.animateScrollToPage(tab, animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing))
+    }
+}
 var showClientes by remember { mutableStateOf(false) }
 var showBuscar by remember { mutableStateOf(false) }
 var ventasBusqueda by remember { mutableStateOf<String?>(null) }
@@ -276,10 +286,10 @@ LaunchedEffect(Unit) {
 val entrada = (context as? android.app.Activity)?.intent
 when (entrada?.getStringExtra("accion")) {
 "nueva_venta" -> showSale = true
-"cierre" -> { selectedTab = 1; menuAction = "cierre" }
-"pedidos" -> { selectedTab = 1; menuAction = "pedidos" }
+"cierre" -> irA(1, "cierre")
+"pedidos" -> irA(1, "pedidos")
 "cobro" -> { showClientes = true; clientesBusqueda = entrada.getStringExtra("cliente")?.takeIf { it.isNotBlank() } }
-"pedido" -> { selectedTab = 1; menuAction = "pedidos"; pedidosBusqueda = entrada.getStringExtra("cliente")?.takeIf { it.isNotBlank() } }
+"pedido" -> { irA(1, "pedidos"); pedidosBusqueda = entrada.getStringExtra("cliente")?.takeIf { it.isNotBlank() } }
 }
 }
 val accionRapida by MainActivity.accionRapida.collectAsState()
@@ -289,10 +299,10 @@ val partes = rapida.split("|", limit = 2)
 val dato = partes.getOrNull(1)?.takeIf { it.isNotBlank() }
 when (partes[0]) {
 "nueva_venta" -> { showSale = true; MainActivity.accionRapida.value = null }
-"cierre" -> { selectedTab = 1; menuAction = "cierre"; MainActivity.accionRapida.value = null }
-"pedidos" -> { selectedTab = 1; menuAction = "pedidos"; MainActivity.accionRapida.value = null }
+"cierre" -> { irA(1, "cierre"); MainActivity.accionRapida.value = null }
+"pedidos" -> { irA(1, "pedidos"); MainActivity.accionRapida.value = null }
 "cobro" -> { MainActivity.accionRapida.value = null; clientesBusqueda = dato; showClientes = true }
-"pedido" -> { MainActivity.accionRapida.value = null; pedidosBusqueda = dato; selectedTab = 1; menuAction = "pedidos" }
+"pedido" -> { MainActivity.accionRapida.value = null; pedidosBusqueda = dato; irA(1, "pedidos") }
 else -> MainActivity.accionRapida.value = null
 }
 }
@@ -308,10 +318,10 @@ if (showClientes) ClientesDialog(sales, ::saveSales, queryInicial = clientesBusq
 if (showBuscar) BuscarGlobalDialog(
 sales = sales,
 onClose = { showBuscar = false },
-onVenta = { q -> showBuscar = false; ventasBusqueda = q; selectedTab = 1 },
+onVenta = { q -> showBuscar = false; ventasBusqueda = q; irA(1) },
 onCliente = { nombre -> showBuscar = false; clientesBusqueda = nombre; showClientes = true },
-onProducto = { nombre -> showBuscar = false; catalogoBusqueda = nombre; selectedTab = 1; menuAction = "catalogo" },
-onPedido = { q -> showBuscar = false; pedidosBusqueda = q; selectedTab = 1; menuAction = "pedidos" },
+onProducto = { nombre -> showBuscar = false; catalogoBusqueda = nombre; irA(1, "catalogo") },
+onPedido = { q -> showBuscar = false; pedidosBusqueda = q; irA(1, "pedidos") },
 onNota = { q -> showBuscar = false; notasBusqueda = q; showExtrasSheet = true }
 )
 if (showMetricas) MetricasDialog(sales) { showMetricas = false }
@@ -320,8 +330,7 @@ if (showInfo) InfoNegocioDialog { showInfo = false }
 if (showAjustes) AjustesDialog { showAjustes = false }
 if (showGuia) GuiaUsoDialog { showGuia = false }
 fun goTo(tab: Int, action: String?) {
-selectedTab = tab
-menuAction = action
+irA(tab, action)
 drawerScope.launch { drawerState.close() }
 }
 androidx.activity.compose.BackHandler(enabled = selectedTab != 0 || showSale || showExtrasSheet || showTraspaso) {
@@ -329,7 +338,7 @@ when {
 showTraspaso -> showTraspaso = false
 showSale -> showSale = false
 showExtrasSheet -> showExtrasSheet = false
-else -> selectedTab = 0
+else -> irA(0)
 }
 }
 VendiBackground(Modifier.fillMaxSize()) {
@@ -472,9 +481,16 @@ end = padding.calculateEndPadding(layoutDir),
 bottom = padding.calculateBottomPadding()
 )
 ) {
-Crossfade(targetState = selectedTab,
-animationSpec = tween(240, easing = FastOutSlowInEasing),
-label = "tabContent"
+// Página asentada: la acción del menú se aplica solo cuando Ventas ya está quieta
+val paginaAsentada by remember { derivedStateOf { if (pagerState.isScrollInProgress) -1 else pagerState.currentPage } }
+val accionVentas = if (paginaAsentada == 1) menuAction else null
+// Con el teclado abierto el deslizamiento no cambia de pestaña; el rail sigue activo
+val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+HorizontalPager(
+state = pagerState,
+modifier = Modifier.fillMaxSize(),
+beyondViewportPageCount = 0,
+userScrollEnabled = !imeVisible
 ) { tab ->
 val topInset = if (tab == 0) 0.dp else padding.calculateTopPadding()
 if (tab == 1) {
@@ -484,7 +500,7 @@ Modifier
 .fillMaxSize()
 .padding(top = topInset)
 ) {
-VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null }, onRecordatorio = ::agregarRecordatorio, busquedaInicial = ventasBusqueda, onBusquedaUsada = { ventasBusqueda = null }, catalogoQuery = catalogoBusqueda, onCatalogoQueryUsada = { catalogoBusqueda = null }, pedidosBusqueda = pedidosBusqueda, onPedidosBusquedaUsada = { pedidosBusqueda = null })
+VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = accionVentas, onActionDone = { menuAction = null }, onRecordatorio = ::agregarRecordatorio, busquedaInicial = ventasBusqueda, onBusquedaUsada = { ventasBusqueda = null }, catalogoQuery = catalogoBusqueda, onCatalogoQueryUsada = { catalogoBusqueda = null }, pedidosBusqueda = pedidosBusqueda, onPedidosBusquedaUsada = { pedidosBusqueda = null })
 }
 } else {
 Box(
@@ -493,7 +509,7 @@ Modifier
 .padding(top = topInset)
 ) {
 when (tab) {
-0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate, onNavigate = { if (it == 5) showSale = true else selectedTab = it }, onCierre = { selectedTab = 1; menuAction = "cierre" })
+0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate, onNavigate = { if (it == 5) showSale = true else irA(it) }, onCierre = { irA(1, "cierre") })
 2 -> ToolsTab(rate, roundingStep, ::updateRounding)
 3 -> RemindersTab(reminders, ::saveReminders)
 4 -> TarjetasTab()
@@ -619,7 +635,7 @@ drawRect(Color.White, topLeft = Offset(cx - t, cy - arm), size = Size(t * 2, arm
 } else {
 NavigationRailItem(
 selected = selected,
-onClick = { selectedTab = idx },
+onClick = { irA(idx) },
 icon = { Icon(icon, contentDescription = label) },
 label = { Text(label, fontSize = 12.sp) },
 alwaysShowLabel = false

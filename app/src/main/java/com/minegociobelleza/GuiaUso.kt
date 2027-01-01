@@ -382,7 +382,7 @@ private val SECCIONES = listOf(
                 listOf(
                     "**Impresión Bluetooth:** el flujo existe, pero no se probó con una impresora térmica real. Prueba una impresión antes de depender de ella.",
                     "**Alarmas:** si tu teléfono restringe alarmas, usa el enlace **¿No suenan las alarmas?** en Alarmas y revisa notificaciones, inicio automático y batería.",
-                    "**Gestos:** no hay gestos para deslizar entre pestañas. Solo la pulsación larga en el **+** del rail y el arrastre para ordenar categorías.",
+                    "**Gestos:** desliza a izquierda o derecha sobre el contenido para cambiar de pestaña. Con el teclado abierto el deslizamiento no cambia de pestaña. También hay pulsación larga en el **+** del rail y arrastre para ordenar categorías.",
                     "**Tarjetas:** no existe campo «alias»; el nombre visible es **Nombre del titular**.",
                     "**Exportar con filtro vacío:** si un filtro de Ventas deja la lista vacía, Excel, CSV y PDF exportan todas las ventas."
                 )
