@@ -16,9 +16,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.math.BigDecimal
 
+/** Pedidos pendientes que coinciden con el texto: cliente, producto o nota */
+internal fun filtrarPedidos(pedidos: List<Pedido>, texto: String): List<Pedido> {
+    val q = texto.trim()
+    if (q.isEmpty()) return emptyList()
+    return pedidos.filter {
+        it.client.contains(q, true) || it.product.contains(q, true) || it.note.contains(q, true)
+    }
+}
+
+/** Notas que coinciden con el texto: título o cuerpo */
+internal fun filtrarNotas(notas: List<Nota>, texto: String): List<Nota> {
+    val q = texto.trim()
+    if (q.isEmpty()) return emptyList()
+    return notas.filter { it.title.contains(q, true) || it.body.contains(q, true) }
+}
+
 /**
- * Búsqueda global: un solo campo busca en ventas, clientes y productos del catálogo.
- * Tocar un resultado abre la pantalla que corresponde ya filtrada.
+ * Búsqueda global: un solo campo busca en ventas, clientes, productos,
+ * pedidos pendientes y notas. Tocar un resultado abre la pantalla que corresponde.
  */
 @Composable
 fun BuscarGlobalDialog(
@@ -26,12 +42,16 @@ fun BuscarGlobalDialog(
     onClose: () -> Unit,
     onVenta: (String) -> Unit,
     onCliente: (String) -> Unit,
-    onProducto: (String) -> Unit
+    onProducto: (String) -> Unit,
+    onPedido: (String) -> Unit = {},
+    onNota: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val db = remember { AppDatabase.get(context) }
     val clientes by db.clientes().observeAll().collectAsState(initial = emptyList())
     val productos by db.products().observeAll().collectAsState(initial = emptyList())
+    val pedidos by db.pedidos().observeAll().collectAsState(initial = emptyList())
+    val notas by db.notas().observeAll().collectAsState(initial = emptyList())
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -50,15 +70,19 @@ fun BuscarGlobalDialog(
             it.name.contains(q, true) || it.category.contains(q, true) || it.subcategory.contains(q, true)
         }
     }
+    val pedidosTodos = remember(pedidos, q) { filtrarPedidos(pedidos, q).sortedByDescending { it.id } }
+    val notasTodas = remember(notas, q) { filtrarNotas(notas, q) }
     val ventas = ventasTodas.take(8)
     val clientesVisibles = clientesTodos.take(8)
     val productosVisibles = productosTodos.take(8)
+    val pedidosVisibles = pedidosTodos.take(8)
+    val notasVisibles = notasTodas.take(8)
 
     VendiFullScreen(title = "Buscar", onClose = onClose) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Cliente, producto o monto") },
+            placeholder = { Text("Cliente, producto, monto, pedido o nota") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
             trailingIcon = if (query.isEmpty()) null else {
                 {
@@ -73,11 +97,13 @@ fun BuscarGlobalDialog(
         )
         if (q.isEmpty()) {
             Text(
-                "Escribe para buscar en ventas, clientes y productos del catálogo.",
+                "Escribe para buscar en ventas, clientes, productos, pedidos y notas.",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        } else if (ventasTodas.isEmpty() && clientesTodos.isEmpty() && productosTodos.isEmpty()) {
+        } else if (ventasTodas.isEmpty() && clientesTodos.isEmpty() && productosTodos.isEmpty() &&
+            pedidosTodos.isEmpty() && notasTodas.isEmpty()
+        ) {
             Text(
                 "Sin resultados para «$q».",
                 fontSize = 13.sp,
@@ -119,6 +145,32 @@ fun BuscarGlobalDialog(
                         titulo = p.name.ifBlank { "Producto" },
                         detalle = listOf(categoria, precios).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Sin precio" },
                         onClick = { onProducto(p.name) }
+                    )
+                }
+            }
+            if (pedidosVisibles.isNotEmpty()) {
+                Text("Pedidos pendientes (${pedidosTodos.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                pedidosVisibles.forEach { p ->
+                    val montos = listOfNotNull(
+                        p.usd.takeIf { it.isNotBlank() }?.let { "$it USD" },
+                        p.cup.takeIf { it.isNotBlank() }?.let { "$it CUP" }
+                    ).joinToString(" + ")
+                    val producto = p.product.lineSequence().firstOrNull()?.trim().orEmpty()
+                    FilaBusqueda(
+                        titulo = "${p.client.trim().ifBlank { "Cliente" }}" + (if (producto.isNotBlank()) " · $producto" else ""),
+                        detalle = listOf(fechaCorta(p.createdKey), montos, "Pendiente", p.note.trim())
+                            .filter { it.isNotBlank() }.joinToString(" · "),
+                        onClick = { onPedido(q) }
+                    )
+                }
+            }
+            if (notasVisibles.isNotEmpty()) {
+                Text("Notas (${notasTodas.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                notasVisibles.forEach { n ->
+                    FilaBusqueda(
+                        titulo = (if (n.pinned) "📌 " else "") + n.title.ifBlank { "Sin título" },
+                        detalle = n.body.lineSequence().firstOrNull()?.trim().orEmpty().take(90).ifBlank { "Nota" },
+                        onClick = { onNota(q) }
                     )
                 }
             }

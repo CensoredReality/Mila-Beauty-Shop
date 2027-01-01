@@ -39,6 +39,7 @@ import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -141,7 +142,14 @@ private fun pedidosCompartirTexto(list: List<Pedido>): String =
     "Pedidos pendientes\n\n" + list.joinToString("\n\n") { pedidoTexto(it) }
 
 @Composable
-fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> Unit) {
+fun PedidosDialog(
+    rate: BigDecimal,
+    onClose: () -> Unit,
+    onCobrar: (Pedido) -> Unit,
+    queryInicial: String? = null,
+    onRecordatorio: ((LocalReminder) -> Unit)? = null,
+    onPedidosBusquedaUsada: () -> Unit = {}
+) {
     val context = LocalContext.current
     val db = remember { AppDatabase.get(context) }
     val scope = rememberCoroutineScope()
@@ -150,7 +158,14 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
     var editing by remember { mutableStateOf<Pedido?>(null) }
     var suggestFor by remember { mutableStateOf<Pedido?>(null) }
     var borrando by remember { mutableStateOf<Pedido?>(null) }
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(queryInicial ?: "") }
+    // Búsqueda que llega desde la búsqueda global
+    LaunchedEffect(queryInicial) {
+        if (!queryInicial.isNullOrBlank()) {
+            query = queryInicial
+            onPedidosBusquedaUsada()
+        }
+    }
     val visible = remember(pedidos, query) {
         val q = query.trim()
         if (q.isBlank()) pedidos else pedidos.filter {
@@ -278,7 +293,7 @@ fun PedidosDialog(rate: BigDecimal, onClose: () -> Unit, onCobrar: (Pedido) -> U
         )
     }
 
-    if (nuevo) PedidoForm(rate, onDismiss = { nuevo = false }) { pedido ->
+    if (nuevo) PedidoForm(rate, onDismiss = { nuevo = false }, onRecordatorio = onRecordatorio) { pedido ->
         CestaVenta.limpiar()
         scope.launch {
             db.pedidos().save(pedido)
@@ -523,8 +538,15 @@ private fun PedidoCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido? = null, onSave: (Pedido) -> Unit) {
+private fun PedidoForm(
+    rate: BigDecimal,
+    onDismiss: () -> Unit,
+    existing: Pedido? = null,
+    onRecordatorio: ((LocalReminder) -> Unit)? = null,
+    onSave: (Pedido) -> Unit
+) {
     val context = LocalContext.current
     val products by AppDatabase.get(context).products().observeAll().collectAsState(initial = emptyList())
     // Limpia la cesta para que no se mezclen productos del pedido anterior ni del siguiente,
@@ -558,6 +580,28 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido
     var catalogOpen by remember { mutableStateOf(false) }
     var lineasJson by remember { mutableStateOf(existing?.lines ?: "") }
     var catalogAmountsLocked by remember { mutableStateOf(existing?.lines?.isNotBlank() == true) }
+    // Recordatorio de cobro del pedido nuevo: se guarda en Alarmas al guardar
+    var recordatorioTipo by remember(existing?.id) { mutableStateOf("manana") }
+    var recordatorioCal by remember(existing?.id) {
+        mutableStateOf(Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
+        })
+    }
+    fun elegirFechaRecordatorio() {
+        val ahora = Calendar.getInstance()
+        android.app.DatePickerDialog(context, { _, y, m, d ->
+            val c = Calendar.getInstance().apply {
+                set(Calendar.YEAR, y); set(Calendar.MONTH, m); set(Calendar.DAY_OF_MONTH, d)
+                set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
+            }
+            android.app.TimePickerDialog(context, { _, h, min ->
+                c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); c.set(Calendar.SECOND, 0)
+                recordatorioCal = c
+                recordatorioTipo = "otra"
+            }, 9, 0, false).show()
+        }, ahora.get(Calendar.YEAR), ahora.get(Calendar.MONTH), ahora.get(Calendar.DAY_OF_MONTH)).show()
+    }
     val hayMonto = (MoneyHelper.parse(usd)?.signum() ?: 0) > 0 || (MoneyHelper.parse(cup)?.signum() ?: 0) > 0
 
     if (catalogOpen) SelectorCatalogo(rate, wholesale, { catalogOpen = false }) { names, usdAmt, cupAmt, _, lj ->
@@ -606,12 +650,31 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido
                     placeholder = { Text("Color, talla, entrega, hora…") },
                     minLines = 2
                 )
+                if (existing == null) {
+                    Text("Recordatorio de cobro", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(selected = recordatorioTipo == "manana", onClick = { recordatorioTipo = "manana" }, label = { Text("Mañana 9:00") })
+                        FilterChip(selected = recordatorioTipo == "3dias", onClick = { recordatorioTipo = "3dias" }, label = { Text("En 3 días") })
+                        FilterChip(selected = recordatorioTipo == "otra", onClick = { elegirFechaRecordatorio() }, label = { Text("Otra fecha…") })
+                        FilterChip(selected = recordatorioTipo == "ninguno", onClick = { recordatorioTipo = "ninguno" }, label = { Text("Sin recordatorio") })
+                    }
+                    cuandoRecordatorio(recordatorioTipo, recordatorioCal)?.let { cuando ->
+                        Text(
+                            "Aviso: ${sinCortarHora(formatoRecordatorio.format(cuando.time))} · se guarda en Alarmas",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    onSave(Pedido(
+                    val pedidoNuevo = Pedido(
                         id = existing?.id ?: System.currentTimeMillis(),
                         client = client.trim(),
                         product = product.trim(),
@@ -621,7 +684,20 @@ private fun PedidoForm(rate: BigDecimal, onDismiss: () -> Unit, existing: Pedido
                         createdKey = existing?.createdKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
                         lines = lineasJson,
                         note = note.trim()
-                    ))
+                    )
+                    // Pedido nuevo con cliente real: aviso de cobro opcional en Alarmas
+                    val cuando = cuandoRecordatorio(recordatorioTipo, recordatorioCal)
+                    if (existing == null && !esClienteGenerico(client) && cuando != null &&
+                        cuando.timeInMillis > System.currentTimeMillis() && onRecordatorio != null
+                    ) {
+                        val montos = listOfNotNull(
+                            usd.trim().takeIf { it.isNotBlank() }?.let { "$it USD" },
+                            cup.trim().takeIf { it.isNotBlank() }?.let { "$it CUP" }
+                        ).joinToString(" + ")
+                        onRecordatorio(recordatorioPedido(System.currentTimeMillis(), client, montos, cuando))
+                        android.widget.Toast.makeText(context, "Aviso de cobro guardado en Alarmas", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    onSave(pedidoNuevo)
                 },
                 enabled = hayMonto
             ) { Text("Guardar") }

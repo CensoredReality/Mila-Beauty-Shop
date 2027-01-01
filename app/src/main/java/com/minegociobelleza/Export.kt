@@ -120,6 +120,33 @@ fun exportarVentasCsv(context: Context, sales: List<LocalSale>) {
     }
 }
 
+/** Comparte el catálogo completo como CSV para abrirlo en Excel o en la PC */
+fun exportarCatalogoCsv(context: Context, products: List<Product>) {
+    val app = context.applicationContext
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        try {
+            val dir = File(app.cacheDir, "exportar").apply { mkdirs() }
+            val marca = if (Demo.activo) "DEMO-" else ""
+            val nombre = "Catalogo-Vendi-$marca${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.csv"
+            val file = File(dir, nombre)
+            file.writeText(catalogoACsv(products), Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(app, "com.minegociobelleza.files", file)
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("text/csv")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_SUBJECT, "Catálogo · Vendí (CSV)")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            withContext(Dispatchers.Main) {
+                runCatching { app.startActivity(Intent.createChooser(send, "Exportar catálogo CSV").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        } catch (e: Exception) {
+            withContext(Dispatchers.Main) {
+                Toast.makeText(app, "No se pudo crear el CSV: ${e.message ?: "error desconocido"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
+
 /** Comparte una lista de ventas como PDF sencillo */
 fun exportarVentasPdf(context: Context, sales: List<LocalSale>) {
     val app = context.applicationContext

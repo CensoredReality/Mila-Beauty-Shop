@@ -120,7 +120,9 @@ fun VentasTab(
     busquedaInicial: String? = null,
     onBusquedaUsada: () -> Unit = {},
     catalogoQuery: String? = null,
-    onCatalogoQueryUsada: () -> Unit = {}
+    onCatalogoQueryUsada: () -> Unit = {},
+    pedidosBusqueda: String? = null,
+    onPedidosBusquedaUsada: () -> Unit = {}
 ) {
     val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val todayLabel = remember { SimpleDateFormat("dd/MM/yyyy", Locale("es", "CU")).format(Date()) }
@@ -198,7 +200,7 @@ fun VentasTab(
         }
         if (action != null) onActionDone()
     }
-    if (pedidos) PedidosDialog(rateP, { pedidos = false }) { cobrando = it; pedidos = false }
+    if (pedidos) PedidosDialog(rateP, { pedidos = false }, { cobrando = it; pedidos = false }, queryInicial = pedidosBusqueda, onRecordatorio = onRecordatorio, onPedidosBusquedaUsada = onPedidosBusquedaUsada)
     cobrando?.let { pedido ->
         val draft = remember(pedido.id) { pedido.toDraft(rateP) }
         NuevaVenta(rateP, { cobrando = null }, draft, onRecordatorio = onRecordatorio) { sale ->

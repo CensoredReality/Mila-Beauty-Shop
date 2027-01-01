@@ -46,6 +46,10 @@
             android:name=".ReminderAlarmReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".ReminderActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".MosaicoVendi"
             android:exported="true"

@@ -65,7 +65,11 @@ data class LocalReminder(
     val category: String,
     val whenText: String,
     val isDone: Boolean = false,
-    val triggerAtMillis: Long = 0L
+    val triggerAtMillis: Long = 0L,
+    /** Cliente al que se le cobra, para abrir su cuenta desde el aviso */
+    val client: String = "",
+    /** Venta fiada que se salda al pulsar «Marcar cobrado» en el aviso (0 = ninguna) */
+    val saleId: Long = 0L
 )
 
 data class CustomCurrency(

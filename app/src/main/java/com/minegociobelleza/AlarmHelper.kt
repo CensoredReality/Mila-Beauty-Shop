@@ -14,7 +14,11 @@ import org.json.JSONArray
 object AlarmHelper {
     private const val CHANNEL_ID = "vendi_recordatorios"
 
-    private fun safeRequestCode(id: Long): Int {
+    /** Acción del botón «Marcar cobrado» de la notificación de un recordatorio de cobro */
+    const val ACCION_COBRO_HECHO = "com.minegociobelleza.COBRO_HECHO"
+
+    /** Código de la notificación (y del PendingIntent principal) para un recordatorio */
+    fun codigoAviso(id: Long): Int {
         val code = (id xor (id ushr 32)).toInt()
         return if (code == 0) 1 else code and Int.MAX_VALUE
     }
@@ -34,7 +38,15 @@ object AlarmHelper {
         }
     }
 
-    fun schedule(context: Context, id: Long, title: String, category: String, triggerAtMillis: Long): Boolean {
+    fun schedule(
+        context: Context,
+        id: Long,
+        title: String,
+        category: String,
+        triggerAtMillis: Long,
+        client: String = "",
+        saleId: Long = 0L
+    ): Boolean {
         // En modo demo no se programan alarmas reales del sistema
         if (Demo.activo) return false
         if (triggerAtMillis <= System.currentTimeMillis()) return false
@@ -44,10 +56,12 @@ object AlarmHelper {
             putExtra("id", id)
             putExtra("title", title)
             putExtra("category", category)
+            putExtra("client", client)
+            putExtra("saleId", saleId)
         }
         val pi = PendingIntent.getBroadcast(
             context,
-            safeRequestCode(id),
+            codigoAviso(id),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -68,7 +82,7 @@ object AlarmHelper {
         val intent = Intent(context, ReminderAlarmReceiver::class.java)
         val pi = PendingIntent.getBroadcast(
             context,
-            safeRequestCode(id),
+            codigoAviso(id),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -86,7 +100,15 @@ object AlarmHelper {
                 val isDone = o.optBoolean("isDone", false)
                 val triggerAt = o.optLong("triggerAtMillis", 0L)
                 if (!isDone && triggerAt > System.currentTimeMillis()) {
-                    schedule(context, o.getLong("id"), o.getString("title"), o.getString("category"), triggerAt)
+                    schedule(
+                        context,
+                        o.getLong("id"),
+                        o.getString("title"),
+                        o.getString("category"),
+                        triggerAt,
+                        client = o.optString("client", ""),
+                        saleId = o.optLong("saleId", 0L)
+                    )
                 }
             }
         }
@@ -98,12 +120,19 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         if (Demo.activo) return
         AlarmHelper.ensureChannel(context)
         val id = intent.getLongExtra("id", System.currentTimeMillis())
-        val reqCode = ((id xor (id ushr 32)).toInt() and Int.MAX_VALUE).let { if (it == 0) 1 else it }
+        val reqCode = AlarmHelper.codigoAviso(id)
         val title = intent.getStringExtra("title") ?: "Recordatorio"
         val category = intent.getStringExtra("category") ?: "Vendí"
+        val client = intent.getStringExtra("client") ?: ""
+        val saleId = intent.getLongExtra("saleId", 0L)
 
+        // Tocar el aviso abre la app en la cuenta del cliente si el recordatorio lo nombra
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (client.isNotBlank()) {
+                putExtra("accion", "cobro")
+                putExtra("cliente", client)
+            }
         }
         val contentPi = PendingIntent.getActivity(
             context,
@@ -112,18 +141,82 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, "vendi_recordatorios")
+        val builder = NotificationCompat.Builder(context, "vendi_recordatorios")
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("$category · Vendí")
             .setContentText(title)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(title))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(contentPi)
-            .build()
 
+        // Solo una venta fiada concreta se puede saldar desde el aviso
+        if (saleId > 0L) {
+            val actionIntent = Intent(context, ReminderActionReceiver::class.java).apply {
+                action = AlarmHelper.ACCION_COBRO_HECHO
+                putExtra("id", id)
+                putExtra("saleId", saleId)
+                putExtra("client", client)
+            }
+            val actionPi = PendingIntent.getBroadcast(
+                context,
+                reqCode xor 0x5A5A5A,
+                actionIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "Marcar cobrado", actionPi)
+        }
+        if (client.isNotBlank()) {
+            builder.setSubText("Toca para abrir la cuenta de $client")
+        }
+
+        val notification = builder.build()
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(reqCode, notification)
+    }
+}
+
+/**
+ * Botón «Marcar cobrado» del aviso: marca el recordatorio como hecho y, si tiene
+ * una venta fiada asociada, la marca como pagada. Trabaja fuera del hilo principal.
+ */
+class ReminderActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != AlarmHelper.ACCION_COBRO_HECHO) return
+        val app = context.applicationContext
+        val pending = goAsync()
+        Thread {
+            try {
+                val id = intent.getLongExtra("id", -1L)
+                val saleId = intent.getLongExtra("saleId", 0L)
+                val prefs = Demo.prefs(app)
+                val raw = prefs.getString("reminders_json", "[]") ?: "[]"
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    if (o.optLong("id", -1L) == id) o.put("isDone", true)
+                }
+                prefs.edit().putString("reminders_json", arr.toString()).apply()
+                if (saleId > 0L) {
+                    val db = AppDatabase.get(app)
+                    val cambio = kotlinx.coroutines.runBlocking {
+                        val venta = db.sales().all().firstOrNull { it.id == saleId }
+                        if (venta != null && !venta.isPaid) {
+                            db.sales().upsertAll(listOf(venta.copy(isPaid = true)))
+                            true
+                        } else false
+                    }
+                    if (cambio) VentasWidget.actualizar(app)
+                }
+                val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.cancel(AlarmHelper.codigoAviso(id))
+            } catch (_: Exception) {
+                // Un aviso que no se pudo actualizar no debe tumbar la app
+            } finally {
+                pending.finish()
+            }
+        }.start()
     }
 }
 

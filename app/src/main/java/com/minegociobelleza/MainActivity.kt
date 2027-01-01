@@ -169,6 +169,11 @@ dismissButton = { TextButton(onClick = { descartarErrorPrevio(this@MainActivity)
         val accion = intent.getStringExtra("accion") ?: return
         if (accion == "voz_orden") {
             VozEvento.pendiente.value = intent.getStringExtra("voz_texto") ?: ""
+        } else if (accion == "cobro") {
+            // Aviso de recordatorio: abre la cuenta del cliente que nombra
+            accionRapida.value = "cobro|" + (intent.getStringExtra("cliente") ?: "")
+        } else if (accion == "pedido") {
+            accionRapida.value = "pedido|" + (intent.getStringExtra("cliente") ?: "")
         } else {
             accionRapida.value = accion
         }
@@ -220,8 +225,10 @@ title = o.getString("title"),
 category = o.getString("category"),
 whenText = o.getString("whenText"),
 isDone = o.optBoolean("isDone", false),
-triggerAtMillis = o.optLong("triggerAtMillis", 0L)
-)
+                        triggerAtMillis = o.optLong("triggerAtMillis", 0L),
+                        client = o.optString("client", ""),
+                        saleId = o.optLong("saleId", 0L)
+                    )
 )
 }
 }
@@ -255,6 +262,8 @@ put("category", r.category)
 put("whenText", r.whenText)
 put("isDone", r.isDone)
 put("triggerAtMillis", r.triggerAtMillis)
+put("client", r.client)
+put("saleId", r.saleId)
 })
 }
 prefs.edit().putString("reminders_json", arr.toString()).apply()
@@ -264,7 +273,7 @@ fun agregarRecordatorio(r: LocalReminder) {
 val prefijo = r.title.substringBefore(":").trim()
 val yaExiste = reminders.any { !it.isDone && it.category == r.category && it.title.substringBefore(":").trim() == prefijo }
 if (yaExiste) return
-AlarmHelper.schedule(context, r.id, r.title, r.category, r.triggerAtMillis)
+AlarmHelper.schedule(context, r.id, r.title, r.category, r.triggerAtMillis, client = r.client, saleId = r.saleId)
 saveReminders(listOf(r) + reminders)
 }
 fun saveSales(newList: List<LocalSale>) {
@@ -275,22 +284,39 @@ fun updateRounding(step: Int) { roundingStep = step; prefs.edit().putInt("roundi
 val drawerState = rememberDrawerState(DrawerValue.Closed)
 val drawerScope = rememberCoroutineScope()
 var menuAction by remember { mutableStateOf<String?>(null) }
+var showClientes by remember { mutableStateOf(false) }
+var showBuscar by remember { mutableStateOf(false) }
+var ventasBusqueda by remember { mutableStateOf<String?>(null) }
+var clientesBusqueda by remember { mutableStateOf<String?>(null) }
+var catalogoBusqueda by remember { mutableStateOf<String?>(null) }
+var pedidosBusqueda by remember { mutableStateOf<String?>(null) }
+var notasBusqueda by remember { mutableStateOf<String?>(null) }
+var exitoVisible by remember { mutableStateOf(false) }
 LaunchedEffect(Unit) {
-when ((context as? android.app.Activity)?.intent?.getStringExtra("accion")) {
+val entrada = (context as? android.app.Activity)?.intent
+when (entrada?.getStringExtra("accion")) {
 "nueva_venta" -> showSale = true
 "cierre" -> { selectedTab = 1; menuAction = "cierre" }
 "pedidos" -> { selectedTab = 1; menuAction = "pedidos" }
 "voz" -> { selectedTab = 0; showVoz = true }
-"voz_orden" -> { VozEvento.pendiente.value = (context as? android.app.Activity)?.intent?.getStringExtra("voz_texto") }
+"voz_orden" -> { VozEvento.pendiente.value = entrada.getStringExtra("voz_texto") }
+"cobro" -> { showClientes = true; clientesBusqueda = entrada.getStringExtra("cliente")?.takeIf { it.isNotBlank() } }
+"pedido" -> { selectedTab = 1; menuAction = "pedidos"; pedidosBusqueda = entrada.getStringExtra("cliente")?.takeIf { it.isNotBlank() } }
 }
 }
 val accionRapida by MainActivity.accionRapida.collectAsState()
 LaunchedEffect(accionRapida) {
-when (accionRapida) {
+val rapida = accionRapida ?: return@LaunchedEffect
+val partes = rapida.split("|", limit = 2)
+val dato = partes.getOrNull(1)?.takeIf { it.isNotBlank() }
+when (partes[0]) {
 "nueva_venta" -> { showSale = true; MainActivity.accionRapida.value = null }
 "voz" -> { selectedTab = 0; showVoz = true; MainActivity.accionRapida.value = null }
 "cierre" -> { selectedTab = 1; menuAction = "cierre"; MainActivity.accionRapida.value = null }
 "pedidos" -> { selectedTab = 1; menuAction = "pedidos"; MainActivity.accionRapida.value = null }
+"cobro" -> { MainActivity.accionRapida.value = null; clientesBusqueda = dato; showClientes = true }
+"pedido" -> { MainActivity.accionRapida.value = null; pedidosBusqueda = dato; selectedTab = 1; menuAction = "pedidos" }
+else -> MainActivity.accionRapida.value = null
 }
 }
 var showInfo by remember { mutableStateOf(false) }
@@ -300,12 +326,6 @@ var showTasa by remember { mutableStateOf(false) }
 var showMetricas by remember { mutableStateOf(false) }
 var showTraspaso by remember { mutableStateOf(false) }
 var showInforme by remember { mutableStateOf(false) }
-var showClientes by remember { mutableStateOf(false) }
-var showBuscar by remember { mutableStateOf(false) }
-var ventasBusqueda by remember { mutableStateOf<String?>(null) }
-var clientesBusqueda by remember { mutableStateOf<String?>(null) }
-var catalogoBusqueda by remember { mutableStateOf<String?>(null) }
-var exitoVisible by remember { mutableStateOf(false) }
 if (showInforme) InformeMesDialog(sales) { showInforme = false }
 if (showClientes) ClientesDialog(sales, ::saveSales, queryInicial = clientesBusqueda) { showClientes = false; clientesBusqueda = null }
 if (showBuscar) BuscarGlobalDialog(
@@ -313,7 +333,9 @@ sales = sales,
 onClose = { showBuscar = false },
 onVenta = { q -> showBuscar = false; ventasBusqueda = q; selectedTab = 1 },
 onCliente = { nombre -> showBuscar = false; clientesBusqueda = nombre; showClientes = true },
-onProducto = { nombre -> showBuscar = false; catalogoBusqueda = nombre; selectedTab = 1; menuAction = "catalogo" }
+onProducto = { nombre -> showBuscar = false; catalogoBusqueda = nombre; selectedTab = 1; menuAction = "catalogo" },
+onPedido = { q -> showBuscar = false; pedidosBusqueda = q; selectedTab = 1; menuAction = "pedidos" },
+onNota = { q -> showBuscar = false; notasBusqueda = q; showExtrasSheet = true }
 )
 if (showMetricas) MetricasDialog(sales) { showMetricas = false }
 if (showTasa) HistorialTasaDialog(onClose = { showTasa = false }, onAplicar = { updateRate(it) })
@@ -511,7 +533,7 @@ Modifier
 .fillMaxSize()
 .padding(top = topInset)
 ) {
-VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null }, onRecordatorio = ::agregarRecordatorio, busquedaInicial = ventasBusqueda, onBusquedaUsada = { ventasBusqueda = null }, catalogoQuery = catalogoBusqueda, onCatalogoQueryUsada = { catalogoBusqueda = null })
+VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null }, onRecordatorio = ::agregarRecordatorio, busquedaInicial = ventasBusqueda, onBusquedaUsada = { ventasBusqueda = null }, catalogoQuery = catalogoBusqueda, onCatalogoQueryUsada = { catalogoBusqueda = null }, pedidosBusqueda = pedidosBusqueda, onPedidosBusquedaUsada = { pedidosBusqueda = null })
 }
 } else {
 Box(
@@ -691,11 +713,11 @@ if (showTraspaso) TraspasoRapido { showTraspaso = false }
 suggestFor?.let { sale -> SugerirProductos(sale) { suggestFor = null } }
 if (showExtrasSheet) {
 ModalBottomSheet(
-onDismissRequest = { showExtrasSheet = false },
+onDismissRequest = { showExtrasSheet = false; notasBusqueda = null },
 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
 containerColor = MaterialTheme.colorScheme.surface
 ) {
-ExtraToolsSheet(prefs = prefs, roundingStep = roundingStep)
+ExtraToolsSheet(prefs = prefs, roundingStep = roundingStep, toolInicial = if (notasBusqueda != null) 2 else 0, notasQueryInicial = notasBusqueda)
 }
 }
 }

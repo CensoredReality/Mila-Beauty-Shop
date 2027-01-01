@@ -251,7 +251,7 @@ fun NuevaVenta(
     @Composable
     fun pago(selected: String, onChange: (String) -> Unit) {
         val options = (listOf("") + cards.ifEmpty { listOf("Transferencia") } + selected).distinct()
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             items(options) { o ->
                 FilterChip(selected = selected == o, onClick = { onChange(o) },
                     label = { Text(if (o == "") "Efectivo" else if (o == "Transferencia") o else "💳 $o") })
@@ -486,8 +486,9 @@ fun NuevaVenta(
         val remainingUsd = paidUsdVal.add(paidCupVal.add(otherCupVal).divide(rate, 2, RoundingMode.HALF_UP))
         val same = existing != null && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
             plain(other) == plain(num(oldOther))
+        val ventaId = existing?.id ?: System.currentTimeMillis()
         onSave(LocalSale(
-            id = existing?.id ?: System.currentTimeMillis(),
+            id = ventaId,
             client = client.trim().ifBlank { "Cliente" },
             product = product.trim().ifBlank { "Venta" },
             wholesale = wholesale,
@@ -509,13 +510,12 @@ fun NuevaVenta(
             val cuando = recordatorioCuando(recordatorioTipo, recordatorioCal)
             if (cuando != null && cuando.timeInMillis > System.currentTimeMillis()) {
                 onRecordatorio(
-                    LocalReminder(
+                    recordatorioCobro(
                         id = System.currentTimeMillis(),
-                        title = "Cobrar a ${client.trim()}: ${montoUsd(remainingUsd.setScale(2, RoundingMode.HALF_UP))} USD",
-                        category = "Cobrar",
-                        whenText = sinCortarHora(recordatorioFmt.format(cuando.time)),
-                        isDone = false,
-                        triggerAtMillis = cuando.timeInMillis
+                        cliente = client,
+                        montoUsd = montoUsd(remainingUsd.setScale(2, RoundingMode.HALF_UP)),
+                        cuando = cuando,
+                        saleId = ventaId
                     )
                 )
             }
@@ -780,7 +780,7 @@ fun NuevaVenta(
                         )
                     )
                     if (sugerenciasCliente.isNotEmpty()) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
                             items(sugerenciasCliente) { nombre ->
                                 FilterChip(
                                     selected = false,

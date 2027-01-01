@@ -190,7 +190,7 @@ internal fun Etapa3Traspaso(
         Text("Por tarjeta / método", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextoSecT)
         Row(
           Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(8.dp)
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
         ) {
           v.pagos.forEach { p ->
             Row(

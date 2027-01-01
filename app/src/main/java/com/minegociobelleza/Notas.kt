@@ -104,12 +104,13 @@ private fun compartirNota(context: Context, n: Nota) {
 }
 
 @Composable
-fun NotasPanel() {
+fun NotasPanel(queryInicial: String? = null) {
     val context = LocalContext.current
     val db = remember { AppDatabase.get(context) }
     val scope = rememberCoroutineScope()
     val notas by db.notas().observeAll().collectAsState(initial = emptyList())
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(queryInicial ?: "") }
+    LaunchedEffect(queryInicial) { if (!queryInicial.isNullOrBlank()) query = queryInicial }
     var editing by remember { mutableStateOf<Nota?>(null) }
 
     // La nota rápida de la versión anterior pasa a ser una nota normal

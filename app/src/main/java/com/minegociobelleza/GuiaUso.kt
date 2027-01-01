@@ -85,7 +85,7 @@ private val SECCIONES = listOf(
             Bloque.Subtitulo("Cómo moverte por la app"),
             lista(
                 "**☰ Menú** (arriba a la izquierda): abre el menú lateral con todas las secciones.",
-                "**Barra superior:** toca **Vendí** para Info del negocio, el icono de **nube** para Copia de seguridad y el **engranaje** para Ajustes.",
+                "**Barra superior:** la **lupa** (Buscar) busca en ventas, clientes, productos, pedidos y notas. Toca **Vendí** para Info del negocio, el icono de **nube** para Copia de seguridad y el **engranaje** para Ajustes.",
                 "**Rail derecho:** pestañas **Inicio**, **Ventas**, **Cálculo**, **Alarmas** y **Tarjetas**.",
                 "**Atajo «+»:** cuando estás en Ventas, la pestaña Ventas del rail se vuelve un **+**. Mantenla pulsada medio segundo para abrir Nueva venta."
             ),
@@ -93,9 +93,9 @@ private val SECCIONES = listOf(
             pasos(
                 "**Abrir el día:** mira en Inicio la **Tasa actual** y toca el **lápiz** si cambió. Revisa la **Caja** en la cabecera del menú lateral.",
                 "**Anotar una venta:** Inicio → **Nueva venta** → elige moneda (USD, CUP, Mixto u Otra) → escribe o elige los productos → revisa el medio de pago → **Guardar**.",
-                "**Anotar un fiado:** en Nueva venta activa **Fiado · queda debiendo**, escribe el cliente y, si dejó dinero, el **Pago parcial** → **Guardar**. La venta queda **Por cobrar**.",
+                "**Anotar un fiado:** en Nueva venta activa **Fiado · queda debiendo**, escribe el cliente y, si dejó dinero, el **Pago parcial** → elige el **Recordatorio de cobro** (**Mañana 9:00**, **En 3 días**, **Otra fecha…** o **Sin recordatorio**) → **Guardar**. La venta queda **Por cobrar** y el aviso aparece en **Alarmas**.",
                 "**Cobrar una deuda:** Ventas → filtro **Por cobrar** → **Marcar pagado**. O Menú → **Clientes y fiado** → **Cobrar todo**.",
-                "**Pedido apartado:** Ventas → **Pedidos pendientes** → **Nuevo pedido**. Cuando el cliente pague, pulsa **Cobrar**.",
+                "**Pedido apartado:** Ventas → **Pedidos pendientes** → **Nuevo pedido**. Puedes elegir un **Recordatorio de cobro** para avisarte. Cuando el cliente pague, pulsa **Cobrar**.",
                 "**Cierre del día:** Menú → **Cierre de caja** → revisa **Efectivo** y **Transferencia y tarjetas** → **Cerrar caja de hoy**.",
                 "**Copia de seguridad:** toca la **nube** en la barra superior → guarda una copia. Sin copia, los datos se pierden si cambias o pierdes el teléfono."
             )
@@ -107,6 +107,7 @@ private val SECCIONES = listOf(
             Bloque.Subtitulo("Barra superior"),
             lista(
                 "**Vendí** (logo y título): abre **Info del negocio**.",
+                "**Lupa** (Buscar): abre la búsqueda global en ventas, clientes, productos, pedidos y notas. Al tocar un resultado abre esa pantalla ya filtrada.",
                 "**Nube**: abre **Copia de seguridad**.",
                 "**Engranaje**: abre **Ajustes**."
             ),
@@ -194,6 +195,7 @@ private val SECCIONES = listOf(
             Bloque.Ruta("Dónde tocar: **Ventas** → **Pedidos pendientes**, o **☰ Menú** → **Pedidos pendientes**."),
             lista(
                 "**Nuevo pedido**, **Compartir** y **Buscar pedido**.",
+                "Al crear un pedido puedes elegir **Recordatorio de cobro** (**Mañana 9:00**, **En 3 días**, **Otra fecha…** o **Sin recordatorio**); el aviso se guarda en **Alarmas**.",
                 "Cada pedido muestra cliente, productos, nota, total y acciones **Compartir pedido**, **Editar pedido**, **Borrar pedido** y **Cobrar**.",
                 "**Cobrar** abre Nueva venta con los datos del pedido; al guardar la venta, el pedido se elimina.",
                 "Los pedidos no cuentan como venta hasta que se cobran."
@@ -202,6 +204,7 @@ private val SECCIONES = listOf(
             Bloque.Ruta("Dónde tocar: **☰ Menú** → **Catálogo de productos**."),
             lista(
                 "**+ Agregar producto** y **Buscar producto**.",
+                "**Exportar CSV** y **Importar CSV**: comparten el catálogo como texto separado por comas o lo cargan desde un archivo. Columnas: Categoria, Subcategoria, Nombre, Precio USD, Precio CUP. Si el nombre ya existe, se actualiza; las filas sin nombre o sin precio se omiten.",
                 "Botón **Categorías: renombrar y ordenar**: renombra, sube/baja o arrastra con pulsación larga para ordenar.",
                 "Lista por categoría; toca una categoría para desplegarla. Cada producto tiene **Editar** y **Borrar**.",
                 "El formulario pide Categoría, Subcategoría (opcional), Nombre, Precio en USD y Precio en CUP. Nombre y al menos un precio son obligatorios."
@@ -230,7 +233,7 @@ private val SECCIONES = listOf(
             Bloque.Subtitulo("3. Cliente y condiciones"),
             lista(
                 "Campo **Cliente (opcional)**; debajo aparecen chips con clientes que empiezan por lo escrito.",
-                "**Fiado · queda debiendo:** activado, la venta queda **Por cobrar** y no entra en la caja del día. Pide nombre de cliente y permite **Pago parcial**.",
+                "**Fiado · queda debiendo:** activado, la venta queda **Por cobrar** y no entra en la caja del día. Pide nombre de cliente, permite **Pago parcial** y ofrece **Recordatorio de cobro** para la pestaña Alarmas.",
                 "Si el cliente ya debe dinero, aparece un aviso con su deuda y su límite. El aviso informa, no bloquea.",
                 "**Mayorista:** activa precios por línea al elegir productos del catálogo."
             ),
@@ -282,6 +285,7 @@ private val SECCIONES = listOf(
             lista(
                 "Marca la casilla para darlo por hecho (cancela la alarma).",
                 "La **papelera** borra el recordatorio tras confirmar.",
+                "**Recordatorio de cobro:** al sonar, el aviso muestra **Cobrar a …**. Tócalo para abrir **Clientes** en la cuenta de ese cliente. Si viene de una venta fiada, el botón **Marcar cobrado** salda esa venta y el recordatorio.",
                 "Enlace **¿No suenan las alarmas?**: abre una ayuda con **Abrir ajustes** para revisar notificaciones, inicio automático y batería."
             ),
             Bloque.Nota("En Modo demostración no se programan alarmas reales.")
@@ -324,7 +328,8 @@ private val SECCIONES = listOf(
             lista(
                 "Tarjeta **Te deben** en USD y número de clientes con deuda.",
                 "**Límite** fija el límite de fiado del cliente.",
-                "**Cobrar todo** marca como cobradas todas las ventas pendientes del cliente."
+                "**Cobrar todo** marca como cobradas todas las ventas pendientes del cliente.",
+                "**Estado de cuenta:** cada cliente con deuda tiene un botón que comparte su saldo y sus ventas por cobrar como texto."
             ),
             Bloque.Subtitulo("Métricas"),
             lista(
@@ -333,7 +338,7 @@ private val SECCIONES = listOf(
                 "**Productos más vendidos** y **Horas de más venta**."
             ),
             Bloque.Subtitulo("Informe del mes (imagen)"),
-            Bloque.Texto("Genera una imagen del mes con lo cobrado, ventas, clientes y mejor día. Botones **‹ Mes**, **Compartir** y **Mes ›**."),
+            Bloque.Texto("Genera una imagen del mes con lo cobrado, ventas, clientes y mejor día. Botones **‹ Mes**, **Compartir** y **Mes ›**. Incluye la comparación con el mes anterior: **Subió**, **Bajó** o **Igual que el mes anterior**."),
             Bloque.Subtitulo("Historial de la tasa"),
             Bloque.Texto("Tasa actual, variación frente al cierre anterior y lista de **Registros** con **Copiar** y **Usar** (aplica esa tasa a la app)."),
             Bloque.Subtitulo("Info del negocio"),
@@ -350,6 +355,25 @@ private val SECCIONES = listOf(
                 "**Exportar ventas (Excel)**.",
                 "**Compartir copia en la nube:** comparte una copia por Drive, correo u otra app.",
                 "**Traspaso rápido (sin conexión):** pasa ventas, catálogo y pedidos a otro teléfono."
+            )
+        )
+    ),
+    SeccionGuia(
+        "Widget y accesos rápidos", Icons.Default.TouchApp, listOf(
+            Bloque.Ruta("Dónde tocar: mantén pulsado un espacio libre de la pantalla de inicio → **Widgets** → **Vendí**."),
+            Bloque.Subtitulo("Widget «Vendí · Hoy»"),
+            lista(
+                "Muestra lo cobrado hoy en USD y CUP, el número de ventas, la última venta y los pedidos pendientes, con un anillo que compara USD y CUP.",
+                "Botones **Vender** (abre Nueva venta) y **Voz** (abre los comandos de voz).",
+                "Tócalo para abrir Vendí.",
+                "Sin ventas hoy muestra **Toca Vender para empezar**."
+            ),
+            Bloque.Subtitulo("Otros accesos"),
+            lista(
+                "**Atajo «+»** del rail en Ventas: mantenlo pulsado medio segundo.",
+                "**Mosaico de Ajustes rápidos**: toca el mosaico o su botón **Vender** para abrir Nueva venta.",
+                "**Aviso de acceso rápido**: el botón **Vender** abre Nueva venta.",
+                "**Mantener pulsado el icono de Vendí**: atajos **Nueva venta**, **Cierre** y **Pedidos**."
             )
         )
     ),

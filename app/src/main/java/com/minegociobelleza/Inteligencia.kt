@@ -332,7 +332,7 @@ fun DialogoQrCobro(prefs: SharedPreferences, onClose: () -> Unit) {
                 if (tarjetas.size > 1) {
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
                     ) {
                         tarjetas.forEachIndexed { i, t ->
                             FilterChip(

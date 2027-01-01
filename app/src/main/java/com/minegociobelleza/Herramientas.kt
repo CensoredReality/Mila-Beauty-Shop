@@ -44,9 +44,14 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 @Composable
-fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int = 10) {
+fun ExtraToolsSheet(
+    prefs: android.content.SharedPreferences,
+    roundingStep: Int = 10,
+    toolInicial: Int = 0,
+    notasQueryInicial: String? = null
+) {
     val context = LocalContext.current
-    var tool by remember { mutableIntStateOf(0) } // 0 = Calculadora, 1 = Peso, 2 = Notas, 3 = Contador
+    var tool by remember { mutableIntStateOf(toolInicial.coerceIn(0, 3)) } // 0 = Calculadora, 1 = Peso, 2 = Notas, 3 = Contador
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -204,7 +209,7 @@ fun ExtraToolsSheet(prefs: android.content.SharedPreferences, roundingStep: Int 
                     }
                 }
             }
-            2 -> NotasPanel()
+            2 -> NotasPanel(queryInicial = notasQueryInicial)
             3 -> {
                 var count by remember { mutableIntStateOf(prefs.getInt("quick_counter", 0)) }
                 fun updateCount(v: Int) {

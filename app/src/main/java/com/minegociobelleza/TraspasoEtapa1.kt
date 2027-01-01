@@ -80,7 +80,7 @@ internal fun Etapa1Traspaso(
         Text("¿Qué quieres enviar?", fontSize = 12.sp, color = TextoSecT, fontWeight = FontWeight.SemiBold)
         Row(
           Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(8.dp)
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
         ) {
           SeleccionTraspaso.values().forEach { s ->
             CapsulaT(s.etiqueta, seleccion == s, { onSeleccion(s) })

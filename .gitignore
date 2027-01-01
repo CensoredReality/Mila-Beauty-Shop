@@ -9,3 +9,5 @@ local.properties
 .agents/
 .claude/
 skills-lock.json
+
+logo/

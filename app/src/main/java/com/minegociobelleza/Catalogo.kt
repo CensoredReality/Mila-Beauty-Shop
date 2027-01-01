@@ -1,7 +1,10 @@
 package com.minegociobelleza
 
+import android.widget.Toast
 import org.json.JSONObject
 import org.json.JSONArray
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -109,6 +112,33 @@ fun CatalogoDialog(queryInicial: String? = null, onClose: () -> Unit) {
     var query by remember { mutableStateOf(queryInicial ?: "") }
     var open by remember { mutableStateOf<String?>(null) }
     var showReorder by remember { mutableStateOf(false) }
+    var importando by remember { mutableStateOf(false) }
+    val importador = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            importando = true
+            val texto = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { leerTextoConLimite(it) }
+                        ?: error("No se pudo abrir el archivo")
+                }
+            }.getOrNull()
+            if (texto == null) {
+                importando = false
+                Toast.makeText(context, "No se pudo leer el archivo", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val resultado = productosDesdeCsv(texto, db.products().all(), System.currentTimeMillis())
+            resultado.guardar.forEach { db.products().save(it) }
+            importando = false
+            Toast.makeText(
+                context,
+                if (resultado.guardar.isEmpty()) "El archivo no tiene productos válidos"
+                else "Catálogo importado: ${resumenImportacion(resultado)}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
@@ -121,6 +151,21 @@ fun CatalogoDialog(queryInicial: String? = null, onClose: () -> Unit) {
                     onClick = { editing = Product(System.currentTimeMillis(), "", "", "", "") },
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                 ) { Text("+ Agregar producto") }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                ) {
+                    OutlinedButton(
+                        onClick = { exportarCatalogoCsv(context, products) },
+                        enabled = products.isNotEmpty(),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text("Exportar CSV", fontSize = 13.sp) }
+                    OutlinedButton(
+                        onClick = { importador.launch(arrayOf("text/*", "text/csv", "text/comma-separated-values", "application/csv", "*/*")) },
+                        enabled = !importando,
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text(if (importando) "Importando…" else "Importar CSV", fontSize = 13.sp) }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -231,7 +276,7 @@ fun CatalogoDialog(queryInicial: String? = null, onClose: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(p.category, { p = p.copy(category = it) }, label = { Text("Categoría") }, singleLine = true)
                     if (categories.isNotEmpty()) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
                             categories.forEach { c ->
                                 FilterChip(selected = p.category == c, onClick = { p = p.copy(category = c) }, label = { Text(c) })
                             }
@@ -243,7 +288,7 @@ fun CatalogoDialog(queryInicial: String? = null, onClose: () -> Unit) {
                         .filter { it.category.trim() == p.category.trim() }
                         .map { it.subcategory.trim() }.filter { it.isNotBlank() }.distinct()
                     if (subs.isNotEmpty()) {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
                             subs.forEach { s ->
                                 FilterChip(selected = p.subcategory.trim() == s,
                                     onClick = { p = p.copy(subcategory = s) }, label = { Text(s) })
