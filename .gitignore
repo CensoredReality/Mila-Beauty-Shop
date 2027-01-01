@@ -6,7 +6,10 @@ local.properties
 *.iml
 .idea/
 .kotlin/
-.agents/
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/vendi-sound-haptic-audit/
 .claude/
 skills-lock.json
 
