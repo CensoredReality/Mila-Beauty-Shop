@@ -158,7 +158,7 @@ fun VentasTab(
             onDismissRequest = { ultimaBorrada = null },
             text = { Text("Venta borrada") },
             confirmButton = {
-                TextButton({ vibrarOk(ctx); onSave(sales + borrada); ultimaBorrada = null }) { Text("Deshacer") }
+                TextButton({ vibrarOk(ctx); sonidoDeshacer(ctx); onSave(sales + borrada); ultimaBorrada = null }) { Text("Deshacer") }
             }
         )
     }

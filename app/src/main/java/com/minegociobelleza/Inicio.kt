@@ -158,6 +158,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int, onCierre: () -> Unit
     LaunchedEffect(meta?.cumplida, meta?.meta, total, hoyKey) {
         if (debeAvisarMeta(meta?.cumplida == true, prefs.getString(CLAVE_META_AVISO, null), hoyKey)) {
             prefs.edit().putString(CLAVE_META_AVISO, hoyKey).apply()
+            vibrarOk(context)
             Toast.makeText(context, "¡Meta del día cumplida!", Toast.LENGTH_LONG).show()
         }
     }

@@ -17,16 +17,17 @@ Esto ya existe. La auditoría parte de aquí y **no** lo sustituye.
 
 | Archivo | Qué existe hoy |
 | :--- | :--- |
-| `app/src/main/java/com/minegociobelleza/Sonido.kt` | `object Sonidos` con `CLAVE_GENERAL = "sonidos"`, `CLAVE_ENTRADA = "sonido_entrada"`, `CLAVE_VENTA = "sonido_venta"` y `activo(context, clave)` (general + propia, leídas con `Demo.prefs`). `vibrarOk(context)` (60 ms), `vibrarError(context)` (90-70-90 ms) con `Vibrator`/`VibrationEffect` y `VibrationAttributes.USAGE_TOUCH` en API 33+. `sonidoLogro(context)` con `MediaPlayer`, `res/raw/ticket.mp3` (50 KB, 1,593 s), volumen 0.5, solo si `CLAVE_VENTA` está activo. |
+| `app/src/main/java/com/minegociobelleza/Sonido.kt` | `object Sonidos` con `CLAVE_GENERAL = "sonidos"`, `CLAVE_ENTRADA = "sonido_entrada"`, `CLAVE_VENTA = "sonido_venta"`, `CLAVE_EXPORT = "sonido_export"`, `CLAVE_DESHACER = "sonido_deshacer"` y `activo(context, clave)` (general + propia, leídas con `Demo.prefs`). `CLAVE_VIBRACION = "vibracion"` y `vibracionActiva(context)` (defecto `true`); `vibrar()` no vibra si ese interruptor está apagado. `vibrarOk(context)` (60 ms), `vibrarError(context)` (90-70-90 ms) con `Vibrator`/`VibrationEffect` y `VibrationAttributes.USAGE_TOUCH` en API 33+. `sonidoLogro(context)` con `MediaPlayer`, `res/raw/ticket.mp3` (50 KB, 1,593 s), volumen 0.5, solo si `CLAVE_VENTA` está activo. `sonidoExportOk(context)` (`res/raw/export_ok.ogg`, ~0.25 s) y `sonidoDeshacer(context)` (`res/raw/undo.ogg`, ~0.20 s) con `MediaPlayer`, volumen 0.4, con su interruptor propio. |
 | `app/src/main/java/com/minegociobelleza/Exito.kt` | `ExitoVenta`: al entrar, `LaunchedEffect(Unit)` llama `sonidoLogro(context)` y `haptic.performHapticFeedback(HapticFeedbackType.LongPress)` con `LocalHapticFeedback.current`. La animación dura `DURACION_MS = 1593`, igual que `ticket.mp3`. |
 | `app/src/main/java/com/minegociobelleza/MainActivity.kt` | Muestra `ExitoVenta` cuando `exitoVisible` es true (aprox. línea 662). |
-| `app/src/main/java/com/minegociobelleza/Cobros.kt` | Al guardar una venta llama `vibrarOk(ctx)` (aprox. línea 329). Declara `val haptic = LocalHapticFeedback.current` (aprox. línea 256) sin uso visible: verificar en Fase 0 antes de proponer cambios. |
+| `app/src/main/java/com/minegociobelleza/Cobros.kt` | Al guardar una venta llama `vibrarOk(ctx)` (aprox. línea 326). El háptico sin uso ya se eliminó. En el botón «Guardar», si la venta no es válida llama `vibrarError(ctx)` (aprox. línea 435). La anomalía de tasa y monto es solo visual (diálogo de confirmación). |
 | `app/src/main/java/com/minegociobelleza/SplashVendi.kt` | Sonido de entrada con `MediaPlayer` y audio en partes base64 (`res/raw/splash_audio_00a.txt` … `_09.txt`), armado en `cacheDir`, solo si `CLAVE_ENTRADA` está activo. Se libera en `DisposableEffect.onDispose`. |
-| `app/src/main/java/com/minegociobelleza/Ajustes.kt` | Sección 1 «Sonidos»: interruptores «Sonidos de la app» (`CLAVE_GENERAL`), «Entrada» (`CLAVE_ENTRADA`) y «Venta guardada» (`CLAVE_VENTA`), guardados en `prefs` de `Demo.prefs`. |
-| `app/src/main/java/com/minegociobelleza/Export.kt` | `exportarVentasXlsx`, `exportarVentasCsv`, `exportarCatalogoCsv`, `exportarVentasPdf`. No hay sonido ni vibración al terminar. |
-| `app/src/main/java/com/minegociobelleza/Backup.kt` | Copia y restaura `belleza_prefs` (`PREFS = "belleza_prefs"`). Las claves nuevas de preferencias entran solas en la copia. |
+| `app/src/main/java/com/minegociobelleza/Ajustes.kt` | Grupo «Sonidos y vibración»: interruptores «Sonidos de la app» (`CLAVE_GENERAL`), «Entrada» (`CLAVE_ENTRADA`), «Venta guardada» (`CLAVE_VENTA`), «Exportar» (`CLAVE_EXPORT`) y «Deshacer» (`CLAVE_DESHACER`), todos bajo el general. «Vibración» (`CLAVE_VIBRACION`) es independiente del general. Guardados en `prefs` de `Demo.prefs`. |
+| `app/src/main/java/com/minegociobelleza/Export.kt` | `exportarVentasXlsx`, `exportarVentasCsv`, `exportarCatalogoCsv` y `exportarVentasPdf`. Al terminar llaman `vibrarOk(app)` + `sonidoExportOk(app)`; si fallan, `vibrarError(app)` + `Toast`. Las funciones puras `ventasACsv` y `filasPdfVentas` están probadas en `VentasExportTest`. |
+| `app/src/main/java/com/minegociobelleza/Backup.kt` | Copia y restaura `belleza_prefs` (`PREFS = "belleza_prefs"`). Las claves nuevas de preferencias (`sonido_export`, `sonido_deshacer`, `vibracion`, ...) entran solas en la copia. `vibrarError` solo se usa en `PasswordDialog`. |
 | `app/src/main/java/com/minegociobelleza/Demo.kt` | `Demo.prefs(context)` devuelve `vendi_demo_prefs` en demo y `belleza_prefs` en real. `Demo.activo` es estado observable. El modo demo **no** silencia los sonidos hoy. |
-| `app/src/main/java/com/minegociobelleza/VentasTab.kt`, `Pedidos.kt` | Borrado con confirmación y aviso «Deshacer» de 5 segundos. Sin sonido ni vibración. |
+| `app/src/main/java/com/minegociobelleza/VentasTab.kt`, `Pedidos.kt` | Borrado con confirmación y aviso «Deshacer» de 5 segundos. «Borrar» llama `vibrarOk`; «Deshacer» llama `vibrarOk` + `sonidoDeshacer`. |
+| `app/src/main/java/com/minegociobelleza/Inicio.kt` | Al guardar la tasa llama `vibrarOk(context)`. Al cumplirse la meta del día por primera vez vibra con `vibrarOk(context)` y muestra un `Toast` (una vez al día). |
 | `gradle/libs.versions.toml` | Compose BOM `2025.09.00`, Room `2.7.2`. `datastore` aparece en el catálogo pero **no** se usa en `app/build.gradle.kts`. |
 
 ## Mapeo con las funciones existentes
@@ -39,6 +40,7 @@ Usa lo que ya hay. No crees un segundo sistema.
 | Sonido de venta guardada | `sonidoLogro(context)` (ya incluye su interruptor) |
 | Háptico dentro de Compose | `LocalHapticFeedback.current.performHapticFeedback(HapticFeedbackType.LongPress)` |
 | Interruptor de sonido nuevo | Nueva clave en `object Sonidos` + fila en `Ajustes.kt` + lectura con `Sonidos.activo(context, clave)` |
+| Interruptor de vibración | `Sonidos.vibracionActiva(context)` (clave `vibracion`, independiente del general); `vibrar()` ya lo respeta |
 | Alternativa si un tipo de Compose no existe en la BOM | `LocalView.current.performHapticFeedback(...)` o el wrapper de `Sonido.kt` |
 
 Antes de usar un tipo de `HapticFeedbackType` distinto de `LongPress`, comprueba que existe en Compose BOM `2025.09.00`. Si no existe, no lo propongas: usa la alternativa de la tabla.
@@ -49,14 +51,18 @@ No uses porcentajes. Evalúa esta lista y reporta qué falta hoy.
 | Hito | Visual | Háptico | Sonido | Estado hoy |
 | :--- | :--- | :--- | :--- | :--- |
 | Guardar venta/cobro | `ExitoVenta` | `vibrarOk` + `LongPress` | `sonidoLogro` (`ticket.mp3`) | Completo |
-| Error de validación / dato faltante | Mensaje en el formulario | `vibrarError` existe, revisar si se llama | No hay | Revisar en Fase 0 |
-| Exportación `.xlsx` terminada | Aviso de archivo listo | No hay | No hay | Hueco candidato |
-| Tasa confirmada (cambio manual) | Cambio visible de tasa | No hay | No hay | Hueco candidato |
-| Acción destructiva confirmada / borrado | Diálogo de confirmación | No hay | No hay | Hueco candidato |
-| Undo / restaurar cobro | Botón «Deshacer» | No hay | No hay | Hueco candidato |
+| Error de validación / dato faltante | Mensaje en el formulario | `vibrarError` al pulsar «Guardar» inválido; también en contraseña incorrecta y fallo de exportación | No hay | Completo |
+| Exportación terminada (xlsx, csv, pdf) | Selector de compartir / `Toast` de error | `vibrarOk`; `vibrarError` si falla | `sonidoExportOk` (`export_ok.ogg`) | Completo |
+| Tasa confirmada (cambio manual) | Cambio visible de tasa | `vibrarOk` | No hay | Completo (sin sonido a propósito) |
+| Meta del día cumplida | `Toast` una vez al día | `vibrarOk` | No hay | Completo (sin sonido a propósito) |
+| Acción destructiva confirmada / borrado | Diálogo de confirmación | `vibrarOk` | No hay | Completo (sin sonido a propósito) |
+| Undo / restaurar cobro o pedido | Botón «Deshacer» | `vibrarOk` | `sonidoDeshacer` (`undo.ogg`) | Completo |
+| Anomalía de monto o tasa | Diálogo de confirmación | Ninguno | Ninguno | Decisión: solo visual |
 | Scroll, foco, teclado, navegación | — | Ninguno | Ninguno | Correcto |
 
 Propón como máximo 3–5 sonidos nuevos, solo donde la lista muestre un hueco. Para cada uno: nombre de archivo `.ogg` (o `.mp3` si se reutiliza `ticket.mp3`), duración objetivo, clave nueva en `Sonidos`, fila en `Ajustes.kt` y punto exacto donde se dispara.
+
+Hoy no hay huecos de sonido en la lista. Los micro-sonidos nuevos solo se añaden con OK humano y un hueco real.
 
 ## Requisitos técnicos Android
 1. **Preferencias:** `Sonidos` en `Sonido.kt` + `Demo.prefs` + filas en `Ajustes.kt`. **Cero DataStore.** Conserva `CLAVE_GENERAL`, `CLAVE_ENTRADA` y `CLAVE_VENTA` con su valor por defecto actual. Las claves nuevas entran en la copia de seguridad por estar en `Demo.prefs`.
@@ -98,6 +104,8 @@ Propón como máximo 3–5 sonidos nuevos, solo donde la lista muestre un hueco.
 
 ## Cuándo detenerse y pedir OK
 - Cualquier cambio en `sonidoLogro`, `SplashVendi`, `ticket.mp3` o en las claves de sonido existentes.
+- Probar la vibración o el sonido en un teléfono real: la compilación no verifica el resultado sensorial.
+- La anomalía de monto y tasa se dejó solo visual para no confundir su aviso con un error de guardado.
 - Cualquier Sonido nuevo con archivo binario (`.ogg`/`.mp3`).
 - Uso de `SoundPool` o de un tipo de `HapticFeedbackType` distinto de `LongPress`.
 - Cualquier cambio en `Demo.kt`, en el modo demo o en el esquema de `Backup.kt`.

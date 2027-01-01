@@ -52,6 +52,8 @@ fun exportarVentasXlsx(context: Context, sales: List<LocalSale>) {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             withContext(Dispatchers.Main) {
                 vibrarOk(app)
+                sonidoExportOk(app)
+                Toast.makeText(app, "Excel listo para compartir", Toast.LENGTH_SHORT).show()
                 runCatching {
                     app.startActivity(
                         Intent.createChooser(send, "Exportar ventas").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -71,40 +73,48 @@ fun exportarVentasXlsx(context: Context, sales: List<LocalSale>) {
     }
 }
 
+/** Cabecera del CSV de ventas */
+internal const val CABECERA_CSV_VENTAS = "Fecha,Cliente,Producto,Monto USD,Moneda otra,Monto otra,Pagado USD,Pagado CUP,Vuelto CUP,Via USD,Via CUP,Via otra,Mayorista,Estado"
+
+/** Arma el CSV de ventas: cabecera y una fila por venta, ordenadas por id */
+fun ventasACsv(sales: List<LocalSale>): String {
+    val sb = StringBuilder()
+    sb.appendLine(CABECERA_CSV_VENTAS)
+    sales.sortedBy { it.id }.forEach { s ->
+        fun csv(v: String): String {
+            val t = v.replace("\"", "\"\"")
+            return if (t.contains(",") || t.contains("\"") || t.contains("\n")) "\"$t\"" else t
+        }
+        sb.appendLine(listOf(
+            s.dateKey,
+            csv(s.client),
+            csv(s.product),
+            s.amountUsd,
+            csv(s.otherCur),
+            s.otherAmt,
+            s.paidUsd,
+            s.paidCup,
+            s.vueltoCup,
+            csv(s.viaUsd),
+            csv(s.viaCup),
+            csv(s.viaOther),
+            if (s.wholesale) "Mayorista" else "Regular",
+            if (s.isPaid) "Cobrada" else "Por cobrar"
+        ).joinToString(","))
+    }
+    return sb.toString()
+}
+
 /** Comparte una lista de ventas como CSV (texto separado por comas) */
 fun exportarVentasCsv(context: Context, sales: List<LocalSale>) {
     val app = context.applicationContext
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         try {
-            val sb = StringBuilder()
-            sb.appendLine("Fecha,Cliente,Producto,Monto USD,Moneda otra,Monto otra,Pagado USD,Pagado CUP,Vuelto CUP,Via USD,Via CUP,Via otra,Mayorista,Estado")
-            sales.sortedBy { it.id }.forEach { s ->
-                fun csv(v: String): String {
-                    val t = v.replace("\"", "\"\"")
-                    return if (t.contains(",") || t.contains("\"") || t.contains("\n")) "\"$t\"" else t
-                }
-                sb.appendLine(listOf(
-                    s.dateKey,
-                    csv(s.client),
-                    csv(s.product),
-                    s.amountUsd,
-                    csv(s.otherCur),
-                    s.otherAmt,
-                    s.paidUsd,
-                    s.paidCup,
-                    s.vueltoCup,
-                    csv(s.viaUsd),
-                    csv(s.viaCup),
-                    csv(s.viaOther),
-                    if (s.wholesale) "Mayorista" else "Regular",
-                    if (s.isPaid) "Cobrada" else "Por cobrar"
-                ).joinToString(","))
-            }
             val dir = File(app.cacheDir, "exportar").apply { mkdirs() }
             val marca = if (Demo.activo) "DEMO-" else ""
             val nombre = "Ventas-Vendi-$marca${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.csv"
             val file = File(dir, nombre)
-            file.writeText(sb.toString(), Charsets.UTF_8)
+            file.writeText(ventasACsv(sales), Charsets.UTF_8)
             val uri = FileProvider.getUriForFile(app, "com.minegociobelleza.files", file)
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/csv")
@@ -113,6 +123,8 @@ fun exportarVentasCsv(context: Context, sales: List<LocalSale>) {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             withContext(Dispatchers.Main) {
                 vibrarOk(app)
+                sonidoExportOk(app)
+                Toast.makeText(app, "CSV listo para compartir", Toast.LENGTH_SHORT).show()
                 runCatching { app.startActivity(Intent.createChooser(send, "Exportar ventas CSV").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
         } catch (e: Exception) {
@@ -142,6 +154,8 @@ fun exportarCatalogoCsv(context: Context, products: List<Product>) {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             withContext(Dispatchers.Main) {
                 vibrarOk(app)
+                sonidoExportOk(app)
+                Toast.makeText(app, "CSV listo para compartir", Toast.LENGTH_SHORT).show()
                 runCatching { app.startActivity(Intent.createChooser(send, "Exportar catálogo CSV").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
         } catch (e: Exception) {
@@ -152,6 +166,18 @@ fun exportarCatalogoCsv(context: Context, products: List<Product>) {
         }
     }
 }
+
+/** Filas del PDF de ventas: fecha, cliente, producto, monto y estado */
+fun filasPdfVentas(sales: List<LocalSale>): List<List<String>> =
+    sales.sortedBy { it.id }.map { s ->
+        listOf(
+            s.dateKey,
+            s.client.take(18),
+            s.product.take(22),
+            s.amountUsd,
+            if (s.isPaid) "Cobrada" else "Por cobrar"
+        )
+    }
 
 /** Comparte una lista de ventas como PDF sencillo */
 fun exportarVentasPdf(context: Context, sales: List<LocalSale>) {
@@ -180,20 +206,13 @@ fun exportarVentasPdf(context: Context, sales: List<LocalSale>) {
             canvas.drawLine(margin, y, pageWidth - margin, y, paint)
             y += 12f
 
-            sales.sortedBy { it.id }.forEach { s ->
+            filasPdfVentas(sales).forEach { row ->
                 if (y > pageHeight - 60f) {
                     doc.finishPage(page)
                     page = doc.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, doc.pages.size + 1).create())
                     canvas = page.canvas
                     y = margin
                 }
-                val row = listOf(
-                    s.dateKey,
-                    s.client.take(18),
-                    s.product.take(22),
-                    s.amountUsd,
-                    if (s.isPaid) "Cobrada" else "Por cobrar"
-                )
                 row.forEachIndexed { i, v -> canvas.drawText(v, cols[i], y, paint) }
                 y += 14f
             }
@@ -217,6 +236,8 @@ fun exportarVentasPdf(context: Context, sales: List<LocalSale>) {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             withContext(Dispatchers.Main) {
                 vibrarOk(app)
+                sonidoExportOk(app)
+                Toast.makeText(app, "PDF listo para compartir", Toast.LENGTH_SHORT).show()
                 runCatching { app.startActivity(Intent.createChooser(send, "Exportar ventas PDF").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
         } catch (e: Exception) {

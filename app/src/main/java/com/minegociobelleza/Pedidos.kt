@@ -309,6 +309,7 @@ fun PedidosDialog(
             confirmButton = {
                 TextButton({
                     vibrarOk(context)
+                    sonidoDeshacer(context)
                     scope.launch {
                         db.pedidos().save(borrado)
                         VentasWidget.actualizar(context)

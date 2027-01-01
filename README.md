@@ -19,9 +19,20 @@ Hecha en Kotlin con Jetpack Compose y Room (base de datos local del teléfono).
 Requisitos: JDK 17, Gradle 8.9 y Android SDK (compileSdk 35).
 
 ```bash
+export JAVA_HOME=~/jdk17
+export ANDROID_HOME=~/android-sdk
+export ANDROID_SDK_ROOT=$ANDROID_HOME
+export PATH=$JAVA_HOME/bin:$PATH
+
 ./gradlew testDebugUnitTest   # pruebas automáticas
 ./gradlew assembleDebug       # APK de prueba
 ./gradlew assembleRelease     # APK final (Vendi.apk)
+```
+
+Para comprobar un cambio pequeño sin correr todas las pruebas:
+
+```bash
+./gradlew :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:testDebugUnitTest --tests "com.minegociobelleza.DemoTest"
 ```
 
 El APK sale en `app/build/outputs/apk/release/Vendi.apk`.

@@ -108,6 +108,9 @@ fun AjustesDialog(onClose: () -> Unit) {
     var sonidos by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_GENERAL, true)) }
     var sonidoEntrada by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_ENTRADA, true)) }
     var sonidoVenta by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VENTA, true)) }
+    var sonidoExport by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_EXPORT, true)) }
+    var sonidoDeshacer by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_DESHACER, true)) }
+    var vibracion by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VIBRACION, true)) }
     var avisoVenta by remember { mutableStateOf(AccesoRapido.activo(context)) }
     var avisoCierre by remember { mutableStateOf(CierreAviso.activo(prefs)) }
     var horaCierre by remember { mutableIntStateOf(CierreAviso.hora(prefs)) }
@@ -230,7 +233,7 @@ fun AjustesDialog(onClose: () -> Unit) {
                 ) {
                     when (seccion) {
                         0 -> {
-                            FilaGrupo("Sonidos", "Entrada y venta guardada.") { seccion = 1 }
+                            FilaGrupo("Sonidos y vibración", "Entrada, venta, exportación, deshacer y vibración.") { seccion = 1 }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             FilaGrupo("Seguridad y privacidad", "Bloqueo, modo privacidad y capturas.") { seccion = 2 }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -271,6 +274,24 @@ fun AjustesDialog(onClose: () -> Unit) {
                             ) { on ->
                                 sonidoVenta = on
                                 prefs.edit().putBoolean(Sonidos.CLAVE_VENTA, on).apply()
+                            }
+                            FilaSwitch(
+                                "Exportar", "Al terminar una exportación.", sonidoExport, sonidos
+                            ) { on ->
+                                sonidoExport = on
+                                prefs.edit().putBoolean(Sonidos.CLAVE_EXPORT, on).apply()
+                            }
+                            FilaSwitch(
+                                "Deshacer", "Al recuperar una venta o un pedido borrado.", sonidoDeshacer, sonidos
+                            ) { on ->
+                                sonidoDeshacer = on
+                                prefs.edit().putBoolean(Sonidos.CLAVE_DESHACER, on).apply()
+                            }
+                            FilaSwitch(
+                                "Vibración", "Al guardar, exportar, borrar y deshacer.", vibracion
+                            ) { on ->
+                                vibracion = on
+                                prefs.edit().putBoolean(Sonidos.CLAVE_VIBRACION, on).apply()
                             }
                         }
 

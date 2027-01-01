@@ -538,7 +538,7 @@ fun GuiaUsoDialog(onClose: () -> Unit) {
                                 }
                             }
                         }
-                        items(seccion.bloques.size) { b ->
+                        items(seccion.bloques.size, key = { b -> "bloque-$i-$b" }) { b ->
                             BloqueVista(seccion.bloques[b])
                         }
                     }
