@@ -188,6 +188,7 @@ fun VentasTab(
     var cobrando by remember { mutableStateOf<Pedido?>(null) }
     val pctx = androidx.compose.ui.platform.LocalContext.current
     val db = remember { AppDatabase.get(pctx) }
+    val pedidosPendientes by db.pedidos().observeAll().collectAsState(initial = emptyList())
     val pscope = androidx.compose.runtime.rememberCoroutineScope()
     val rateP = MoneyHelper.parse(Demo.prefs(pctx)
         .getString("rate", "400") ?: "400") ?: BigDecimal("400")
@@ -218,6 +219,7 @@ fun VentasTab(
     val context = androidx.compose.ui.platform.LocalContext.current
     val bottomSpace = vendiBottomSpace()
     var viewMode by remember { mutableIntStateOf(0) }
+    var exportarAbierto by remember { mutableStateOf(false) }
     var expandedDay by remember { mutableStateOf<String?>(todayKey) }
     var query by remember { mutableStateOf("") }
     var filtro by remember { mutableIntStateOf(0) }
@@ -249,7 +251,15 @@ fun VentasTab(
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
             modifier = Modifier.fillMaxWidth().then(btnPedidosMod)
-        ) { Text("Pedidos pendientes") }
+        ) {
+            Text(
+                when (pedidosPendientes.size) {
+                    0 -> "Pedidos pendientes · ninguno"
+                    1 -> "Pedidos pendientes · 1"
+                    else -> "Pedidos pendientes · ${pedidosPendientes.size}"
+                }
+            )
+        }
 
         if (sales.isNotEmpty()) {
             OutlinedTextField(
@@ -298,13 +308,14 @@ fun VentasTab(
         }
 
         if (sales.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-            ) {
-                OutlinedButton(onClick = { exportarVentasXlsx(context, if (lista.isEmpty()) sales else lista) }, shape = RoundedCornerShape(16.dp)) { Text("Excel", fontSize = 13.sp) }
-                OutlinedButton(onClick = { exportarVentasCsv(context, if (lista.isEmpty()) sales else lista) }, shape = RoundedCornerShape(16.dp)) { Text("CSV", fontSize = 13.sp) }
-                OutlinedButton(onClick = { exportarVentasPdf(context, if (lista.isEmpty()) sales else lista) }, shape = RoundedCornerShape(16.dp)) { Text("PDF", fontSize = 13.sp) }
+            val exportables = if (lista.isEmpty()) sales else lista
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                OutlinedButton(onClick = { exportarAbierto = true }, shape = RoundedCornerShape(16.dp)) { Text("Exportar", fontSize = 13.sp) }
+                DropdownMenu(expanded = exportarAbierto, onDismissRequest = { exportarAbierto = false }) {
+                    DropdownMenuItem(text = { Text("Excel (.xlsx)") }, onClick = { exportarAbierto = false; exportarVentasXlsx(context, exportables) })
+                    DropdownMenuItem(text = { Text("CSV") }, onClick = { exportarAbierto = false; exportarVentasCsv(context, exportables) })
+                    DropdownMenuItem(text = { Text("PDF") }, onClick = { exportarAbierto = false; exportarVentasPdf(context, exportables) })
+                }
             }
         }
 

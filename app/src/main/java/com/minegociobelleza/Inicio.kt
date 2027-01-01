@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Mic
@@ -60,7 +61,7 @@ internal fun montoUsd(valor: BigDecimal): String =
 
 /** Cabecera de Inicio: saludo, nombre del negocio, botón de voz y tarjeta héroe de hoy */
 @Composable
-fun Cabecera(hoy: List<LocalSale>, onVoz: () -> Unit = {}) {
+fun Cabecera(hoy: List<LocalSale>, onVoz: () -> Unit = {}, onCierre: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { Demo.prefs(context) }
     var name by remember { mutableStateOf(prefs.getString("biz_name", "") ?: "") }
@@ -138,7 +139,7 @@ fun Cabecera(hoy: List<LocalSale>, onVoz: () -> Unit = {}) {
                 )
             }
         }
-        HeroCobradoHoy(hoy, hora)
+        HeroCobradoHoy(hoy, hora, onCierre)
     }
 
     draft?.let { d ->
@@ -166,7 +167,7 @@ fun Cabecera(hoy: List<LocalSale>, onVoz: () -> Unit = {}) {
 
 /** Tarjeta héroe: el total cobrado hoy, el detalle y la franja de la jornada */
 @Composable
-private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
+private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int, onCierre: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val prefs = remember { Demo.prefs(context) }
@@ -224,13 +225,27 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int) {
                 overflow = TextOverflow.Ellipsis,
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
             )
-            Text(
-                lineaDeJornada(hora, cerradaHoy(prefs)),
-                fontSize = 12.sp,
-                color = c.onPrimary.copy(alpha = 0.94f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            TextButton(
+                onClick = onCierre,
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                modifier = Modifier.heightIn(min = 44.dp)
+            ) {
+                Text(
+                    lineaDeJornada(hora, cerradaHoy(prefs)),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.onPrimary.copy(alpha = 0.94f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = c.onPrimary.copy(alpha = 0.94f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Spacer(Modifier.height(2.dp))
             if (meta == null) {
                 TextButton(
@@ -389,7 +404,7 @@ fun BloqueCambio(
                     }
                 }
                 IconButton(onClick = { showRateDialog = true }) {
-                    Icon(Icons.Default.Edit, contentDescription = "Editar", tint = c.tertiary)
+                    Icon(Icons.Default.Edit, contentDescription = "Editar tasa de cambio", tint = c.tertiary)
                 }
             }
 

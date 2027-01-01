@@ -210,7 +210,7 @@ fun PedidosDialog(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Compartir", maxLines = 1) }
                 }
-                OutlinedTextField(
+                if (pedidos.isNotEmpty()) OutlinedTextField(
                     query, { query = it },
                     label = { Text("Buscar pedido") },
                     placeholder = { Text("Ej.: María, esmalte rojo") },

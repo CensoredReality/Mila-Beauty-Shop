@@ -308,7 +308,7 @@ fun ClientesDialog(
                                     )
                                 }
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    TextButton(onClick = { limiteDe = f }, modifier = Modifier.heightIn(min = 44.dp)) { Text("Límite") }
+                                    TextButton(onClick = { limiteDe = f }, modifier = Modifier.heightIn(min = 44.dp)) { Text("Límite de fiado") }
                                     if (f.pendientes > 0) TextButton(onClick = { cobrandoTodo = f }, modifier = Modifier.heightIn(min = 44.dp)) {
                                         Text("Cobrar todo")
                                     }

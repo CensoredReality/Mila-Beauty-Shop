@@ -542,7 +542,7 @@ Modifier
 .padding(top = topInset)
 ) {
 when (tab) {
-0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate, onNavigate = { if (it == 5) showSale = true else selectedTab = it }, onVoz = { selectedTab = 0; showVoz = true })
+0 -> HomeTab(rate, rateText, roundingStep, sales, ::updateRate, onNavigate = { if (it == 5) showSale = true else selectedTab = it }, onVoz = { selectedTab = 0; showVoz = true }, onCierre = { selectedTab = 1; menuAction = "cierre" })
 2 -> ToolsTab(rate, roundingStep, ::updateRounding)
 3 -> RemindersTab(reminders, ::saveReminders)
 4 -> TarjetasTab()
