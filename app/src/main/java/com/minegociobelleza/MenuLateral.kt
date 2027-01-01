@@ -159,7 +159,7 @@ private fun CabeceraMenu(tasa: String, caja: String, sinRed: Boolean) {
                         "Tu negocio, en orden",
                         fontSize = 12.sp,
                         color = cs.onPrimary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

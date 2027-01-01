@@ -269,7 +269,7 @@ fun TarjetasTab() {
 
     edit?.let { start ->
         var t by remember(start.id) { mutableStateOf(start.copy(number = start.number.filter { it.isDigit() }.take(16))) }
-        var confirm by remember(start.id) { mutableStateOf(false) }
+        var borrarDialog by remember(start.id) { mutableStateOf(false) }
         var intento by remember(start.id) { mutableStateOf(false) }
         val exists = cards.any { it.id == start.id }
         val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u ->
@@ -420,9 +420,30 @@ fun TarjetasTab() {
                 }
             }
 
-            if (exists) TextButton({
-                if (confirm) { save(cards.filter { it.id != t.id }); edit = null } else confirm = true
-            }) { Text(if (confirm) "Toca otra vez para borrar" else "Borrar tarjeta", color = MaterialTheme.colorScheme.error) }
+            if (exists) TextButton({ borrarDialog = true }) {
+                Text("Borrar tarjeta", color = MaterialTheme.colorScheme.error)
+            }
         }
+        if (borrarDialog) AlertDialog(
+            onDismissRequest = { borrarDialog = false },
+            title = { Text("¿Borrar esta tarjeta?") },
+            text = {
+                Text(
+                    listOf(
+                        t.name.ifBlank { "Sin titular" },
+                        t.bank,
+                        t.number.takeLast(4).let { if (it.isNotBlank()) "•••• $it" else "" }
+                    ).filter { it.isNotBlank() }.joinToString(" · ")
+                )
+            },
+            confirmButton = {
+                TextButton({
+                    save(cards.filter { it.id != t.id })
+                    borrarDialog = false
+                    edit = null
+                }) { Text("Borrar tarjeta") }
+            },
+            dismissButton = { TextButton({ borrarDialog = false }) { Text("Cancelar") } }
+        )
     }
 }

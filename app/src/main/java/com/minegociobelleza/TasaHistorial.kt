@@ -9,9 +9,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -416,69 +413,59 @@ private fun FilaTasa(
         color = c.surfaceContainerLow,
         border = BorderStroke(1.dp, c.outlineVariant.copy(alpha = 0.5f))
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp)
         ) {
-            Column(Modifier.weight(1f)) {
+            Text(
+                fechaCorta(fecha),
+                fontSize = 12.sp,
+                color = c.onSurfaceVariant,
+                maxLines = 1,
+                style = LocalTextStyle.current.tnum
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    fechaCorta(fecha),
-                    fontSize = 12.sp,
-                    color = c.onSurfaceVariant,
+                    "$tasa CUP",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.onSurface,
                     maxLines = 1,
                     style = LocalTextStyle.current.tnum
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "$tasa CUP",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = c.onSurface,
-                        maxLines = 1,
-                        style = LocalTextStyle.current.tnum
-                    )
-                    Text(
-                        textoDelta,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorDelta,
-                        maxLines = 1,
-                        style = LocalTextStyle.current.tnum
-                    )
-                }
-                if (esActual) {
-                    Text(
-                        "Tasa en uso",
-                        fontSize = 12.sp,
-                        color = c.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-            }
-            IconButton(
-                onClick = onCopiar
-            ) {
-                Icon(
-                    Icons.Default.ContentCopy,
-                    contentDescription = "Copiar tasa del $fecha",
-                    tint = c.onSurfaceVariant,
-                    modifier = Modifier.size(17.dp)
+                Text(
+                    textoDelta,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorDelta,
+                    maxLines = 1,
+                    style = LocalTextStyle.current.tnum
                 )
             }
-            if (!esActual) {
-                IconButton(
-                    onClick = onAplicar
-                ) {
-                    Icon(
-                        Icons.Default.Check,
-                        contentDescription = "Usar la tasa del $fecha",
-                        tint = c.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
+            if (esActual) {
+                Text(
+                    "Tasa en uso",
+                    fontSize = 12.sp,
+                    color = c.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onCopiar,
+                    modifier = Modifier.semantics { contentDescription = "Copiar tasa del $fecha" },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                ) { Text("Copiar", fontSize = 13.sp) }
+                if (!esActual) {
+                    TextButton(
+                        onClick = onAplicar,
+                        modifier = Modifier.semantics { contentDescription = "Usar la tasa del $fecha" },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) { Text("Usar tasa", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 }
-            } else {
-                Spacer(Modifier.width(48.dp))
             }
         }
     }

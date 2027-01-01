@@ -1028,7 +1028,7 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                                 Text("Sin cobros en efectivo.", fontSize = 13.sp, color = c.onSurfaceVariant)
                             } else {
                                 desglose.efectivo.forEach { (cur, v) ->
-                                    FilaCierre(nombre = cur, valor = montoCierre(v) + " $cur")
+                                    FilaCierre(nombre = cur, valor = montoCierre(v))
                                 }
                             }
                         }
