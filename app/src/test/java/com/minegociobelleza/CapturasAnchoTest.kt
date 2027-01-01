@@ -187,9 +187,9 @@ class CapturasAnchoTest {
 
         val pasos = listOf(
             Paso("nueva-venta") { NuevaVenta(BigDecimal("400"), {}, null) {} },
-            Paso("catalogo") { CatalogoDialog({}) },
+            Paso("catalogo") { CatalogoDialog {} },
             Paso("pedidos") { PedidosDialog(BigDecimal("400"), {}, {}) },
-            Paso("clientes", { compose.onAllNodesWithText("Clientes").fetchSemanticsNodes().isNotEmpty() }) { ClientesDialog(ventas(), {}, {}) },
+            Paso("clientes", { compose.onAllNodesWithText("Clientes").fetchSemanticsNodes().isNotEmpty() }) { ClientesDialog(ventas(), {}, onClose = {}) },
             Paso("metricas", { compose.onAllNodesWithText("Ventas").fetchSemanticsNodes().isNotEmpty() }) { MetricasDialog(ventas(), {}) },
             Paso("tasa") { HistorialTasaDialog({}) },
             Paso("negocio") { InfoNegocioDialog({}) },

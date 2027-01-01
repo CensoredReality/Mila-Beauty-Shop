@@ -98,7 +98,7 @@ private fun filtered(list: List<Product>, q: String) =
 private fun categoriaGuardada(nombre: String) = if (nombre == "Sin categoría") "" else nombre
 
 @Composable
-fun CatalogoDialog(onClose: () -> Unit) {
+fun CatalogoDialog(queryInicial: String? = null, onClose: () -> Unit) {
     val context = LocalContext.current
     val db = remember { AppDatabase.get(context) }
     val scope = rememberCoroutineScope()
@@ -106,7 +106,7 @@ fun CatalogoDialog(onClose: () -> Unit) {
     val products by db.products().observeAll().collectAsState(initial = emptyList())
     var editing by remember { mutableStateOf<Product?>(null) }
     var deleting by remember { mutableStateOf<Product?>(null) }
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(queryInicial ?: "") }
     var open by remember { mutableStateOf<String?>(null) }
     var showReorder by remember { mutableStateOf(false) }
 

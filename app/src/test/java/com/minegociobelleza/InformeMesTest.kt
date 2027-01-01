@@ -63,6 +63,18 @@ class InformeMesTest {
         assertEquals(listOf("Crema facial" to 2, "Shampoo" to 1), r.topProductos)
     }
 
+    @Test fun compara_lo_cobrado_con_el_mes_anterior() {
+        val r = resumenDelMes(ventas, 2026, 12)
+        // Noviembre cobró 99 y diciembre 37: bajó
+        assertEquals("Bajó 62.6 % vs mes anterior", r.comparacion)
+        // Sin ventas el mes anterior y ventas este mes
+        assertEquals("Sin ventas el mes anterior", comparacionMes(BigDecimal("50"), BigDecimal.ZERO))
+        // Igual que el anterior
+        assertEquals("Igual que el mes anterior", comparacionMes(BigDecimal("50"), BigDecimal("50")))
+        // Sin ventas en ninguno de los dos: no hay frase
+        assertEquals(null, comparacionMes(BigDecimal.ZERO, BigDecimal.ZERO))
+    }
+
     @Test fun un_mes_sin_ventas_queda_vacio() {
         val r = resumenDelMes(ventas, 2025, 1)
         assertEquals(0, r.ventas)

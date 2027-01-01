@@ -259,6 +259,14 @@ put("triggerAtMillis", r.triggerAtMillis)
 }
 prefs.edit().putString("reminders_json", arr.toString()).apply()
 }
+fun agregarRecordatorio(r: LocalReminder) {
+// Un solo aviso de cobro activo por cliente: si ya hay uno sin hacer, no se duplica
+val prefijo = r.title.substringBefore(":").trim()
+val yaExiste = reminders.any { !it.isDone && it.category == r.category && it.title.substringBefore(":").trim() == prefijo }
+if (yaExiste) return
+AlarmHelper.schedule(context, r.id, r.title, r.category, r.triggerAtMillis)
+saveReminders(listOf(r) + reminders)
+}
 fun saveSales(newList: List<LocalSale>) {
 scope.launch { db.sales().applyChanges(sales, newList); VentasWidget.actualizar(context) }
 }
@@ -293,9 +301,20 @@ var showMetricas by remember { mutableStateOf(false) }
 var showTraspaso by remember { mutableStateOf(false) }
 var showInforme by remember { mutableStateOf(false) }
 var showClientes by remember { mutableStateOf(false) }
+var showBuscar by remember { mutableStateOf(false) }
+var ventasBusqueda by remember { mutableStateOf<String?>(null) }
+var clientesBusqueda by remember { mutableStateOf<String?>(null) }
+var catalogoBusqueda by remember { mutableStateOf<String?>(null) }
 var exitoVisible by remember { mutableStateOf(false) }
 if (showInforme) InformeMesDialog(sales) { showInforme = false }
-if (showClientes) ClientesDialog(sales, ::saveSales) { showClientes = false }
+if (showClientes) ClientesDialog(sales, ::saveSales, queryInicial = clientesBusqueda) { showClientes = false; clientesBusqueda = null }
+if (showBuscar) BuscarGlobalDialog(
+sales = sales,
+onClose = { showBuscar = false },
+onVenta = { q -> showBuscar = false; ventasBusqueda = q; selectedTab = 1 },
+onCliente = { nombre -> showBuscar = false; clientesBusqueda = nombre; showClientes = true },
+onProducto = { nombre -> showBuscar = false; catalogoBusqueda = nombre; selectedTab = 1; menuAction = "catalogo" }
+)
 if (showMetricas) MetricasDialog(sales) { showMetricas = false }
 if (showTasa) HistorialTasaDialog(onClose = { showTasa = false }, onAplicar = { updateRate(it) })
 if (showInfo) InfoNegocioDialog { showInfo = false }
@@ -446,6 +465,9 @@ Text("Vendí", fontWeight = FontWeight.Bold)
 }
 },
 actions = {
+IconButton(onClick = { showBuscar = true }) {
+Icon(Icons.Default.Search, contentDescription = "Buscar")
+}
 BackupButton(
 onExportar = { exportarVentasXlsx(context, sales) },
 onTraspaso = {
@@ -489,7 +511,7 @@ Modifier
 .fillMaxSize()
 .padding(top = topInset)
 ) {
-VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null })
+VentasTab(sales, ::saveSales, onNew = { showSale = true }, action = menuAction, onActionDone = { menuAction = null }, onRecordatorio = ::agregarRecordatorio, busquedaInicial = ventasBusqueda, onBusquedaUsada = { ventasBusqueda = null }, catalogoQuery = catalogoBusqueda, onCatalogoQueryUsada = { catalogoBusqueda = null })
 }
 } else {
 Box(
@@ -648,7 +670,8 @@ var suggestFor by remember { mutableStateOf<LocalSale?>(null) }
 if (showSale) NuevaVenta(
 rate,
 { showSale = false; vozInicial = null },
-vozInicial = vozInicial
+vozInicial = vozInicial,
+onRecordatorio = ::agregarRecordatorio
 ) { saveSales(listOf(it) + sales); showSale = false; vozInicial = null; suggestFor = it; exitoVisible = true }
 if (showVoz) VozGlobalSheet(
     onCerrar = { showVoz = false },

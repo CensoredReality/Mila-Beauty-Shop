@@ -4,6 +4,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -37,6 +39,7 @@ import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -85,6 +88,7 @@ fun NuevaVenta(
     onDismiss: () -> Unit,
     existing: LocalSale? = null,
     vozInicial: String? = null,
+    onRecordatorio: ((LocalReminder) -> Unit)? = null,
     onSave: (LocalSale) -> Unit
 ) {
     val ctx0 = LocalContext.current
@@ -161,6 +165,41 @@ fun NuevaVenta(
     var abonoText by remember(existing?.id) { mutableStateOf("") }
     // Moneda del pago parcial: USD, CUP u otra
     var abonoMoneda by remember(existing?.id) { mutableStateOf("USD") }
+    // Recordatorio de cobro: al guardar una venta fiada nueva se crea en Alarmas
+    var recordatorioTipo by remember(existing?.id) { mutableStateOf("manana") } // manana, 3dias, otra, ninguno
+    var recordatorioCal by remember(existing?.id) {
+        mutableStateOf(Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
+        })
+    }
+    val recordatorioFmt = remember { SimpleDateFormat("dd/MM/yyyy hh:mm a", Locale("es", "CU")) }
+    fun elegirFechaRecordatorio() {
+        val ahora = Calendar.getInstance()
+        DatePickerDialog(ctx0, { _, y, m, d ->
+            val c = Calendar.getInstance().apply {
+                set(Calendar.YEAR, y); set(Calendar.MONTH, m); set(Calendar.DAY_OF_MONTH, d)
+                set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0)
+            }
+            TimePickerDialog(ctx0, { _, h, min ->
+                c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, min); c.set(Calendar.SECOND, 0)
+                recordatorioCal = c
+                recordatorioTipo = "otra"
+            }, 9, 0, false).show()
+        }, ahora.get(Calendar.YEAR), ahora.get(Calendar.MONTH), ahora.get(Calendar.DAY_OF_MONTH)).show()
+    }
+    fun recordatorioCuando(tipo: String, otra: Calendar): Calendar? = when (tipo) {
+        "manana" -> Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        "3dias" -> Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 3)
+            set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        "otra" -> otra
+        else -> null
+    }
 
     // El borrador se guarda solo, con una pausa corta para no escribir en cada tecla
     LaunchedEffect(
@@ -464,6 +503,23 @@ fun NuevaVenta(
             viaCup = if (cup.signum() > 0) viaCup else "",
             viaOther = if (otra) viaOther else ""
         ))
+        // Deuda nueva: se crea el recordatorio de cobro para la pestaña Alarmas
+        val esVentaNueva = existing == null || sales.none { it.id == existing.id }
+        if (fiado && esVentaNueva && !esClienteGenerico(client) && onRecordatorio != null) {
+            val cuando = recordatorioCuando(recordatorioTipo, recordatorioCal)
+            if (cuando != null && cuando.timeInMillis > System.currentTimeMillis()) {
+                onRecordatorio(
+                    LocalReminder(
+                        id = System.currentTimeMillis(),
+                        title = "Cobrar a ${client.trim()}: ${montoUsd(remainingUsd.setScale(2, RoundingMode.HALF_UP))} USD",
+                        category = "Cobrar",
+                        whenText = sinCortarHora(recordatorioFmt.format(cuando.time)),
+                        isDone = false,
+                        triggerAtMillis = cuando.timeInMillis
+                    )
+                )
+            }
+        }
         // La agenda recuerda al cliente para la próxima venta
         if (!esClienteGenerico(client)) {
             val nombre = client.trim()
@@ -751,6 +807,28 @@ fun NuevaVenta(
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        // Solo en ventas fiadas nuevas: el aviso queda en la lista de Alarmas
+                        if (existing == null || sales.none { it.id == existing.id }) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Recordatorio de cobro", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    FilterChip(selected = recordatorioTipo == "manana", onClick = { recordatorioTipo = "manana" }, label = { Text("Mañana 9:00") })
+                                    FilterChip(selected = recordatorioTipo == "3dias", onClick = { recordatorioTipo = "3dias" }, label = { Text("En 3 días") })
+                                    FilterChip(selected = recordatorioTipo == "otra", onClick = { elegirFechaRecordatorio() }, label = { Text("Otra fecha…") })
+                                    FilterChip(selected = recordatorioTipo == "ninguno", onClick = { recordatorioTipo = "ninguno" }, label = { Text("Sin recordatorio") })
+                                }
+                                recordatorioCuando(recordatorioTipo, recordatorioCal)?.let { cuando ->
+                                    Text(
+                                        "Aviso: ${sinCortarHora(recordatorioFmt.format(cuando.time))} · se guarda en Alarmas",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                     }
                     if (avisoDeFiado != null) AvisoFiado(avisoDeFiado)
                     MayoristaToggle(checked = wholesale, onCheckedChange = { wholesale = it })

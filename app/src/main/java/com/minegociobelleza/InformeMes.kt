@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import java.io.File
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -39,7 +40,8 @@ data class ResumenMes(
     val mayoristas: Int,
     val mejorDia: String?,
     val mejorDiaUsd: BigDecimal?,
-    val topProductos: List<Pair<String, Int>>
+    val topProductos: List<Pair<String, Int>>,
+    val comparacion: String? = null
 ) {
     val hayVentas: Boolean get() = ventas > 0
 }
@@ -51,6 +53,20 @@ private val MESES = listOf(
 
 /** Nombre del mes en minúscula; 1 = enero */
 internal fun nombreMes(mes: Int): String = MESES[(mes - 1).coerceIn(0, 11)]
+
+/** Frase corta que compara lo cobrado del mes con el mes anterior; null si no hay nada que comparar */
+internal fun comparacionMes(actual: BigDecimal, previo: BigDecimal): String? {
+    if (previo.signum() <= 0) return if (actual.signum() > 0) "Sin ventas el mes anterior" else null
+    val pct = actual.subtract(previo)
+        .divide(previo, 4, RoundingMode.HALF_UP)
+        .multiply(BigDecimal(100))
+        .setScale(1, RoundingMode.HALF_UP)
+    return when {
+        pct.compareTo(BigDecimal.ZERO) == 0 -> "Igual que el mes anterior"
+        pct > BigDecimal.ZERO -> "Subió ${catalogMoney(pct)} % vs mes anterior"
+        else -> "Bajó ${catalogMoney(pct.abs())} % vs mes anterior"
+    }
+}
 
 /**
  * Resumen de un mes a partir de la lista completa de ventas.
@@ -79,18 +95,25 @@ fun resumenDelMes(sales: List<LocalSale>, anio: Int, mes: Int): ResumenMes {
         .distinctBy { it.lowercase(Locale.US) }
         .size
 
+    // Mes anterior: para comparar lo cobrado
+    val (anioPrevio, mesPrevio) = if (mes == 1) (anio - 1) to 12 else anio to (mes - 1)
+    val prefijoPrevio = String.format(Locale.US, "%04d-%02d", anioPrevio, mesPrevio)
+    val totalPrevio = totalUsd(sales.filter { it.dateKey.startsWith(prefijoPrevio) })
+    val totalDelMes = totalUsd(delMes)
+
     return ResumenMes(
         anio = anio,
         mes = mes,
         ventas = delMes.size,
         cobradas = pagadas.size,
         porCobrar = delMes.size - pagadas.size,
-        totalUsd = totalUsd(delMes),
+        totalUsd = totalDelMes,
         clientes = clientes,
         mayoristas = delMes.count { it.wholesale },
         mejorDia = mejorDia?.key,
         mejorDiaUsd = mejorDia?.value,
-        topProductos = top
+        topProductos = top,
+        comparacion = comparacionMes(totalDelMes, totalPrevio)
     )
 }
 
@@ -156,10 +179,13 @@ fun dibujarInformeMes(r: ResumenMes, negocio: String, fechaTexto: String): Bitma
     c.drawText("Cobrado en el mes", 104f, 420f, etiqueta)
     val total = textoPaint(92f, 0xFFFFFFFF.toInt(), true)
     c.drawText("≈ ${montoUsd(r.totalUsd)} USD", 104f, 530f, total)
+    if (r.comparacion != null) {
+        c.drawText(r.comparacion, 104f, 586f, textoPaint(32f, DORADO, true))
+    }
     val resumen = textoPaint(32f, 0xC8FFFFFF.toInt())
     val linea1 = "${r.ventas} ${if (r.ventas == 1) "venta" else "ventas"} · " +
         "${r.cobradas} cobradas · ${r.porCobrar} por cobrar"
-    c.drawText(linea1, 104f, 612f, resumen)
+    c.drawText(linea1, 104f, if (r.comparacion != null) 634f else 612f, resumen)
 
     // Tarjeta de números
     c.caja(690f, 1010f, TARJETA, BORDE)

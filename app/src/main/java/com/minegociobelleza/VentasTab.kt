@@ -115,7 +115,12 @@ fun VentasTab(
     onSave: (List<LocalSale>) -> Unit,
     onNew: () -> Unit,
     action: String? = null,
-    onActionDone: () -> Unit = {}
+    onActionDone: () -> Unit = {},
+    onRecordatorio: ((LocalReminder) -> Unit)? = null,
+    busquedaInicial: String? = null,
+    onBusquedaUsada: () -> Unit = {},
+    catalogoQuery: String? = null,
+    onCatalogoQueryUsada: () -> Unit = {}
 ) {
     val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val todayLabel = remember { SimpleDateFormat("dd/MM/yyyy", Locale("es", "CU")).format(Date()) }
@@ -136,7 +141,7 @@ fun VentasTab(
 
     editing?.let { old ->
         val rate = MoneyHelper.parse(prefs.getString("rate", "400") ?: "400") ?: BigDecimal("400")
-        NuevaVenta(rate, { editing = null }, old) { new ->
+        NuevaVenta(rate, { editing = null }, old, onRecordatorio = onRecordatorio) { new ->
             onSave(sales.map { if (it.id == new.id) new else it }); editing = null
         }
     }
@@ -176,7 +181,7 @@ fun VentasTab(
     var closing by remember { mutableStateOf(false) }
     if (closing) CierreCaja(sales, todayKey) { closing = false }
     var catalogo by remember { mutableStateOf(false) }
-    if (catalogo) CatalogoDialog { catalogo = false }
+    if (catalogo) CatalogoDialog(queryInicial = catalogoQuery) { catalogo = false; onCatalogoQueryUsada() }
     var pedidos by remember { mutableStateOf(false) }
     var cobrando by remember { mutableStateOf<Pedido?>(null) }
     val pctx = androidx.compose.ui.platform.LocalContext.current
@@ -196,7 +201,7 @@ fun VentasTab(
     if (pedidos) PedidosDialog(rateP, { pedidos = false }) { cobrando = it; pedidos = false }
     cobrando?.let { pedido ->
         val draft = remember(pedido.id) { pedido.toDraft(rateP) }
-        NuevaVenta(rateP, { cobrando = null }, draft) { sale ->
+        NuevaVenta(rateP, { cobrando = null }, draft, onRecordatorio = onRecordatorio) { sale ->
             pscope.launch {
                 db.withTransaction {
                     db.sales().insertAll(listOf(sale))
@@ -214,6 +219,14 @@ fun VentasTab(
     var expandedDay by remember { mutableStateOf<String?>(todayKey) }
     var query by remember { mutableStateOf("") }
     var filtro by remember { mutableIntStateOf(0) }
+    // Búsqueda que llega desde la búsqueda global del menú superior
+    LaunchedEffect(busquedaInicial) {
+        if (!busquedaInicial.isNullOrBlank()) {
+            query = busquedaInicial
+            filtro = 0
+            onBusquedaUsada()
+        }
+    }
 
     val filtroActual = FiltroVentas.entries[filtro.coerceIn(0, FiltroVentas.entries.lastIndex)]
     val lista = remember(sales, query, filtroActual) { filtrarVentas(sales, query, filtroActual) }

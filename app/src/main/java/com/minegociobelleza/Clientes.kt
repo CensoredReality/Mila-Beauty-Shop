@@ -1,8 +1,10 @@
 package com.minegociobelleza
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
@@ -18,6 +20,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -151,18 +155,52 @@ suspend fun fijarLimiteFiado(db: AppDatabase, nombre: String, limite: String) {
     else dao.save(actual.copy(limiteUsd = valor, nombre = limpio))
 }
 
+/**
+ * Texto del estado de cuenta de un cliente, listo para enviar por WhatsApp u otra app.
+ * Lista las ventas pendientes del cliente y el total que debe.
+ */
+fun textoEstadoCuenta(
+    nombre: String,
+    sales: List<LocalSale>,
+    negocio: String = "",
+    fechaTexto: String = ""
+): String {
+    val pendientes = pendientesDe(sales, normCliente(nombre)).sortedWith(compareBy({ it.dateKey }, { it.id }))
+    val total = sumaUsd(pendientes)
+    val entradaFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val salidaFmt = SimpleDateFormat("dd/MM/yyyy", Locale.US)
+    val lineas = mutableListOf<String>()
+    lineas.add("Estado de cuenta")
+    if (negocio.isNotBlank()) lineas.add(negocio.trim())
+    lineas.add("Cliente: ${nombre.trim()}")
+    if (fechaTexto.isNotBlank()) lineas.add("Fecha: $fechaTexto")
+    lineas.add("")
+    pendientes.forEach { s ->
+        val fecha = runCatching { salidaFmt.format(entradaFmt.parse(s.dateKey)!!) }.getOrDefault(s.dateKey)
+        val monto = montoUsd(MoneyHelper.parse(s.amountUsd) ?: BigDecimal.ZERO)
+        lineas.add("• $fecha · ${s.product.trim().ifBlank { "Venta" }} · $monto USD")
+    }
+    lineas.add("")
+    val cuantas = if (pendientes.size == 1) "1 venta" else "${pendientes.size} ventas"
+    lineas.add("Total pendiente: ${montoUsd(total)} USD ($cuantas)")
+    return lineas.joinToString("\n")
+}
+
 /** Pantalla de clientes: deudas, límites y cobro rápido del fiado */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ClientesDialog(
     sales: List<LocalSale>,
     onSave: (List<LocalSale>) -> Unit,
+    queryInicial: String? = null,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    val prefs = remember { Demo.prefs(context) }
     val db = remember { AppDatabase.get(context) }
     val clientes by db.clientes().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(queryInicial ?: "") }
     var limiteDe by remember { mutableStateOf<FichaCliente?>(null) }
     var cobrandoTodo by remember { mutableStateOf<FichaCliente?>(null) }
 
@@ -269,11 +307,21 @@ fun ClientesDialog(
                                         else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(onClick = { limiteDe = f }) { Text("Límite") }
                                     if (f.pendientes > 0) TextButton(onClick = { cobrandoTodo = f }) {
                                         Text("Cobrar todo")
                                     }
+                                    if (f.pendientes > 0) TextButton(onClick = {
+                                        val texto = textoEstadoCuenta(
+                                            f.nombre, sales,
+                                            negocio = prefs.getString("biz_name", "") ?: "",
+                                            fechaTexto = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date())
+                                        )
+                                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                                            .putExtra(Intent.EXTRA_TEXT, texto)
+                                        runCatching { context.startActivity(Intent.createChooser(send, "Compartir estado de cuenta")) }
+                                    }) { Text("Estado de cuenta") }
                                 }
                             }
                         }

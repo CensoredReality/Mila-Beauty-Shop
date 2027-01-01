@@ -75,6 +75,18 @@ class ClientesTest {
         assertEquals(0, fichas[0].pendientes)
     }
 
+    @Test fun el_estado_de_cuenta_lista_lo_que_debe_el_cliente() {
+        val texto = textoEstadoCuenta("ana", ventas, negocio = "Belleza Mila", fechaTexto = "01/01/2027")
+        assertEquals(
+            "Estado de cuenta\nBelleza Mila\nCliente: ana\nFecha: 01/01/2027\n\n" +
+                "• 29/12/2026 · Crema · 10.00 USD\n• 29/12/2026 · Crema · 5.00 USD\n\n" +
+                "Total pendiente: 15.00 USD (2 ventas)",
+            texto
+        )
+        // Un cliente sin deudas: lista vacía y total en cero
+        assertTrue(textoEstadoCuenta("Yeni", ventas).contains("Total pendiente: 0.00 USD (0 ventas)"))
+    }
+
     @Test fun el_aviso_de_fiado_cambia_con_el_limite() {
         assertNull(avisoFiado("", ventas, null))
         assertNull(avisoFiado("Yeni", ventas, null))
