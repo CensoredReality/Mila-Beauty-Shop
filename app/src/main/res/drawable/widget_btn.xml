@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="#CC7EF0D4" />
-    <corners android:radius="18dp" />
-</shape>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Pulsado: tono más claro para que se note el toque -->
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#E67EF0D4" />
+            <!-- Radio interior: 24dp de la tarjeta menos 8dp de relleno -->
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#CC7EF0D4" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</selector>

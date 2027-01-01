@@ -55,8 +55,8 @@ class VentasWidget : AppWidgetProvider() {
                 // quita el relleno (16dp), el margen (6dp) y la fila de botones (44dp + 6dp)
                 val wPx = ((anchoDp - 16) * densidad).toInt().coerceAtLeast(120)
                 val hPx = ((altoDp - 72) * densidad).toInt().coerceAtLeast(72)
-                val bmp = dibujarWidget(datos, wPx, hPx)
-                manager.updateAppWidget(id, vista(context, bmp, id))
+                val bmp = dibujarWidget(datos, wPx, hPx, densidad)
+                manager.updateAppWidget(id, vista(context, bmp, id, datos))
             }
         }
 
@@ -122,9 +122,11 @@ class VentasWidget : AppWidgetProvider() {
             )
         }
 
-        private fun vista(context: Context, bmp: Bitmap, id: Int): RemoteViews {
+        private fun vista(context: Context, bmp: Bitmap, id: Int, datos: DatosWidget): RemoteViews {
             val v = RemoteViews(context.packageName, R.layout.widget_ventas)
             v.setImageViewBitmap(R.id.w_imagen, bmp)
+            // Las cifras están en el mapa de bits: se leen por el lector de pantalla
+            v.setContentDescription(R.id.w_imagen, descripcionWidget(datos))
             fun acceso(numero: Int, accion: String): PendingIntent {
                 val codigo = id * 10 + numero
                 val intent = Intent(context, MainActivity::class.java)
