@@ -50,4 +50,12 @@ class InicioTest {
         assertEquals("0.00", montoUsd(BigDecimal.ZERO))
         assertEquals("12,345,678.90", montoUsd(BigDecimal("12345678.9")))
     }
+
+    @Test
+    fun solo_se_avisa_la_meta_una_vez_al_dia() {
+        assertEquals(true, debeAvisarMeta(true, null, "2027-01-01"))
+        assertEquals(false, debeAvisarMeta(true, "2027-01-01", "2027-01-01"))
+        assertEquals(true, debeAvisarMeta(true, "2026-12-31", "2027-01-01"))
+        assertEquals(false, debeAvisarMeta(false, null, "2027-01-01"))
+    }
 }

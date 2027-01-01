@@ -32,6 +32,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -158,6 +159,7 @@ fun PedidosDialog(
     var editing by remember { mutableStateOf<Pedido?>(null) }
     var suggestFor by remember { mutableStateOf<Pedido?>(null) }
     var borrando by remember { mutableStateOf<Pedido?>(null) }
+    var ultimoBorrado by remember { mutableStateOf<Pedido?>(null) }
     var query by remember { mutableStateOf(queryInicial ?: "") }
     // Búsqueda que llega desde la búsqueda global
     LaunchedEffect(queryInicial) {
@@ -275,7 +277,7 @@ fun PedidosDialog(
                     if (p.product.isNotBlank()) Text(p.product, fontSize = 13.sp)
                     if (montos.isNotBlank()) Text(montos, fontSize = 13.sp)
                     Text(
-                        "Este pedido todavía no se ha cobrado. Si lo borras, se pierde la información y no se puede recuperar.",
+                        "Este pedido todavía no se ha cobrado. Si lo borras, se pierde la información. Si fue un error, podrás deshacerlo durante unos segundos.",
                         fontSize = 13.sp
                     )
                 }
@@ -287,9 +289,31 @@ fun PedidosDialog(
                         VentasWidget.actualizar(context)
                     }
                     borrando = null
+                    ultimoBorrado = p
                 }) { Text("Borrar pedido", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton({ borrando = null }) { Text("Cancelar") } }
+        )
+    }
+
+    // Aviso de "Deshacer" durante 5 segundos después de borrar un pedido
+    ultimoBorrado?.let { borrado ->
+        LaunchedEffect(borrado.id) {
+            delay(5000)
+            ultimoBorrado = null
+        }
+        AlertDialog(
+            onDismissRequest = { ultimoBorrado = null },
+            text = { Text("Pedido borrado") },
+            confirmButton = {
+                TextButton({
+                    scope.launch {
+                        db.pedidos().save(borrado)
+                        VentasWidget.actualizar(context)
+                    }
+                    ultimoBorrado = null
+                }) { Text("Deshacer") }
+            }
         )
     }
 

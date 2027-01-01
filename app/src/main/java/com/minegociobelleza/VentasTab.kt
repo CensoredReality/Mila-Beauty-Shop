@@ -756,6 +756,85 @@ internal fun cierreTexto(sales: List<LocalSale>): String {
 private fun montoCierre(v: BigDecimal): String =
     conMiles(v.setScale(2, RoundingMode.HALF_UP).toPlainString())
 
+/** Clave donde se guarda el historial de cierres de caja */
+internal const val CLAVE_CIERRES_HISTORIAL = "cierres_historial"
+private const val MAX_CIERRES_HISTORIAL = 30
+
+/** Un cierre de caja guardado: un registro por día */
+internal data class CierreGuardado(
+    val day: String,
+    val ts: Long,
+    val totalUsd: String,
+    val ventas: Int,
+    val efectivo: Map<String, String> = emptyMap(),
+    val porVia: Map<String, Map<String, String>> = emptyMap()
+)
+
+internal fun cierresAJson(lista: List<CierreGuardado>): String {
+    val arr = org.json.JSONArray()
+    lista.forEach { c ->
+        val o = org.json.JSONObject()
+        o.put("day", c.day)
+        o.put("ts", c.ts)
+        o.put("totalUsd", c.totalUsd)
+        o.put("ventas", c.ventas)
+        val ef = org.json.JSONObject()
+        c.efectivo.forEach { (k, v) -> ef.put(k, v) }
+        o.put("efectivo", ef)
+        val pv = org.json.JSONObject()
+        c.porVia.forEach { (via, montos) ->
+            val m = org.json.JSONObject()
+            montos.forEach { (k, v) -> m.put(k, v) }
+            pv.put(via, m)
+        }
+        o.put("porVia", pv)
+        arr.put(o)
+    }
+    return arr.toString()
+}
+
+internal fun cierresDesdeJson(texto: String?): List<CierreGuardado> {
+    if (texto.isNullOrBlank()) return emptyList()
+    return runCatching {
+        val arr = org.json.JSONArray(texto)
+        (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val day = o.optString("day", "")
+            if (day.isBlank()) return@mapNotNull null
+            val efectivo = linkedMapOf<String, String>()
+            o.optJSONObject("efectivo")?.let { ef ->
+                ef.keys().forEach { k -> efectivo[k] = ef.optString(k, "0") }
+            }
+            val porVia = linkedMapOf<String, Map<String, String>>()
+            o.optJSONObject("porVia")?.let { pv ->
+                pv.keys().forEach { via ->
+                    val m = pv.optJSONObject(via) ?: return@forEach
+                    val montos = linkedMapOf<String, String>()
+                    m.keys().forEach { k -> montos[k] = m.optString(k, "0") }
+                    porVia[via] = montos
+                }
+            }
+            CierreGuardado(
+                day = day,
+                ts = o.optLong("ts", 0L),
+                totalUsd = o.optString("totalUsd", "0"),
+                ventas = o.optInt("ventas", 0),
+                efectivo = efectivo,
+                porVia = porVia
+            )
+        }
+    }.getOrDefault(emptyList())
+}
+
+/** Agrega o reemplaza el cierre del día; guarda los últimos 30, del más reciente al más viejo */
+internal fun agregarCierreHistorial(texto: String?, nuevo: CierreGuardado): String {
+    val lista = cierresDesdeJson(texto).filterNot { it.day == nuevo.day } + nuevo
+    return cierresAJson(lista.sortedByDescending { it.day }.take(MAX_CIERRES_HISTORIAL))
+}
+
+internal fun leerCierresHistorial(prefs: android.content.SharedPreferences): List<CierreGuardado> =
+    cierresDesdeJson(prefs.getString(CLAVE_CIERRES_HISTORIAL, null))
+
 /** Desglose del día: efectivo por divisa y cobros con transferencia o tarjeta por emisor */
 private class DesgloseCierre(
     val totalUsd: BigDecimal,
@@ -813,6 +892,8 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
     val desglose = remember(pagos) { desglosarCierre(pagos) }
     val texto = remember(pagos) { cierreTexto(pagos) }
     var cerrada by remember { mutableStateOf(cerradaHoy(prefs)) }
+    var historial by remember { mutableStateOf(leerCierresHistorial(prefs)) }
+    var verHistorial by remember { mutableStateOf(false) }
     val tasa = remember(prefs) { prefs.getString("rate", "") ?: "" }
     val tarjetas = remember(prefs) { tarjetasGuardadas(prefs) }
     val catalogo = remember { runCatching { loadCatalog(context) }.getOrNull() }
@@ -995,10 +1076,39 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                     if (day == todayKey) {
                         PrimaryActionButton(
                             if (cerrada) "Caja cerrada hoy" else "Cerrar caja de hoy",
-                            { registrarCorte(prefs); cerrada = true },
+                            {
+                                registrarCorte(prefs)
+                                val cierre = CierreGuardado(
+                                    day = todayKey,
+                                    ts = System.currentTimeMillis(),
+                                    totalUsd = desglose.totalUsd.toPlainString(),
+                                    ventas = desglose.ventas,
+                                    efectivo = desglose.efectivo.mapValues { it.value.toPlainString() },
+                                    porVia = desglose.porVia.mapValues { m -> m.value.mapValues { it.value.toPlainString() } }
+                                )
+                                val textoHistorial = agregarCierreHistorial(
+                                    prefs.getString(CLAVE_CIERRES_HISTORIAL, null), cierre
+                                )
+                                prefs.edit().putString(CLAVE_CIERRES_HISTORIAL, textoHistorial).apply()
+                                historial = leerCierresHistorial(prefs)
+                                cerrada = true
+                            },
                             Modifier.fillMaxWidth(),
                             enabled = !cerrada
                         )
+                        if (historial.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = { verHistorial = true },
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, c.onSurfaceVariant),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) {
+                                Text(
+                                    if (historial.size == 1) "Ver cierre guardado"
+                                    else "Ver cierres guardados (${historial.size})"
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -1024,6 +1134,77 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
         }
     }
     if (verDetalle) DetalleCierre(sales.filter { it.dateKey == day && it.isPaid }, label) { verDetalle = false }
+    if (verHistorial) HistorialCierres(historial) { verHistorial = false }
+}
+
+/** Lista de cierres guardados: fecha, total, ventas, efectivo y transferencia/tarjetas */
+@Composable
+private fun HistorialCierres(lista: List<CierreGuardado>, onClose: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Surface(shape = RoundedCornerShape(18.dp), color = c.surface) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Cierres guardados", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.onSurface)
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    lista.forEach { item ->
+                        val fecha = item.day.split("-").reversed().joinToString("/")
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    fecha,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    "${montoCierre(MoneyHelper.parse(item.totalUsd) ?: BigDecimal.ZERO)} USD",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = c.onSurface,
+                                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                                )
+                            }
+                            Text(
+                                if (item.ventas == 1) "1 venta" else "${item.ventas} ventas",
+                                fontSize = 12.sp,
+                                color = c.onSurfaceVariant
+                            )
+                            if (item.efectivo.isNotEmpty()) {
+                                Text(
+                                    "Efectivo: " + item.efectivo.entries.joinToString(" · ") {
+                                        "${montoCierre(MoneyHelper.parse(it.value) ?: BigDecimal.ZERO)} ${it.key}"
+                                    },
+                                    fontSize = 12.sp,
+                                    color = c.onSurface
+                                )
+                            }
+                            if (item.porVia.isNotEmpty()) {
+                                Text(
+                                    "Transferencia y tarjetas: " + item.porVia.entries.joinToString(" · ") { (via, montos) ->
+                                        val nombre = if (via == "Transferencia") via else "Tarjeta $via"
+                                        nombre + " " + montos.entries.joinToString("/") {
+                                            "${montoCierre(MoneyHelper.parse(it.value) ?: BigDecimal.ZERO)} ${it.key}"
+                                        }
+                                    },
+                                    fontSize = 12.sp,
+                                    color = c.onSurface
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = c.outlineVariant)
+                    }
+                }
+                PrimaryActionButton("Cerrar", onClose, Modifier.fillMaxWidth())
+            }
+        }
+    }
 }
 
 /** Tarjeta opaca del cierre con su título y un separador fino */

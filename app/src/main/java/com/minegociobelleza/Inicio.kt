@@ -1,6 +1,7 @@
 package com.minegociobelleza
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -179,6 +181,14 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int, onCierre: () -> Unit
     val ventas = remember(hoy) { hoy.count { it.isPaid } }
     val micro = if (ventas == 0) "Sin ventas todavía"
     else "${ventas} ${if (ventas == 1) "venta" else "ventas"} · ${conMiles(cobradoHoy)}"
+    val hoyKey = remember(hora) { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    // Aviso breve una sola vez al día cuando se cumple la meta
+    LaunchedEffect(meta?.cumplida, meta?.meta, total, hoyKey) {
+        if (debeAvisarMeta(meta?.cumplida == true, prefs.getString(CLAVE_META_AVISO, null), hoyKey)) {
+            prefs.edit().putString(CLAVE_META_AVISO, hoyKey).apply()
+            Toast.makeText(context, "¡Meta del día cumplida!", Toast.LENGTH_LONG).show()
+        }
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -323,7 +333,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int, onCierre: () -> Unit
                     enabled = valida,
                     onClick = {
                         val texto = entrada.trim().replace(",", ".")
-                        prefs.edit().putString(CLAVE_META_DIA, texto).apply()
+                        prefs.edit().putString(CLAVE_META_DIA, texto).remove(CLAVE_META_AVISO).apply()
                         metaTexto = texto
                         editandoMeta = false
                     }
@@ -332,7 +342,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int, onCierre: () -> Unit
             dismissButton = {
                 Row {
                     if (metaTexto.isNotBlank()) TextButton({
-                        prefs.edit().remove(CLAVE_META_DIA).apply()
+                        prefs.edit().remove(CLAVE_META_DIA).remove(CLAVE_META_AVISO).apply()
                         metaTexto = ""
                         editandoMeta = false
                     }) { Text("Quitar") }

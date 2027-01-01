@@ -307,4 +307,31 @@ class InteligenciaTest {
         assertTrue(lineaDeJornada(15).startsWith("Media jornada"))
         assertTrue(lineaDeJornada(22).startsWith("Cierre del día"))
     }
+
+    @Test
+    fun el_historial_de_cierres_guarda_reemplaza_y_ordena_por_dia() {
+        val a = CierreGuardado(
+            day = "2027-01-01", ts = 100L, totalUsd = "50.00", ventas = 2,
+            efectivo = mapOf("USD" to "20.00"),
+            porVia = mapOf("Transferencia" to mapOf("USD" to "30.00"))
+        )
+        val texto = agregarCierreHistorial(null, a)
+        assertEquals(listOf(a), cierresDesdeJson(texto))
+
+        val corregido = a.copy(totalUsd = "60.00")
+        val lista = cierresDesdeJson(agregarCierreHistorial(texto, corregido))
+        assertEquals(1, lista.size)
+        assertEquals("60.00", lista[0].totalUsd)
+
+        val anterior = CierreGuardado(day = "2026-12-31", ts = 50L, totalUsd = "10.00", ventas = 1)
+        val orden = cierresDesdeJson(agregarCierreHistorial(agregarCierreHistorial(null, a), anterior))
+        assertEquals(listOf("2027-01-01", "2026-12-31"), orden.map { it.day })
+    }
+
+    @Test
+    fun el_historial_de_cierres_vacio_o_danado_no_falla() {
+        assertTrue(cierresDesdeJson(null).isEmpty())
+        assertTrue(cierresDesdeJson("").isEmpty())
+        assertTrue(cierresDesdeJson("no es json").isEmpty())
+    }
 }

@@ -428,6 +428,13 @@ fun metaDelDia(metaTexto: String?, cobrado: BigDecimal): MetaDia? {
     return MetaDia(meta, cobrado)
 }
 
+/** Clave donde se guarda el día en que ya se avisó que la meta se cumplió */
+const val CLAVE_META_AVISO = "meta_avisada_dia"
+
+/** Solo se avisa una vez al día, y solo si la meta está cumplida */
+fun debeAvisarMeta(cumplida: Boolean, diaAvisado: String?, hoy: String): Boolean =
+    cumplida && diaAvisado != hoy
+
 // ---------- 7. Sugerencia de cobro: lo último usado ----------
 
 /** Cuántas ventas pagadas hacen falta para sugerir algo */
