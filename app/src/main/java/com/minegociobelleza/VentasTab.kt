@@ -262,7 +262,7 @@ fun VentasTab(
             )
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
             ) {
                 FiltroVentas.entries.forEachIndexed { i, f ->
                     FilterChip(
@@ -285,7 +285,7 @@ fun VentasTab(
         if (sales.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
             ) {
                 OutlinedButton(onClick = { exportarVentasXlsx(context, if (lista.isEmpty()) sales else lista) }, shape = RoundedCornerShape(16.dp)) { Text("Excel", fontSize = 13.sp) }
                 OutlinedButton(onClick = { exportarVentasCsv(context, if (lista.isEmpty()) sales else lista) }, shape = RoundedCornerShape(16.dp)) { Text("CSV", fontSize = 13.sp) }
