@@ -44,9 +44,15 @@ class CapturaWidgetTest {
     )
 
     private fun guardar(nombre: String, bmp: Bitmap) {
+        // El widget dibuja texto claro sobre fondo transparente: se compone sobre el verde
+        // de la tarjeta para que la captura muestre el contraste real.
+        val fondo = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
+        val lienzo = android.graphics.Canvas(fondo)
+        lienzo.drawColor(android.graphics.Color.rgb(11, 47, 40))
+        lienzo.drawBitmap(bmp, 0f, 0f, null)
         val destino = File("build/capturas/$nombre").apply { parentFile?.mkdirs() }
-        FileOutputStream(destino).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        println("captura: ${destino.absolutePath} (${bmp.width}x${bmp.height})")
+        FileOutputStream(destino).use { fondo.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("captura: ${destino.absolutePath} (${fondo.width}x${fondo.height})")
         assertTrue(destino.length() > 0)
     }
 
