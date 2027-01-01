@@ -14,7 +14,7 @@ import org.json.JSONArray
 object AlarmHelper {
     private const val CHANNEL_ID = "vendi_recordatorios"
 
-    /** Acción del botón «Marcar cobrado» de la notificación de un recordatorio de cobro */
+    /** Acción del botón «Cobrar venta» de la notificación de un recordatorio de cobro */
     const val ACCION_COBRO_HECHO = "com.minegociobelleza.COBRO_HECHO"
 
     /** Código de la notificación (y del PendingIntent principal) para un recordatorio */
@@ -165,7 +165,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 actionIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            builder.addAction(0, "Marcar cobrado", actionPi)
+            builder.addAction(0, "Cobrar venta", actionPi)
         }
         if (client.isNotBlank()) {
             builder.setSubText("Toca para abrir la cuenta de $client")
@@ -178,7 +178,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 }
 
 /**
- * Botón «Marcar cobrado» del aviso: marca el recordatorio como hecho y, si tiene
+ * Botón «Cobrar venta» del aviso: marca el recordatorio como hecho y, si tiene
  * una venta fiada asociada, la marca como pagada. Trabaja fuera del hilo principal.
  */
 class ReminderActionReceiver : BroadcastReceiver() {

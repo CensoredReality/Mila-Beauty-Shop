@@ -94,7 +94,7 @@ private val SECCIONES = listOf(
                 "**Abrir el día:** mira en Inicio la **Tasa actual** y toca el **lápiz** si cambió. Revisa la **Caja** en la cabecera del menú lateral.",
                 "**Anotar una venta:** Inicio → **Nueva venta** → elige moneda (USD, CUP, Mixto u Otra) → escribe o elige los productos → revisa el medio de pago → **Guardar**.",
                 "**Anotar un fiado:** en Nueva venta activa **Fiado · queda debiendo**, escribe el cliente y, si dejó dinero, el **Pago parcial** → elige el **Recordatorio de cobro** (**Mañana 9:00**, **En 3 días**, **Otra fecha…** o **Sin recordatorio**) → **Guardar**. La venta queda **Por cobrar** y el aviso aparece en **Alarmas**.",
-                "**Cobrar una deuda:** Ventas → filtro **Por cobrar** → **Marcar pagado**. O Menú → **Clientes y fiado** → **Cobrar todo**.",
+                "**Cobrar una deuda:** Ventas → filtro **Por cobrar** → **Cobrar venta**. O Menú → **Clientes y fiado** → **Cobrar todo**.",
                 "**Pedido apartado:** Ventas → **Pedidos pendientes** → **Nuevo pedido**. Puedes elegir un **Recordatorio de cobro** para avisarte. Cuando el cliente pague, pulsa **Cobrar**.",
                 "**Cierre del día:** Menú → **Cierre de caja** → revisa **Efectivo** y **Transferencia y tarjetas** → **Cerrar caja de hoy**.",
                 "**Copia de seguridad:** toca la **nube** en la barra superior → guarda una copia. Sin copia, los datos se pierden si cambias o pierdes el teléfono."
@@ -179,7 +179,7 @@ private val SECCIONES = listOf(
             lista(
                 "Cliente, hora, folio, insignia **Cobrada** o **Por cobrar** y distintivo **MAYORISTA** si corresponde.",
                 "Monto pagado en USD, CUP y/o la otra moneda, producto y medio de pago.",
-                "**Marcar pagado** (solo si está por cobrar): cambia la venta a cobrada.",
+                "**Cobrar venta** (solo si está por cobrar): cambia la venta a cobrada.",
                 "**Lápiz** (Editar): abre **Editar venta**.",
                 "**Basura** (Borrar): pide confirmación y luego ofrece **Deshacer** unos segundos."
             ),
@@ -285,7 +285,7 @@ private val SECCIONES = listOf(
             lista(
                 "Marca la casilla para darlo por hecho (cancela la alarma).",
                 "La **papelera** borra el recordatorio tras confirmar.",
-                "**Recordatorio de cobro:** al sonar, el aviso muestra **Cobrar a …**. Tócalo para abrir **Clientes** en la cuenta de ese cliente. Si viene de una venta fiada, el botón **Marcar cobrado** salda esa venta y el recordatorio.",
+                "**Recordatorio de cobro:** al sonar, el aviso muestra **Cobrar a …**. Tócalo para abrir **Clientes** en la cuenta de ese cliente. Si viene de una venta fiada, el botón **Cobrar venta** salda esa venta y el recordatorio.",
                 "Enlace **¿No suenan las alarmas?**: abre una ayuda con **Abrir ajustes** para revisar notificaciones, inicio automático y batería."
             ),
             Bloque.Nota("En Modo demostración no se programan alarmas reales.")

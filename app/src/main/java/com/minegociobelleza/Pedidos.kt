@@ -603,6 +603,7 @@ private fun PedidoForm(
         }, ahora.get(Calendar.YEAR), ahora.get(Calendar.MONTH), ahora.get(Calendar.DAY_OF_MONTH)).show()
     }
     val hayMonto = (MoneyHelper.parse(usd)?.signum() ?: 0) > 0 || (MoneyHelper.parse(cup)?.signum() ?: 0) > 0
+    var intentoGuardar by remember { mutableStateOf(false) }
 
     if (catalogOpen) SelectorCatalogo(rate, wholesale, { catalogOpen = false }) { names, usdAmt, cupAmt, _, lj ->
         product = names
@@ -644,6 +645,10 @@ private fun PedidoForm(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 Text("Pon al menos un monto. El pedido no cuenta como venta hasta que se cobre.", fontSize = 12.sp)
+                if (intentoGuardar && !hayMonto) Text(
+                    "Escribe al menos un monto para guardar.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                )
                 OutlinedTextField(
                     note, { note = it },
                     label = { Text("Nota (opcional)") },
@@ -674,6 +679,7 @@ private fun PedidoForm(
         confirmButton = {
             TextButton(
                 onClick = {
+                    if (!hayMonto) { intentoGuardar = true; return@TextButton }
                     val pedidoNuevo = Pedido(
                         id = existing?.id ?: System.currentTimeMillis(),
                         client = client.trim(),
@@ -698,8 +704,7 @@ private fun PedidoForm(
                         android.widget.Toast.makeText(context, "Aviso de cobro guardado en Alarmas", android.widget.Toast.LENGTH_SHORT).show()
                     }
                     onSave(pedidoNuevo)
-                },
-                enabled = hayMonto
+                }
             ) { Text("Guardar") }
         },
         dismissButton = { TextButton(onDismiss) { Text("Cancelar") } }

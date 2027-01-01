@@ -267,6 +267,7 @@ fun CatalogoDialog(queryInicial: String? = null, onClose: () -> Unit) {
 
     editing?.let { start ->
         var p by remember(start.id) { mutableStateOf(start) }
+        var intentoGuardar by remember(start.id) { mutableStateOf(false) }
         val exists = products.any { it.id == start.id }
         val categories = products.map { it.category }.filter { it.isNotBlank() }.distinct()
         AlertDialog(
@@ -301,18 +302,22 @@ fun CatalogoDialog(queryInicial: String? = null, onClose: () -> Unit) {
                     OutlinedTextField(p.priceCup, { p = p.copy(priceCup = it) }, label = { Text("Precio en CUP") },
                         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                     Text("Pon al menos un precio. Si solo pones uno, la otra moneda se calcula con la tasa.", fontSize = 12.sp)
+                    if (intentoGuardar && !(p.name.isNotBlank() && p.hasPrice())) Text(
+                        "Escribe el nombre y al menos un precio para guardar.",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                    )
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        if (!(p.name.isNotBlank() && p.hasPrice())) { intentoGuardar = true; return@TextButton }
                         val clean = p.copy(category = p.category.trim(), name = p.name.trim(),
                             priceUsd = p.priceUsd.trim(), priceCup = p.priceCup.trim(),
                             subcategory = p.subcategory.trim())
                         scope.launch { db.products().save(clean) }
                         editing = null
-                    },
-                    enabled = p.name.isNotBlank() && p.hasPrice()
+                    }
                 ) { Text("Guardar") }
             },
             dismissButton = { TextButton({ editing = null }) { Text("Cancelar") } }

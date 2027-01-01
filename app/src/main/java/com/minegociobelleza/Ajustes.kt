@@ -223,7 +223,7 @@ fun AjustesDialog(onClose: () -> Unit) {
             Column(Modifier.fillMaxSize()) {
                 // Cabecera: vuelta atrás en los grupos, X siempre para cerrar
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp + margenLectura(), end = 8.dp + margenLectura(), top = 12.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (seccion != 0) IconButton(onClick = { seccion = 0 }) {
@@ -250,7 +250,7 @@ fun AjustesDialog(onClose: () -> Unit) {
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+                        .padding(start = 20.dp + margenLectura(), end = 20.dp + margenLectura(), top = 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     when (seccion) {

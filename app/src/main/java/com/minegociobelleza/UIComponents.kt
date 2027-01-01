@@ -203,7 +203,7 @@ fun VendiSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 16.dp),
+                    .padding(start = 20.dp + margenLectura(), end = 20.dp + margenLectura(), top = 14.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 content = content
             )
@@ -213,12 +213,21 @@ fun VendiSheet(
                     Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp)
+                        .padding(start = 20.dp + margenLectura(), end = 20.dp + margenLectura(), top = 12.dp, bottom = 16.dp)
                 ) { primaryAction() }
             }
         }
     }
 }
+
+/**
+ * Margen extra a cada lado en pantallas anchas (tableta u horizontal) para que el
+ * contenido de las pantallas principales no pase de 640 dp de ancho de lectura.
+ * En teléfonos devuelve 0 dp.
+ */
+@Composable
+internal fun margenLectura(): androidx.compose.ui.unit.Dp =
+    (((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 640) / 2).coerceAtLeast(0)).dp
 
 /**
  * Vista a pantalla completa para registros y auditorías largas
@@ -242,7 +251,7 @@ fun VendiFullScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                        .padding(start = 20.dp + margenLectura(), end = 8.dp + margenLectura(), top = 12.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -269,7 +278,7 @@ fun VendiFullScreen(
                         .fillMaxWidth()
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
+                        .padding(start = 20.dp + margenLectura(), end = 20.dp + margenLectura(), top = 14.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     content()

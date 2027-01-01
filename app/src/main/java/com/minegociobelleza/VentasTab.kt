@@ -238,7 +238,7 @@ fun VentasTab(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        modifier = Modifier.fillMaxSize().padding(start = 16.dp + margenLectura(), end = 16.dp + margenLectura(), top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         PrimaryActionButton("+ Nueva venta", onNew, Modifier.fillMaxWidth())
@@ -255,9 +255,9 @@ fun VentasTab(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Buscar venta", fontSize = 14.sp) },
+                label = { Text("Buscar venta", fontSize = 14.sp) },
                 leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = "Buscar venta", modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp))
                 },
                 trailingIcon = if (query.isEmpty()) null else {
                     {
@@ -556,14 +556,14 @@ internal fun TarjetaVentaTicket(
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val estrecho = maxWidth < 420.dp
-                val bloqueIzq: @Composable (Modifier) -> Unit = { m ->
+                val bloqueIzq: @Composable (Modifier, Int) -> Unit = { m, lineasNombre ->
                     Column(modifier = m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             sale.client.ifBlank { "Cliente" },
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = c.onSurface,
-                            maxLines = 1,
+                            maxLines = lineasNombre,
                             overflow = TextOverflow.Ellipsis
                         )
                         Row(
@@ -633,7 +633,7 @@ internal fun TarjetaVentaTicket(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            bloqueIzq(Modifier.weight(1f))
+                            bloqueIzq(Modifier.weight(1f), 2)
                             badge()
                         }
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
@@ -646,7 +646,7 @@ internal fun TarjetaVentaTicket(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        bloqueIzq(Modifier.weight(1f))
+                        bloqueIzq(Modifier.weight(1f), 1)
                         badge()
                         monto()
                     }
@@ -700,7 +700,7 @@ internal fun TarjetaVentaTicket(
                             interactionSource = ipPaidSrc,
                             modifier = ipPaidMod
                         ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = "Marcar pagado", tint = emerald)
+                            Icon(Icons.Default.CheckCircle, contentDescription = "Cobrar venta", tint = emerald)
                         }
                     }
                     val (ipEditSrc, ipEditMod) = pressFeedback(sale.id + 1)

@@ -45,30 +45,30 @@ class CuentasTest {
 
     @Test fun cobro_solo_en_usd() {
         val t = cobrado(listOf(venta(usdPagado = "10")))
-        assertEquals("10 USD + 0 CUP", t)
+        assertEquals("10.00 USD + 0.00 CUP", t)
     }
 
     @Test fun ventas_anteriores_cuentan_como_usd() {
         val t = cobrado(listOf(venta(usd = "7.5")))
-        assertEquals("7.5 USD + 0 CUP", t)
+        assertEquals("7.50 USD + 0.00 CUP", t)
     }
 
     @Test fun venta_pendiente_no_se_cuenta_como_cobro() {
         val pendiente = venta(usd = "7.5").copy(isPaid = false)
-        assertEquals("0 USD + 0 CUP", cobrado(listOf(pendiente)))
-        assertEquals("Pendiente · 7.5 USD", detalleCobro(pendiente))
-        assertEquals("≈ 0 USD en total", equivalente(listOf(pendiente)))
+        assertEquals("0.00 USD + 0.00 CUP", cobrado(listOf(pendiente)))
+        assertEquals("Pendiente · 7.50 USD", detalleCobro(pendiente))
+        assertEquals("≈ 0.00 USD en total", equivalente(listOf(pendiente)))
     }
 
     @Test fun vuelto_en_cup_se_resta_del_total_cup() {
         // Pagó 20 USD y 4000 CUP; le devolvieron 4000 CUP
         val t = cobrado(listOf(venta(usdPagado = "20", cupPagado = "4000", vuelto = "4000")))
-        assertEquals("20 USD + 0 CUP", t)
+        assertEquals("20.00 USD + 0.00 CUP", t)
     }
 
     @Test fun vuelto_mayor_que_lo_cobrado_muestra_negativo() {
         val t = cobrado(listOf(venta(usdPagado = "20", vuelto = "4000")))
-        assertTrue(t, t.contains("− 4000 CUP"))
+        assertTrue(t, t.contains("− 4,000.00 CUP"))
     }
 
     // ---- Cierre de caja ----

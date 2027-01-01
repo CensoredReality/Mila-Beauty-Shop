@@ -46,6 +46,9 @@ import java.util.Locale
 private fun num(s: String) = MoneyHelper.parse(s) ?: BigDecimal.ZERO
 private fun plain(v: BigDecimal) = v.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 
+/** Monto que ve el usuario: siempre dos decimales y separador de miles */
+internal fun montoVisible(v: BigDecimal): String = conMiles(v.setScale(2, RoundingMode.HALF_UP).toPlainString())
+
 // Las ventas anteriores a este cambio no tienen paidUsd/paidCup: cuentan como USD
 private fun usdOf(s: LocalSale) = if (s.paidUsd.isEmpty() && s.paidCup.isEmpty() && s.otherAmt.isEmpty()) num(s.amountUsd) else num(s.paidUsd)
 
@@ -55,10 +58,10 @@ fun cobrado(list: List<LocalSale>): String {
     val usd = paid.fold(BigDecimal.ZERO) { a, s -> a.add(usdOf(s)) }
     val cup = paid.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.paidCup)).subtract(num(s.vueltoCup)) }
     val others = paid.filter { it.otherAmt.isNotEmpty() }.groupBy { it.otherCur }.map { (cur, l) ->
-        " + ${plain(l.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.otherAmt)) })} $cur"
+        " + ${montoVisible(l.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.otherAmt)) })} $cur"
     }.joinToString("")
     val sign = if (cup.signum() < 0) "−" else "+"
-    return "${plain(usd)} USD $sign ${plain(cup.abs())} CUP$others"
+    return "${montoVisible(usd)} USD $sign ${montoVisible(cup.abs())} CUP$others"
 }
 
 fun detalleCobro(sale: LocalSale): String =
@@ -68,10 +71,10 @@ fun detalleCobro(sale: LocalSale): String =
         val otro = num(sale.otherAmt)
         val cur = sale.otherCur.trim()
         val partes = mutableListOf<String>()
-        if (usd.signum() > 0) partes += "${plain(usd)} USD"
-        if (cup.signum() > 0) partes += "${plain(cup)} CUP"
-        if (otro.signum() > 0 && cur.isNotEmpty()) partes += "${plain(otro)} $cur"
-        if (partes.isEmpty()) "Pendiente · ${plain(num(sale.amountUsd))} USD"
+        if (usd.signum() > 0) partes += "${montoVisible(usd)} USD"
+        if (cup.signum() > 0) partes += "${montoVisible(cup)} CUP"
+        if (otro.signum() > 0 && cur.isNotEmpty()) partes += "${montoVisible(otro)} $cur"
+        if (partes.isEmpty()) "Pendiente · ${montoVisible(num(sale.amountUsd))} USD"
         else "Pendiente · ${partes.joinToString(" + ")}"
     }
 
@@ -79,7 +82,7 @@ fun detalleCobro(sale: LocalSale): String =
 fun totalUsd(list: List<LocalSale>): BigDecimal =
     list.filter { it.isPaid }.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.amountUsd)) }
 
-fun equivalente(list: List<LocalSale>): String = "≈ ${plain(totalUsd(list))} USD en total"
+fun equivalente(list: List<LocalSale>): String = "≈ ${montoVisible(totalUsd(list))} USD en total"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -224,6 +227,7 @@ fun NuevaVenta(
     val usd = if (mode == "USD" || mode == "Mixto" || (otra && plus == "USD")) num(usdText) else BigDecimal.ZERO
     val cup = if (mode == "CUP" || mode == "Mixto" || (otra && plus == "CUP")) num(cupText) else BigDecimal.ZERO
     val other = if (otra) num(curText) else BigDecimal.ZERO
+    var intentoGuardar by remember { mutableStateOf(false) }
     val valid = when (mode) {
         "USD" -> usd.signum() > 0
         "CUP" -> cup.signum() > 0
@@ -571,9 +575,8 @@ fun NuevaVenta(
                 ) { Text("Cancelar") }
                 PrimaryActionButton(
                     text = "Guardar",
-                    enabled = valid,
                     modifier = Modifier.weight(1.5f),
-                    onClick = { intentarGuardar() }
+                    onClick = { intentoGuardar = true; if (valid) intentarGuardar() }
                 )
             }
         }
@@ -729,14 +732,21 @@ fun NuevaVenta(
                     }
                     if (hayMontos) {
                         Text(
-                            "Tasa 1 USD = ${rate.stripTrailingZeros().toPlainString()} CUP · Redondeo: ${if (roundingStep <= 1) "Exacto" else "$roundingStep CUP"} · Total ≈ ${totalUsdPreview.setScale(2, RoundingMode.HALF_UP).toPlainString()} USD",
+                            "Tasa 1 USD = ${rate.stripTrailingZeros().toPlainString()} CUP · Redondeo: ${if (roundingStep <= 1) "Exacto" else "$roundingStep CUP"} · Total\u00A0≈\u00A0${totalUsdPreview.setScale(2, RoundingMode.HALF_UP).toPlainString()} USD",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                         )
                     }
-                    if (otra && !valid) Text("Completa todos los datos para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                    if (mode == "Mixto" && !valid) Text("Escribe las dos cantidades para guardar.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    if (intentoGuardar && !valid) Text(
+                        when (mode) {
+                            "Mixto" -> "Escribe las dos cantidades para guardar."
+                            "Otra" -> "Completa moneda, cantidad y tasa para guardar."
+                            "USD" -> "Escribe la cantidad en USD para guardar."
+                            else -> "Escribe la cantidad en CUP para guardar."
+                        },
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                    )
                 }
                 SeccionVenta("Productos") {
                     OutlinedButton(

@@ -308,11 +308,11 @@ fun ClientesDialog(
                                     )
                                 }
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    TextButton(onClick = { limiteDe = f }) { Text("Límite") }
-                                    if (f.pendientes > 0) TextButton(onClick = { cobrandoTodo = f }) {
+                                    TextButton(onClick = { limiteDe = f }, modifier = Modifier.heightIn(min = 44.dp)) { Text("Límite") }
+                                    if (f.pendientes > 0) TextButton(onClick = { cobrandoTodo = f }, modifier = Modifier.heightIn(min = 44.dp)) {
                                         Text("Cobrar todo")
                                     }
-                                    if (f.pendientes > 0) TextButton(onClick = {
+                                    if (f.pendientes > 0) TextButton(modifier = Modifier.heightIn(min = 44.dp), onClick = {
                                         val texto = textoEstadoCuenta(
                                             f.nombre, sales,
                                             negocio = prefs.getString("biz_name", "") ?: "",
