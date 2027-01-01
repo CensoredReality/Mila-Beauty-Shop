@@ -116,6 +116,8 @@ fun NuevaVenta(
     var duplicadoIgnorado by remember { mutableStateOf("") }
     // La sugerencia se oculta en esta hoja cuando se usa o se dice «Ahora no»
     var sugerenciaOculta by remember { mutableStateOf(false) }
+    // El producto habitual se calla por sesión al decir «Ahora no»; al cambiar de cliente vuelve a mirar
+    var habitoOculto by remember(client) { mutableStateOf(false) }
     val products by AppDatabase.get(ctx0).products().observeAll().collectAsState(initial = emptyList())
     val sales by AppDatabase.get(ctx0).sales().observeAll().collectAsState(initial = emptyList())
     val clientesAgenda by AppDatabase.get(ctx0).clientes().observeAll().collectAsState(initial = emptyList())
@@ -307,10 +309,20 @@ fun NuevaVenta(
         if (existing != null) null else avisoFiado(client, sales, limiteCliente)
     }
 
-    // Sugerencia de lo último usado: se calla 14 días después de «Ahora no»
-    val sugerencia = remember(sales, sugerenciaOculta, existing?.id) {
-        if (existing != null || sugerenciaOculta || sugerenciaSilenciada(prefs)) null
+    // Sugerencias inteligentes: se apagan en Ajustes y se callan 14 días tras «Ahora no»
+    val sugerenciasActivas = remember { habitosActivos(prefs) }
+    val sugerencia = remember(sales, sugerenciaOculta, existing?.id, sugerenciasActivas) {
+        if (!sugerenciasActivas || existing != null || sugerenciaOculta || sugerenciaSilenciada(prefs)) null
         else sugerenciaDeCobro(sales)
+    }
+    // Producto habitual del cliente: solo con el cliente escrito y el producto vacío
+    val sugerenciaProducto = remember(
+        client, product, lineasJson, sales, habitoOculto, existing?.id, sugerenciasActivas, wholesale
+    ) {
+        if (!sugerenciasActivas || existing != null || habitoOculto || wholesale) null
+        else if (product.isNotBlank() || lineasJson.isNotBlank()) null
+        else if (habitoSilenciado(prefs, TIPO_HABITO_PRODUCTO)) null
+        else productoHabitualDeCliente(client, sales)
     }
 
     val doSave: () -> Unit = {
@@ -557,6 +569,17 @@ fun NuevaVenta(
                     )
                 }
                 SeccionVenta("Productos") {
+                    val sugProducto = sugerenciaProducto
+                    if (sugProducto != null) {
+                        AvisoSugerencia(
+                            detalle = "Suele llevar ${sugProducto.producto} · ${sugProducto.detalle}",
+                            onUsar = { product = sugProducto.producto },
+                            onAhoraNo = {
+                                silenciarHabito(prefs, TIPO_HABITO_PRODUCTO)
+                                habitoOculto = true
+                            }
+                        )
+                    }
                     OutlinedButton(
                         onClick = { catalogOpen = true },
                         enabled = cestaLista,

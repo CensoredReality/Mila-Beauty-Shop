@@ -446,7 +446,7 @@ private const val VENTAS_MIRADAS = 20
 /** Días que el aviso queda callado después de «Ahora no» */
 private const val DIAS_SILENCIO_SUGERENCIA = 14L
 
-private const val CLAVE_SUGERENCIA = "sugerencia_cobro_hasta"
+internal const val CLAVE_SUGERENCIA = "sugerencia_cobro_hasta"
 
 /** Moneda y tarjeta que más se repiten en las últimas ventas */
 data class SugerenciaCobro(val mode: String, val viaUsd: String, val viaCup: String) {

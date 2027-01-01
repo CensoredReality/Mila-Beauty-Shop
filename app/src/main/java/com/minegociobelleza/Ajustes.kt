@@ -113,6 +113,7 @@ fun AjustesDialog(onClose: () -> Unit) {
     var horaCierre by remember { mutableIntStateOf(CierreAviso.hora(prefs)) }
     var minutoCierre by remember { mutableIntStateOf(CierreAviso.minuto(prefs)) }
     var umbral by remember { mutableIntStateOf(umbralTasaPct(prefs)) }
+    var sugerenciasActivas by remember { mutableStateOf(habitosActivos(prefs)) }
 
     // 0 = lista de grupos, 1 = sonidos, 2 = seguridad, 3 = registrar venta sin abrir la app, 4 = avisos
     var seccion by remember { mutableIntStateOf(0) }
@@ -396,6 +397,32 @@ fun AjustesDialog(onClose: () -> Unit) {
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Hora del aviso: $horaTexto") }
                             }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Text(
+                                "Sugerencias inteligentes",
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            FilaSwitch(
+                                "Sugerencias inteligentes",
+                                "Aprende de tus ventas y propone atajos, como el producto habitual de un cliente. Siempre confirmas tú.",
+                                sugerenciasActivas
+                            ) { on ->
+                                sugerenciasActivas = on
+                                fijarHabitos(prefs, on)
+                            }
+                            Text(
+                                "Todo se calcula en el teléfono con tus ventas guardadas. No usa internet ni cambia nada sin tu toque.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    restablecerSugerencias(prefs)
+                                    Toast.makeText(context, "Sugerencias restablecidas", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Restablecer sugerencias") }
                         }
 
                         3 -> {
