@@ -1,10 +1,6 @@
 package com.minegociobelleza
 
-import android.view.ViewGroup
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
@@ -809,20 +805,8 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
             decorFitsSystemWindows = false
         )
     ) {
-        // Fija la ventana al tamaño de la pantalla. Sin esto, en algunos teléfonos la
-        // ventana del diálogo queda más alta que el marco y los botones del pie se
-        // pierden abajo.
-        val vista = LocalView.current
-        SideEffect {
-            var p = vista.parent
-            while (p != null && p !is DialogWindowProvider) p = p.parent
-            (p as? DialogWindowProvider)?.window?.setLayout(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
         Surface(Modifier.fillMaxSize(), color = c.background) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 // Cabecera opaca y fija: título, cierre y selector de fecha
                 Surface(color = c.surface, tonalElevation = 0.dp) {
                     Column {
