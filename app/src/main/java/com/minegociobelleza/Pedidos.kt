@@ -1,5 +1,6 @@
 package com.minegociobelleza
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -223,48 +224,60 @@ fun PedidosDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 val vacio = pedidos.isEmpty()
-                if (vacio) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ) {
-                        Text(
-                            "Aún no hay pedidos pendientes. Crea uno para apartar el producto y cobrarlo después.",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(14.dp)
-                        )
-                    }
+                val estadoPedidos = when {
+                    vacio -> 0
+                    visible.isEmpty() -> 1
+                    else -> 2
                 }
-                if (!vacio && visible.isEmpty()) Text(
-                    "Ningún pedido coincide con la búsqueda.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f).privacidadBlur(),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    lazyItems(visible, key = { it.id }, contentType = { "pedido" }) { p ->
-                        Box(
-                            Modifier.animateItem(
-                                fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
-                                fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
-                                placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
-                            )
+                Crossfade(
+                    targetState = estadoPedidos,
+                    animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    label = "pedidosEstado"
+                ) { estado ->
+                    when (estado) {
+                        0 -> Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
-                            PedidoCard(
-                                pedido = p,
-                                onShare = {
-                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                        .putExtra(android.content.Intent.EXTRA_TEXT, pedidoTexto(p))
-                                    runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir pedido")) }
-                                },
-                                onEdit = { editing = p },
-                                onDelete = { borrando = p },
-                                onCobrar = { onCobrar(p) }
+                            Text(
+                                "Aún no hay pedidos pendientes. Crea uno para apartar el producto y cobrarlo después.",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(14.dp)
                             )
+                        }
+                        1 -> Text(
+                            "Ningún pedido coincide con la búsqueda.",
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxSize().privacidadBlur(),
+                            contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            lazyItems(visible, key = { it.id }, contentType = { "pedido" }) { p ->
+                                Box(
+                                    Modifier.animateItem(
+                                        fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
+                                        fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
+                                        placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
+                                    )
+                                ) {
+                                    PedidoCard(
+                                        pedido = p,
+                                        onShare = {
+                                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                                .putExtra(android.content.Intent.EXTRA_TEXT, pedidoTexto(p))
+                                            runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir pedido")) }
+                                        },
+                                        onEdit = { editing = p },
+                                        onDelete = { borrando = p },
+                                        onCobrar = { onCobrar(p) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -9,6 +9,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.withTransaction
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -333,54 +334,100 @@ fun VentasTab(
         // Solo la lista reserva el ancho del rail lateral; el bloque superior usa todo el ancho.
         Row(Modifier.fillMaxWidth().weight(1f)) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
-        if (sales.isEmpty()) {
-            VendiEmptyState(
-                titulo = "Aún no hay ventas anotadas.",
-                detalle = "Toca «+ Nueva venta» y la primera aparece aquí, con su fecha y su monto.",
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else if (lista.isEmpty()) {
-            VendiEmptyState(
-                titulo = "Ninguna venta coincide.",
-                detalle = "Prueba con otro texto o quita el filtro.",
-                accion = {
-                    TextButton({ query = ""; filtro = 0 }) { Text("Quitar filtro") }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-        } else if (viewMode == 0) {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = 0.dp),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                groupedByDay.forEach { (dateKey, daySales) ->
-                    item(key = dateKey) {
-                        val isExpanded = expandedDay == dateKey
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                val estadoLista = when {
+                    sales.isEmpty() -> 0
+                    lista.isEmpty() -> 1
+                    else -> 2
+                }
+                Crossfade(
+                    targetState = estadoLista,
+                    animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
+                    label = "ventasEstado"
+                ) { estado ->
+                    when (estado) {
+                        0 -> VendiEmptyState(
+                            titulo = "Aún no hay ventas anotadas.",
+                            detalle = "Toca «+ Nueva venta» y la primera aparece aquí, con su fecha y su monto.",
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column {
-                                CabeceraDiaVenta(
-                                    fecha = formatDayLabel(dateKey),
-                                    conteo = "${daySales.size} ${if (daySales.size == 1) "venta" else "ventas"}",
-                                    total = conMiles(cobrado(daySales)),
-                                    expandido = isExpanded,
-                                    onClick = { expandedDay = if (isExpanded) null else dateKey }
-                                )
-                                AnimatedVisibility(
-                                    visible = isExpanded,
-                                    enter = expandVertically(tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)) +
-                                        fadeIn(tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)),
-                                    exit = shrinkVertically(tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing)) +
-                                        fadeOut(tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing))
+                        )
+                        1 -> VendiEmptyState(
+                            titulo = "Ninguna venta coincide.",
+                            detalle = "Prueba con otro texto o quita el filtro.",
+                            accion = {
+                                TextButton({ query = ""; filtro = 0 }) { Text("Quitar filtro") }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        else -> {
+                            if (viewMode == 0) {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = 0.dp),
+                                    contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        HorizontalDivider(modifier = Modifier.padding(bottom = 6.dp))
-                                        daySales.forEach { sale ->
+                                    groupedByDay.forEach { (dateKey, daySales) ->
+                                        item(key = dateKey) {
+                                            val isExpanded = expandedDay == dateKey
+                                            Card(
+                                                shape = RoundedCornerShape(16.dp),
+                                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column {
+                                                    CabeceraDiaVenta(
+                                                        fecha = formatDayLabel(dateKey),
+                                                        conteo = "${daySales.size} ${if (daySales.size == 1) "venta" else "ventas"}",
+                                                        total = conMiles(cobrado(daySales)),
+                                                        expandido = isExpanded,
+                                                        onClick = { expandedDay = if (isExpanded) null else dateKey }
+                                                    )
+                                                    AnimatedVisibility(
+                                                        visible = isExpanded,
+                                                        enter = expandVertically(tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)) +
+                                                            fadeIn(tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)),
+                                                        exit = shrinkVertically(tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing)) +
+                                                            fadeOut(tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing))
+                                                    ) {
+                                                        Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                            HorizontalDivider(modifier = Modifier.padding(bottom = 6.dp))
+                                                            daySales.forEach { sale ->
+                                                                TarjetaVentaTicket(
+                                                                    sale = sale,
+                                                                    onMarkPaid = { onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it }) },
+                                                                    onEdit = { editing = sale },
+                                                                    onDelete = { deleting = sale }
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = 0.dp),
+                                    contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    item {
+                                        val mayoristas = lista.count { it.wholesale }
+                                        Text(
+                                            "Regulares: ${lista.size - mayoristas} · Mayoristas: $mayoristas",
+                                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(bottom = 4.dp)
+                                        )
+                                    }
+                                    items(lista, key = { it.id }) { sale ->
+                                        Box(
+                                            Modifier.animateItem(
+                                                fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
+                                                fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
+                                                placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
+                                            )
+                                        ) {
                                             TarjetaVentaTicket(
                                                 sale = sale,
                                                 onMarkPaid = { onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it }) },
@@ -394,39 +441,6 @@ fun VentasTab(
                         }
                     }
                 }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().vendiEdgeFade(bottomFadeHeight = 0.dp),
-                contentPadding = PaddingValues(top = VendiScroll.ContentPadding, bottom = bottomSpace),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    val mayoristas = lista.count { it.wholesale }
-                    Text(
-                        "Regulares: ${lista.size - mayoristas} · Mayoristas: $mayoristas",
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                }
-                items(lista, key = { it.id }) { sale ->
-                    Box(
-                        Modifier.animateItem(
-                            fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
-                            fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
-                            placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
-                        )
-                    ) {
-                        TarjetaVentaTicket(
-                            sale = sale,
-                            onMarkPaid = { onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it }) },
-                            onEdit = { editing = sale },
-                            onDelete = { deleting = sale }
-                        )
-                    }
-                }
-            }
-        }
             }
             Spacer(Modifier.width(60.dp))
         }

@@ -5,6 +5,7 @@ import org.json.JSONObject
 import org.json.JSONArray
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -585,81 +586,95 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
                 )
                 Spacer(Modifier.height(10.dp))
-                if (products.isEmpty()) Text(
-                    "El catálogo está vacío. Agrega productos desde Ventas › Catálogo.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 val groupedSel = groups(filtered(products, query))
                 val categoriasSel = orderedCategories(prefs, groupedSel.keys.toList())
-                if (products.isNotEmpty() && groupedSel.isEmpty()) Text(
-                    "Ningún producto coincide con la búsqueda.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LazyColumn(
+                val estadoCatalogo = when {
+                    products.isEmpty() -> 0
+                    groupedSel.isEmpty() -> 1
+                    else -> 2
+                }
+                Crossfade(
+                    targetState = estadoCatalogo,
+                    animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    categoriasSel.forEach { category ->
-                        val list = groupedSel[category] ?: return@forEach
-                        val abierta = query.isNotBlank() || open == category
-                        item(key = "categoria|$category", contentType = "categoria") {
-                            CategoriaRow(
-                                nombre = category,
-                                cantidad = list.size,
-                                abierta = abierta,
-                                onToggle = { open = if (open == category) null else category }
-                            )
-                        }
-                        if (abierta) {
-                            val porSubcategoria = list.groupBy { it.subcategory.trim() }
-                            lazyItems(porSubcategoria[""] ?: emptyList(),
-                                key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
-                                Box(
-                                    Modifier.animateItem(
-                                        fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
-                                        fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
-                                        placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
-                                    )
-                                ) {
-                                    ProductoSelectorRow(
-                                        producto = p,
-                                        cantidad = cart[p.id] ?: 0,
-                                        mayorista = mayorista,
-                                        especialUsd = especialUsd[p.id] ?: "",
-                                        especialCup = especialCup[p.id] ?: "",
-                                        onEspecialUsd = { especialUsd[p.id] = it },
-                                        onEspecialCup = { especialCup[p.id] = it },
-                                        onMenos = { if ((cart[p.id] ?: 0) > 0) cart[p.id] = (cart[p.id] ?: 0) - 1 },
-                                        onMas = { cart[p.id] = (cart[p.id] ?: 0) + 1 }
+                    label = "catalogoEstado"
+                ) { estado ->
+                    when (estado) {
+                        0 -> Text(
+                            "El catálogo está vacío. Agrega productos desde Ventas › Catálogo.",
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        1 -> Text(
+                            "Ningún producto coincide con la búsqueda.",
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        else -> LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            categoriasSel.forEach { category ->
+                                val list = groupedSel[category] ?: return@forEach
+                                val abierta = query.isNotBlank() || open == category
+                                item(key = "categoria|$category", contentType = "categoria") {
+                                    CategoriaRow(
+                                        nombre = category,
+                                        cantidad = list.size,
+                                        abierta = abierta,
+                                        onToggle = { open = if (open == category) null else category }
                                     )
                                 }
-                            }
-                            porSubcategoria.filterKeys { it.isNotBlank() }.forEach { (sub, suyos) ->
-                                item(key = "sub|$category|$sub", contentType = "sub") {
-                                    SubcategoriaRow(nombre = sub, cantidad = suyos.size)
+                                if (abierta) {
+                                    val porSubcategoria = list.groupBy { it.subcategory.trim() }
+                                    lazyItems(porSubcategoria[""] ?: emptyList(),
+                                        key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
+                                        Box(
+                                            Modifier.animateItem(
+                                                fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
+                                                fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
+                                                placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
+                                            )
+                                        ) {
+                                            ProductoSelectorRow(
+                                                producto = p,
+                                                cantidad = cart[p.id] ?: 0,
+                                                mayorista = mayorista,
+                                                especialUsd = especialUsd[p.id] ?: "",
+                                                especialCup = especialCup[p.id] ?: "",
+                                                onEspecialUsd = { especialUsd[p.id] = it },
+                                                onEspecialCup = { especialCup[p.id] = it },
+                                                onMenos = { if ((cart[p.id] ?: 0) > 0) cart[p.id] = (cart[p.id] ?: 0) - 1 },
+                                                onMas = { cart[p.id] = (cart[p.id] ?: 0) + 1 }
+                                            )
+                                        }
+                                    }
+                                    porSubcategoria.filterKeys { it.isNotBlank() }.forEach { (sub, suyos) ->
+                                        item(key = "sub|$category|$sub", contentType = "sub") {
+                                            SubcategoriaRow(nombre = sub, cantidad = suyos.size)
+                                        }
+                                        lazyItems(suyos, key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
+                                        Box(
+                                            Modifier.animateItem(
+                                                fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
+                                                fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
+                                                placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
+                                            )
+                                        ) {
+                                            ProductoSelectorRow(
+                                                producto = p,
+                                                cantidad = cart[p.id] ?: 0,
+                                                mayorista = mayorista,
+                                                especialUsd = especialUsd[p.id] ?: "",
+                                                especialCup = especialCup[p.id] ?: "",
+                                                onEspecialUsd = { especialUsd[p.id] = it },
+                                                onEspecialCup = { especialCup[p.id] = it },
+                                                onMenos = { if ((cart[p.id] ?: 0) > 0) cart[p.id] = (cart[p.id] ?: 0) - 1 },
+                                                onMas = { cart[p.id] = (cart[p.id] ?: 0) + 1 }
+                                            )
+                                        }
+                                    }
+                                    }
                                 }
-                                lazyItems(suyos, key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
-                                Box(
-                                    Modifier.animateItem(
-                                        fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
-                                        fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
-                                        placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
-                                    )
-                                ) {
-                                    ProductoSelectorRow(
-                                        producto = p,
-                                        cantidad = cart[p.id] ?: 0,
-                                        mayorista = mayorista,
-                                        especialUsd = especialUsd[p.id] ?: "",
-                                        especialCup = especialCup[p.id] ?: "",
-                                        onEspecialUsd = { especialUsd[p.id] = it },
-                                        onEspecialCup = { especialCup[p.id] = it },
-                                        onMenos = { if ((cart[p.id] ?: 0) > 0) cart[p.id] = (cart[p.id] ?: 0) - 1 },
-                                        onMas = { cart[p.id] = (cart[p.id] ?: 0) + 1 }
-                                    )
-                                }
-                            }
                             }
                         }
                     }

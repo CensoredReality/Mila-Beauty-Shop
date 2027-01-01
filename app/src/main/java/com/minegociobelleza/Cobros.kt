@@ -1,5 +1,9 @@
 package com.minegociobelleza
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import android.app.DatePickerDialog
@@ -441,13 +445,14 @@ fun NuevaVenta(
                 // Solo con el formulario vacío: nunca cambia lo que ya escribiste
                 val formularioVacio = product.isBlank() && !hayMontos && lineasJson.isBlank()
                 val sug = sugerencia
-                if (sug != null && casiDuplicado == null && formularioVacio) {
+                AvisoAnimado(visible = sug != null && casiDuplicado == null && formularioVacio) {
+                    val s = sug ?: return@AvisoAnimado
                     AvisoSugerencia(
-                        detalle = "Como tus últimas ventas · ${sug.detalle}",
+                        detalle = "Como tus últimas ventas · ${s.detalle}",
                         onUsar = {
-                            mode = sug.mode
-                            if (sug.viaUsd.isNotBlank()) viaUsd = sug.viaUsd
-                            if (sug.viaCup.isNotBlank()) viaCup = sug.viaCup
+                            mode = s.mode
+                            if (s.viaUsd.isNotBlank()) viaUsd = s.viaUsd
+                            if (s.viaCup.isNotBlank()) viaCup = s.viaCup
                             sugerenciaOculta = true
                         },
                         onAhoraNo = {
@@ -456,7 +461,7 @@ fun NuevaVenta(
                         }
                     )
                 }
-                if (casiDuplicado != null) {
+                AvisoAnimado(visible = casiDuplicado != null) {
                     val montoTexto = catalogMoney(totalUsdPreview)
                     AvisoDuplicado(
                         detalle = if (product.isBlank())
@@ -567,10 +572,11 @@ fun NuevaVenta(
                 }
                 SeccionVenta("Productos") {
                     val sugProducto = sugerenciaProducto
-                    if (sugProducto != null) {
+                    AvisoAnimado(visible = sugProducto != null) {
+                        val sp = sugProducto ?: return@AvisoAnimado
                         AvisoSugerencia(
-                            detalle = "Suele llevar ${sugProducto.producto} · ${sugProducto.detalle}",
-                            onUsar = { product = sugProducto.producto },
+                            detalle = "Suele llevar ${sp.producto} · ${sp.detalle}",
+                            onUsar = { product = sp.producto },
                             onAhoraNo = {
                                 silenciarHabito(prefs, TIPO_HABITO_PRODUCTO)
                                 habitoOculto = true
@@ -662,7 +668,10 @@ fun NuevaVenta(
                             }
                         }
                     }
-                    if (avisoDeFiado != null) AvisoFiado(avisoDeFiado)
+                    AvisoAnimado(visible = avisoDeFiado != null) {
+                        val aviso = avisoDeFiado ?: return@AvisoAnimado
+                        AvisoFiado(aviso)
+                    }
                     MayoristaToggle(checked = wholesale, onCheckedChange = { wholesale = it })
                 }
                 // Bloque secundario compacto: compartir el ticket sin quitar la función
@@ -760,6 +769,19 @@ private fun SeccionVenta(titulo: String, content: @Composable ColumnScope.() -> 
 /**
  * Aviso de cobro repetido. Borde dorado, sin diálogo: informa y deja seguir.
  */
+/**
+ * Aparición y salida suave de los avisos del formulario de cobro.
+ * Solo opacidad: no mueve el contenido mientras se escribe.
+ */
+@Composable
+private fun AvisoAnimado(visible: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)),
+        exit = fadeOut(tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing))
+    ) { content() }
+}
+
 @Composable
 private fun AvisoDuplicado(
     detalle: String,
