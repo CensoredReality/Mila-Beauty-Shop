@@ -1078,6 +1078,7 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                             if (cerrada) "Caja cerrada hoy" else "Cerrar caja de hoy",
                             {
                                 registrarCorte(prefs)
+                                CierreAviso.cancelarNotificacion(context)
                                 val cierre = CierreGuardado(
                                     day = todayKey,
                                     ts = System.currentTimeMillis(),

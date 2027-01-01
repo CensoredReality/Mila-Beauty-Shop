@@ -314,6 +314,7 @@ for (i in 0 until viejosRecordatorios.length()) {
 AlarmHelper.cancel(context, viejosRecordatorios.getJSONObject(i).getLong("id"))
 }
 AlarmHelper.rescheduleAll(context)
+CierreAviso.programar(context)
 VentasWidget.actualizar(context)
 }
 @Composable

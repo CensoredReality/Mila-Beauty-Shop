@@ -50,6 +50,10 @@
             android:name=".ReminderActionReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".CierreAvisoReceiver"
+            android:exported="false" />
+
         <service
             android:name=".MosaicoVendi"
             android:exported="true"

@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import org.json.JSONArray
@@ -228,8 +229,88 @@ class BootReceiver : BroadcastReceiver() {
             intent.action == Intent.ACTION_TIMEZONE_CHANGED
         ) {
             AlarmHelper.rescheduleAll(context)
+            CierreAviso.programar(context)
             // Vuelve a poner el aviso de acceso rápido si el usuario lo tenía activado
             AccesoRapido.sincronizar(context)
         }
+    }
+}
+
+/** Aviso diario de cierre de caja pendiente: se activa y ajusta en Ajustes */
+object CierreAviso {
+    const val CLAVE_ACTIVO = "cierre_aviso_activo"
+    const val CLAVE_HORA = "cierre_aviso_hora"
+    const val CLAVE_MINUTO = "cierre_aviso_minuto"
+    const val HORA_DEFECTO = 20
+    internal const val CODIGO_AVISO = 770001
+    private const val REQ_ALARMA = 770001
+
+    fun activo(prefs: SharedPreferences): Boolean = prefs.getBoolean(CLAVE_ACTIVO, false)
+
+    fun hora(prefs: SharedPreferences): Int = prefs.getInt(CLAVE_HORA, HORA_DEFECTO).coerceIn(0, 23)
+
+    fun minuto(prefs: SharedPreferences): Int = prefs.getInt(CLAVE_MINUTO, 0).coerceIn(0, 59)
+
+    /** Programa el aviso del día si está activo; si no, cancela el que hubiera */
+    fun programar(context: Context) {
+        if (Demo.activo) return
+        val prefs = Demo.prefs(context)
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, CierreAvisoReceiver::class.java)
+        val pi = PendingIntent.getBroadcast(
+            context, REQ_ALARMA, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (!activo(prefs)) {
+            am.cancel(pi)
+            return
+        }
+        val cuando = siguienteAvisoCierre(hora(prefs), minuto(prefs), System.currentTimeMillis())
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, pi)
+            } else {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, pi)
+            }
+        } catch (_: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, pi)
+        }
+    }
+
+    fun cancelarNotificacion(context: Context) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancel(CODIGO_AVISO)
+    }
+}
+
+/** Al sonar, avisa solo si la caja de hoy sigue sin cerrar y deja el aviso de mañana */
+class CierreAvisoReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (Demo.activo) return
+        val prefs = Demo.prefs(context)
+        if (!CierreAviso.activo(prefs)) return
+        AlarmHelper.ensureChannel(context)
+        if (!cerradaHoy(prefs)) {
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("accion", "cierre")
+            }
+            val contentPi = PendingIntent.getActivity(
+                context, CierreAviso.CODIGO_AVISO, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val builder = NotificationCompat.Builder(context, "vendi_recordatorios")
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("Cierre de caja pendiente")
+                .setContentText("Aún no cerraste la caja de hoy. Toca para hacerlo.")
+                .setStyle(NotificationCompat.BigTextStyle().bigText("Aún no cerraste la caja de hoy. Toca para revisar el cierre."))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setAutoCancel(true)
+                .setContentIntent(contentPi)
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(CierreAviso.CODIGO_AVISO, builder.build())
+        }
+        CierreAviso.programar(context)
     }
 }

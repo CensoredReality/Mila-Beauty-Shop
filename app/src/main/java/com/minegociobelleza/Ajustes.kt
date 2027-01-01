@@ -3,6 +3,7 @@ package com.minegociobelleza
 import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
+import android.app.TimePickerDialog
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
@@ -35,6 +36,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 /** Busca la Activity detrás del Context (Android 13 pide una Activity para el mosaico) */
 private fun Context.actividad(): Activity? {
@@ -110,6 +112,9 @@ fun AjustesDialog(onClose: () -> Unit) {
     var sonidoVenta by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VENTA, true)) }
     var sonidoVoz by remember { mutableStateOf(prefs.getBoolean(Sonidos.CLAVE_VOZ, true)) }
     var avisoVenta by remember { mutableStateOf(AccesoRapido.activo(context)) }
+    var avisoCierre by remember { mutableStateOf(CierreAviso.activo(prefs)) }
+    var horaCierre by remember { mutableIntStateOf(CierreAviso.hora(prefs)) }
+    var minutoCierre by remember { mutableIntStateOf(CierreAviso.minuto(prefs)) }
     var umbral by remember { mutableIntStateOf(umbralTasaPct(prefs)) }
     var vozFondo by remember { mutableStateOf(VozFondo.activo(context)) }
     var modeloVozListo by remember { mutableStateOf(VozModelo.listo(context)) }
@@ -188,6 +193,38 @@ fun AjustesDialog(onClose: () -> Unit) {
         }
     }
 
+    val permisoCierre = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        if (concedido) {
+            avisoCierre = true
+            prefs.edit().putBoolean(CierreAviso.CLAVE_ACTIVO, true).apply()
+            CierreAviso.programar(context)
+        } else {
+            avisoCierre = false
+            Toast.makeText(context, "Sin permiso de notificaciones no se puede mostrar el aviso de cierre", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun activarAvisoCierre(activar: Boolean) {
+        when {
+            !activar -> {
+                avisoCierre = false
+                prefs.edit().putBoolean(CierreAviso.CLAVE_ACTIVO, false).apply()
+                CierreAviso.programar(context)
+                CierreAviso.cancelarNotificacion(context)
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED -> permisoCierre.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> {
+                avisoCierre = true
+                prefs.edit().putBoolean(CierreAviso.CLAVE_ACTIVO, true).apply()
+                CierreAviso.programar(context)
+            }
+        }
+    }
+
     fun activarAviso(activar: Boolean) {
         when {
             !activar -> {
@@ -261,7 +298,7 @@ fun AjustesDialog(onClose: () -> Unit) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             FilaGrupo("Registrar venta sin abrir la app", "Aviso fijo y mosaico de Ajustes rápidos.") { seccion = 3 }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            FilaGrupo("Avisos inteligentes", "Salto de la tasa y cobros repetidos.") { seccion = 4 }
+                            FilaGrupo("Avisos inteligentes", "Salto de la tasa, cobros repetidos y cierre de caja.") { seccion = 4 }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             FilaGrupo("Voz", "Modelo, segundo plano y aprendizaje.") { seccion = 5 }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -402,6 +439,34 @@ fun AjustesDialog(onClose: () -> Unit) {
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Text(
+                                "Cierre de caja",
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            FilaSwitch(
+                                "Aviso de cierre de caja",
+                                "Si a la hora elegida aún no cerraste la caja del día, te llega una notificación.",
+                                avisoCierre
+                            ) { activarAvisoCierre(it) }
+                            if (avisoCierre) {
+                                val horaTexto = String.format(Locale.US, "%02d:%02d", horaCierre, minutoCierre)
+                                OutlinedButton(
+                                    onClick = {
+                                        TimePickerDialog(context, { _, h, m ->
+                                            horaCierre = h
+                                            minutoCierre = m
+                                            prefs.edit()
+                                                .putInt(CierreAviso.CLAVE_HORA, h)
+                                                .putInt(CierreAviso.CLAVE_MINUTO, m)
+                                                .apply()
+                                            CierreAviso.programar(context)
+                                        }, horaCierre, minutoCierre, true).show()
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Hora del aviso: $horaTexto") }
+                            }
                         }
 
                         3 -> {

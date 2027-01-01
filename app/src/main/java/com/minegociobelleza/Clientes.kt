@@ -1,9 +1,13 @@
 package com.minegociobelleza
 
 import android.content.Intent
+import android.content.SharedPreferences
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,6 +22,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
@@ -92,6 +98,152 @@ fun fichasDeClientes(sales: List<LocalSale>, clientes: List<Cliente>): List<Fich
 /** Deuda total de un nombre, en USD */
 fun deudaDe(sales: List<LocalSale>, nombre: String): BigDecimal =
     sumaUsd(pendientesDe(sales, normCliente(nombre)))
+
+// ---------- Abonos a deudas ya fiadas ----------
+
+/** Clave donde se guarda el historial de abonos */
+internal const val CLAVE_ABONOS = "abonos_json"
+
+/** Un abono registrado sobre una venta fiada */
+internal data class AbonoDeuda(
+    val id: Long,
+    val saleId: Long,
+    val cliente: String,
+    val fecha: String,
+    val monto: String,
+    val moneda: String,
+    val montoUsd: String,
+    val ts: Long
+)
+
+internal fun abonosAJson(lista: List<AbonoDeuda>): String {
+    val arr = JSONArray()
+    lista.forEach { a ->
+        arr.put(
+            JSONObject()
+                .put("id", a.id)
+                .put("saleId", a.saleId)
+                .put("cliente", a.cliente)
+                .put("fecha", a.fecha)
+                .put("monto", a.monto)
+                .put("moneda", a.moneda)
+                .put("montoUsd", a.montoUsd)
+                .put("ts", a.ts)
+        )
+    }
+    return arr.toString()
+}
+
+internal fun abonosDesdeJson(texto: String?): List<AbonoDeuda> {
+    if (texto.isNullOrBlank()) return emptyList()
+    return runCatching {
+        val arr = JSONArray(texto)
+        (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val monto = o.optString("monto", "")
+            if (monto.isBlank()) return@mapNotNull null
+            AbonoDeuda(
+                id = o.optLong("id", 0L),
+                saleId = o.optLong("saleId", 0L),
+                cliente = o.optString("cliente", ""),
+                fecha = o.optString("fecha", ""),
+                monto = monto,
+                moneda = o.optString("moneda", "USD"),
+                montoUsd = o.optString("montoUsd", "0"),
+                ts = o.optLong("ts", 0L)
+            )
+        }
+    }.getOrDefault(emptyList())
+}
+
+internal fun leerAbonos(prefs: SharedPreferences): List<AbonoDeuda> =
+    abonosDesdeJson(prefs.getString(CLAVE_ABONOS, null))
+
+internal data class ResultadoAbono(
+    val ventas: List<LocalSale>,
+    val abonos: List<AbonoDeuda>
+)
+
+private fun textoMonto(v: BigDecimal): String =
+    v.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+/**
+ * Aplica un abono a las ventas fiadas del cliente, de la más vieja a la más nueva.
+ * El monto se expresa en USD o CUP; en CUP se convierte con la tasa dada.
+ * Las ventas que quedan en cero pasan a cobradas. Devuelve las ventas nuevas y
+ * el historial de abonos aplicados (lo que sobra del monto no se registra).
+ */
+internal fun aplicarAbono(
+    ventas: List<LocalSale>,
+    cliente: String,
+    monto: BigDecimal,
+    moneda: String,
+    tasa: BigDecimal,
+    ahora: Long = System.currentTimeMillis()
+): ResultadoAbono {
+    if (monto.signum() <= 0) return ResultadoAbono(ventas, emptyList())
+    val norm = normCliente(cliente)
+    if (norm.isBlank()) return ResultadoAbono(ventas, emptyList())
+    val montoUsd = when (moneda) {
+        "CUP" -> if (tasa.signum() > 0) monto.divide(tasa, 4, RoundingMode.HALF_UP) else BigDecimal.ZERO
+        "USD" -> monto
+        else -> BigDecimal.ZERO
+    }
+    if (montoUsd.signum() <= 0) return ResultadoAbono(ventas, emptyList())
+    val fecha = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(ahora))
+    val pendientes = ventas
+        .filter {
+            !it.isPaid && normCliente(it.client) == norm &&
+                (MoneyHelper.parse(it.amountUsd) ?: BigDecimal.ZERO).signum() > 0
+        }
+        .sortedWith(compareBy({ it.dateKey }, { it.id }))
+    var restante = montoUsd
+    val nuevos = mutableListOf<AbonoDeuda>()
+    val cambios = mutableMapOf<Long, LocalSale>()
+    for (venta in pendientes) {
+        if (restante.signum() <= 0) break
+        val deuda = MoneyHelper.parse(venta.amountUsd) ?: BigDecimal.ZERO
+        val toma = restante.min(deuda)
+        if (toma.signum() <= 0) continue
+        restante = restante.subtract(toma)
+        val nuevaDeuda = deuda.subtract(toma).setScale(2, RoundingMode.HALF_UP)
+        val actualizada = if (nuevaDeuda.signum() <= 0) {
+            venta.copy(isPaid = true)
+        } else {
+            val ratio = nuevaDeuda.divide(deuda, 8, RoundingMode.HALF_UP)
+            fun escala(valor: String): String {
+                if (valor.isBlank()) return ""
+                val v = MoneyHelper.parse(valor) ?: return valor
+                return v.multiply(ratio).setScale(2, RoundingMode.HALF_UP)
+                    .stripTrailingZeros().toPlainString()
+            }
+            venta.copy(
+                amountUsd = textoMonto(nuevaDeuda),
+                paidUsd = escala(venta.paidUsd),
+                paidCup = escala(venta.paidCup),
+                otherAmt = escala(venta.otherAmt)
+            )
+        }
+        cambios[venta.id] = actualizada
+        val aplicadoMoneda = if (moneda == "CUP") {
+            textoMonto(toma.multiply(tasa))
+        } else {
+            textoMonto(toma)
+        }
+        nuevos += AbonoDeuda(
+            id = ahora + nuevos.size,
+            saleId = venta.id,
+            cliente = venta.client.trim().ifBlank { cliente.trim() },
+            fecha = fecha,
+            monto = aplicadoMoneda,
+            moneda = moneda,
+            montoUsd = textoMonto(toma),
+            ts = ahora
+        )
+    }
+    if (nuevos.isEmpty()) return ResultadoAbono(ventas, emptyList())
+    return ResultadoAbono(ventas.map { cambios[it.id] ?: it }, nuevos)
+}
 
 /** Aviso corto de fiado para el formulario de venta; null si no hay nada que avisar */
 fun avisoFiado(nombre: String, sales: List<LocalSale>, limiteUsd: String?): String? {
@@ -203,6 +355,12 @@ fun ClientesDialog(
     var query by remember { mutableStateOf(queryInicial ?: "") }
     var limiteDe by remember { mutableStateOf<FichaCliente?>(null) }
     var cobrandoTodo by remember { mutableStateOf<FichaCliente?>(null) }
+    var abonando by remember { mutableStateOf<FichaCliente?>(null) }
+    var viendoAbonos by remember { mutableStateOf<FichaCliente?>(null) }
+    var abonos by remember { mutableStateOf(leerAbonos(prefs)) }
+    val tasaActual = remember(prefs) {
+        MoneyHelper.parse(prefs.getString("rate", "400") ?: "400") ?: BigDecimal("400")
+    }
 
     val fichas = remember(sales, clientes) { fichasDeClientes(sales, clientes) }
     val visibles = remember(fichas, query) {
@@ -307,7 +465,14 @@ fun ClientesDialog(
                                         else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                val tieneAbonos = abonos.any { normCliente(it.cliente) == normCliente(f.nombre) }
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (f.pendientes > 0) TextButton(onClick = { abonando = f }, modifier = Modifier.heightIn(min = 44.dp)) {
+                                        Text("Abonar")
+                                    }
+                                    if (tieneAbonos) TextButton(onClick = { viendoAbonos = f }, modifier = Modifier.heightIn(min = 44.dp)) {
+                                        Text("Abonos")
+                                    }
                                     TextButton(onClick = { limiteDe = f }, modifier = Modifier.heightIn(min = 44.dp)) { Text("Límite de fiado") }
                                     if (f.pendientes > 0) TextButton(onClick = { cobrandoTodo = f }, modifier = Modifier.heightIn(min = 44.dp)) {
                                         Text("Cobrar todo")
@@ -348,6 +513,96 @@ fun ClientesDialog(
                 }) { Text("Cobrar todo") }
             },
             dismissButton = { TextButton({ cobrandoTodo = null }) { Text("Cancelar") } }
+        )
+    }
+
+    abonando?.let { f ->
+        var monto by remember(f.nombre) { mutableStateOf("") }
+        var moneda by remember(f.nombre) { mutableStateOf("USD") }
+        var intento by remember(f.nombre) { mutableStateOf(false) }
+        val valor = MoneyHelper.parse(monto) ?: BigDecimal.ZERO
+        val valorUsd = when (moneda) {
+            "CUP" -> if (tasaActual.signum() > 0) valor.divide(tasaActual, 2, RoundingMode.HALF_UP) else BigDecimal.ZERO
+            else -> valor
+        }
+        val invalido = valor.signum() <= 0 || valorUsd.signum() <= 0
+        val excede = valorUsd > f.deudaUsd
+        AlertDialog(
+            onDismissRequest = { abonando = null },
+            title = { Text("Abonar a ${f.nombre}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Debe ${montoUsd(f.deudaUsd)} USD.", fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("USD", "CUP").forEach { c ->
+                            FilterChip(selected = moneda == c, onClick = { moneda = c }, label = { Text(c) })
+                        }
+                    }
+                    AmountInput(
+                        value = monto,
+                        onValueChange = { monto = it; if (it.isNotBlank()) intento = false },
+                        label = if (moneda == "CUP") "Monto del abono en CUP" else "Monto del abono en USD"
+                    )
+                    if (moneda == "CUP" && valor.signum() > 0) {
+                        Text("≈ ${montoUsd(valorUsd)} USD", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (intento && invalido) Text(
+                        "Escribe un monto mayor que cero.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                    )
+                    if (intento && !invalido && excede) Text(
+                        "El abono no puede ser mayor que la deuda.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    intento = true
+                    if (!invalido && !excede) {
+                        val res = aplicarAbono(sales, f.nombre, valor, moneda, tasaActual)
+                        if (res.abonos.isNotEmpty()) {
+                            onSave(res.ventas)
+                            val lista = abonos + res.abonos
+                            abonos = lista
+                            prefs.edit().putString(CLAVE_ABONOS, abonosAJson(lista)).apply()
+                            Toast.makeText(context, "Abono registrado", Toast.LENGTH_SHORT).show()
+                        }
+                        abonando = null
+                    }
+                }) { Text("Abonar") }
+            },
+            dismissButton = { TextButton({ abonando = null }) { Text("Cancelar") } }
+        )
+    }
+
+    viendoAbonos?.let { f ->
+        val lista = abonos
+            .filter { normCliente(it.cliente) == normCliente(f.nombre) }
+            .sortedByDescending { it.ts }
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val fmtSalida = SimpleDateFormat("dd/MM/yyyy", Locale.US)
+        AlertDialog(
+            onDismissRequest = { viendoAbonos = null },
+            title = { Text("Abonos de ${f.nombre}") },
+            text = {
+                Column(
+                    modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (lista.isEmpty()) Text("Sin abonos registrados.", fontSize = 13.sp)
+                    lista.forEach { a ->
+                        val fecha = runCatching {
+                            fmtSalida.format(fmt.parse(a.fecha)!!)
+                        }.getOrDefault(a.fecha)
+                        val monto = MoneyHelper.parse(a.monto) ?: BigDecimal.ZERO
+                        Text(
+                            "$fecha · ${montoUsd(monto)} ${a.moneda}",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton({ viendoAbonos = null }) { Text("Cerrar") } }
         )
     }
 

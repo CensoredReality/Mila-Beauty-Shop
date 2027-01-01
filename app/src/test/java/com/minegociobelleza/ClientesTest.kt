@@ -116,4 +116,52 @@ class ClientesTest {
         // Si ya está escrito completo, no se sugiere otra vez
         assertEquals(emptyList<String>(), sugerenciasDeClientes("Yeni", agenda, ventas))
     }
+
+    @Test fun un_abono_parcial_reduce_la_deuda_y_guarda_historial() {
+        val venta = LocalSale(10, "Ana", "Crema", "10", "2027-01-10", false, paidUsd = "10")
+        val res = aplicarAbono(listOf(venta), "Ana", BigDecimal("4"), "USD", BigDecimal("400"), ahora = 1_800_000_000_000L)
+        assertEquals(1, res.abonos.size)
+        assertEquals(0, BigDecimal("4").compareTo(MoneyHelper.parse(res.abonos[0].monto)))
+        assertEquals("USD", res.abonos[0].moneda)
+        assertEquals(0, BigDecimal("4").compareTo(MoneyHelper.parse(res.abonos[0].montoUsd)))
+        val nueva = res.ventas[0]
+        assertFalse(nueva.isPaid)
+        assertEquals(0, BigDecimal("6").compareTo(MoneyHelper.parse(nueva.amountUsd)))
+        assertEquals(0, BigDecimal("6").compareTo(MoneyHelper.parse(nueva.paidUsd)))
+        assertEquals(0, BigDecimal("6").compareTo(deudaDe(res.ventas, "Ana")))
+        assertEquals(res.abonos, abonosDesdeJson(abonosAJson(res.abonos)))
+    }
+
+    @Test fun un_abono_que_cubre_toda_la_deuda_marca_la_venta_cobrada() {
+        val venta = LocalSale(10, "Ana", "Crema", "10", "2027-01-10", false, paidUsd = "10")
+        val res = aplicarAbono(listOf(venta), "Ana", BigDecimal("10"), "USD", BigDecimal("400"), ahora = 1_800_000_000_000L)
+        assertTrue(res.ventas[0].isPaid)
+        assertEquals(0, deudaDe(res.ventas, "Ana").signum())
+        assertEquals(1, res.abonos.size)
+    }
+
+    @Test fun un_abono_en_cup_se_convierte_y_se_reparte_desde_la_venta_mas_vieja() {
+        val vieja = LocalSale(1, "Ana", "Crema", "10", "2027-01-01", false, paidUsd = "10")
+        val nueva = LocalSale(2, "Ana", "Labial", "5", "2027-01-05", false, paidUsd = "5")
+        // 5200 CUP a 400 = 13 USD: paga la vieja (10) y deja 2 en la nueva
+        val res = aplicarAbono(listOf(nueva, vieja), "Ana", BigDecimal("5200"), "CUP", BigDecimal("400"), ahora = 1_800_000_000_000L)
+        assertTrue(res.ventas.first { it.id == 1L }.isPaid)
+        val restante = res.ventas.first { it.id == 2L }
+        assertFalse(restante.isPaid)
+        assertEquals(0, BigDecimal("2").compareTo(MoneyHelper.parse(restante.amountUsd)))
+        assertEquals(2, res.abonos.size)
+        assertEquals(0, BigDecimal("13").compareTo(MoneyHelper.parse(res.abonos.fold(BigDecimal.ZERO) { a, x -> a.add(MoneyHelper.parse(x.montoUsd) ?: BigDecimal.ZERO) }.toPlainString())))
+    }
+
+    @Test fun un_abono_mayor_que_la_deuda_solo_aplica_la_deuda() {
+        val venta = LocalSale(10, "Ana", "Crema", "10", "2027-01-10", false, paidUsd = "10")
+        val res = aplicarAbono(listOf(venta), "Ana", BigDecimal("50"), "USD", BigDecimal("400"), ahora = 1_800_000_000_000L)
+        assertTrue(res.ventas[0].isPaid)
+        assertEquals(1, res.abonos.size)
+        assertEquals(0, BigDecimal("10").compareTo(MoneyHelper.parse(res.abonos[0].montoUsd)))
+        // Un monto vacío o en cero no cambia nada
+        val nada = aplicarAbono(listOf(venta), "Ana", BigDecimal.ZERO, "USD", BigDecimal("400"))
+        assertTrue(nada.abonos.isEmpty())
+        assertEquals(listOf(venta), nada.ventas)
+    }
 }

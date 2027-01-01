@@ -58,6 +58,22 @@ internal fun recordatorioCobro(
     saleId = saleId
 )
 
+/**
+ * Próximo momento del aviso de cierre de caja: hoy a la hora elegida si aún falta,
+ * o mañana si ya pasó. Siempre estrictamente después de ahoraMillis.
+ */
+internal fun siguienteAvisoCierre(hora: Int, minuto: Int, ahoraMillis: Long): Long {
+    val cal = Calendar.getInstance().apply {
+        timeInMillis = ahoraMillis
+        set(Calendar.HOUR_OF_DAY, hora.coerceIn(0, 23))
+        set(Calendar.MINUTE, minuto.coerceIn(0, 59))
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    if (cal.timeInMillis <= ahoraMillis) cal.add(Calendar.DAY_OF_YEAR, 1)
+    return cal.timeInMillis
+}
+
 /** Aviso de un pedido pendiente: sin venta asociada, solo recuerda cobrarlo */
 internal fun recordatorioPedido(
     id: Long,
