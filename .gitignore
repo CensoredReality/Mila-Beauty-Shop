@@ -10,6 +10,7 @@ local.properties
 !.agents/skills/
 .agents/skills/*
 !.agents/skills/vendi-sound-haptic-audit/
+!.agents/skills/vendi-motion-audit/
 .claude/
 skills-lock.json
 

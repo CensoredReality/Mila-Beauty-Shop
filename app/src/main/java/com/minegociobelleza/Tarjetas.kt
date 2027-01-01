@@ -9,6 +9,7 @@ import android.util.Base64
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -214,7 +215,12 @@ fun TarjetasTab() {
                 t = t,
                 catalog = catalog,
                 onClick = { open = t },
-                onFav = { save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) }
+                onFav = { save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) },
+                modifier = Modifier.animateItem(
+                    fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
+                    fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
+                    placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
+                )
             )
         }
     }

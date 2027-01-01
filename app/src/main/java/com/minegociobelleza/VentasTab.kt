@@ -410,12 +410,20 @@ fun VentasTab(
                     )
                 }
                 items(lista, key = { it.id }) { sale ->
-                    TarjetaVentaTicket(
-                        sale = sale,
-                        onMarkPaid = { onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it }) },
-                        onEdit = { editing = sale },
-                        onDelete = { deleting = sale }
-                    )
+                    Box(
+                        Modifier.animateItem(
+                            fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
+                            fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
+                            placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
+                        )
+                    ) {
+                        TarjetaVentaTicket(
+                            sale = sale,
+                            onMarkPaid = { onSave(sales.map { if (it.id == sale.id) it.copy(isPaid = true) else it }) },
+                            onEdit = { editing = sale },
+                            onDelete = { deleting = sale }
+                        )
+                    }
                 }
             }
         }

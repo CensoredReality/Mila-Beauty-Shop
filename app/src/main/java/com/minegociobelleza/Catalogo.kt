@@ -5,6 +5,7 @@ import org.json.JSONObject
 import org.json.JSONArray
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -614,23 +615,13 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
                             val porSubcategoria = list.groupBy { it.subcategory.trim() }
                             lazyItems(porSubcategoria[""] ?: emptyList(),
                                 key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
-                                ProductoSelectorRow(
-                                    producto = p,
-                                    cantidad = cart[p.id] ?: 0,
-                                    mayorista = mayorista,
-                                    especialUsd = especialUsd[p.id] ?: "",
-                                    especialCup = especialCup[p.id] ?: "",
-                                    onEspecialUsd = { especialUsd[p.id] = it },
-                                    onEspecialCup = { especialCup[p.id] = it },
-                                    onMenos = { if ((cart[p.id] ?: 0) > 0) cart[p.id] = (cart[p.id] ?: 0) - 1 },
-                                    onMas = { cart[p.id] = (cart[p.id] ?: 0) + 1 }
-                                )
-                            }
-                            porSubcategoria.filterKeys { it.isNotBlank() }.forEach { (sub, suyos) ->
-                                item(key = "sub|$category|$sub", contentType = "sub") {
-                                    SubcategoriaRow(nombre = sub, cantidad = suyos.size)
-                                }
-                                lazyItems(suyos, key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
+                                Box(
+                                    Modifier.animateItem(
+                                        fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
+                                        fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
+                                        placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
+                                    )
+                                ) {
                                     ProductoSelectorRow(
                                         producto = p,
                                         cantidad = cart[p.id] ?: 0,
@@ -643,6 +634,32 @@ fun SelectorCatalogo(rate: BigDecimal, mayorista: Boolean, onDismiss: () -> Unit
                                         onMas = { cart[p.id] = (cart[p.id] ?: 0) + 1 }
                                     )
                                 }
+                            }
+                            porSubcategoria.filterKeys { it.isNotBlank() }.forEach { (sub, suyos) ->
+                                item(key = "sub|$category|$sub", contentType = "sub") {
+                                    SubcategoriaRow(nombre = sub, cantidad = suyos.size)
+                                }
+                                lazyItems(suyos, key = { "producto|${it.id}" }, contentType = { "producto" }) { p ->
+                                Box(
+                                    Modifier.animateItem(
+                                        fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
+                                        fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
+                                        placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
+                                    )
+                                ) {
+                                    ProductoSelectorRow(
+                                        producto = p,
+                                        cantidad = cart[p.id] ?: 0,
+                                        mayorista = mayorista,
+                                        especialUsd = especialUsd[p.id] ?: "",
+                                        especialCup = especialCup[p.id] ?: "",
+                                        onEspecialUsd = { especialUsd[p.id] = it },
+                                        onEspecialCup = { especialCup[p.id] = it },
+                                        onMenos = { if ((cart[p.id] ?: 0) > 0) cart[p.id] = (cart[p.id] ?: 0) - 1 },
+                                        onMas = { cart[p.id] = (cart[p.id] ?: 0) + 1 }
+                                    )
+                                }
+                            }
                             }
                         }
                     }

@@ -1,5 +1,6 @@
 package com.minegociobelleza
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -246,17 +247,25 @@ fun PedidosDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     lazyItems(visible, key = { it.id }, contentType = { "pedido" }) { p ->
-                        PedidoCard(
-                            pedido = p,
-                            onShare = {
-                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                    .putExtra(android.content.Intent.EXTRA_TEXT, pedidoTexto(p))
-                                runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir pedido")) }
-                            },
-                            onEdit = { editing = p },
-                            onDelete = { borrando = p },
-                            onCobrar = { onCobrar(p) }
-                        )
+                        Box(
+                            Modifier.animateItem(
+                                fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
+                                fadeOutSpec = tween(VendiMotion.EXIT_MS, easing = VendiMotion.easing),
+                                placementSpec = tween(VendiMotion.ENTER_MS, easing = VendiMotion.easing)
+                            )
+                        ) {
+                            PedidoCard(
+                                pedido = p,
+                                onShare = {
+                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                        .putExtra(android.content.Intent.EXTRA_TEXT, pedidoTexto(p))
+                                    runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartir pedido")) }
+                                },
+                                onEdit = { editing = p },
+                                onDelete = { borrando = p },
+                                onCobrar = { onCobrar(p) }
+                            )
+                        }
                     }
                 }
             }
