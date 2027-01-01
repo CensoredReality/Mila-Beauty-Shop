@@ -284,6 +284,7 @@ fun PedidosDialog(
             },
             confirmButton = {
                 TextButton({
+                    vibrarOk(context)
                     scope.launch {
                         db.pedidos().delete(p.id)
                         VentasWidget.actualizar(context)
@@ -307,6 +308,7 @@ fun PedidosDialog(
             text = { Text("Pedido borrado") },
             confirmButton = {
                 TextButton({
+                    vibrarOk(context)
                     scope.launch {
                         db.pedidos().save(borrado)
                         VentasWidget.actualizar(context)

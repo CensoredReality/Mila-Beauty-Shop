@@ -1,7 +1,5 @@
 package com.minegociobelleza
 
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import android.app.DatePickerDialog
@@ -253,7 +251,6 @@ fun NuevaVenta(
     }
 
     val ctx = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     fun datosTicket(): List<String> {
         val pagos = listOfNotNull(
             usd.takeIf { it.signum() > 0 }?.let { "${catalogMoney(it)} USD · ${pagoTexto(viaUsd)}" },
@@ -435,7 +432,7 @@ fun NuevaVenta(
                 PrimaryActionButton(
                     text = "Guardar",
                     modifier = Modifier.weight(1.5f),
-                    onClick = { intentoGuardar = true; if (valid) intentarGuardar() }
+                    onClick = { intentoGuardar = true; if (valid) intentarGuardar() else vibrarError(ctx) }
                 )
             }
         }

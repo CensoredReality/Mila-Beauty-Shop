@@ -51,6 +51,7 @@ fun exportarVentasXlsx(context: Context, sales: List<LocalSale>) {
                 .putExtra(Intent.EXTRA_SUBJECT, "Ventas · Vendí")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             withContext(Dispatchers.Main) {
+                vibrarOk(app)
                 runCatching {
                     app.startActivity(
                         Intent.createChooser(send, "Exportar ventas").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -59,6 +60,7 @@ fun exportarVentasXlsx(context: Context, sales: List<LocalSale>) {
             }
         } catch (e: Exception) {
             withContext(Dispatchers.Main) {
+                vibrarError(app)
                 Toast.makeText(
                     app,
                     "No se pudo crear el Excel: ${e.message ?: "error desconocido"}",
@@ -110,10 +112,12 @@ fun exportarVentasCsv(context: Context, sales: List<LocalSale>) {
                 .putExtra(Intent.EXTRA_SUBJECT, "Ventas · Vendí (CSV)")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             withContext(Dispatchers.Main) {
+                vibrarOk(app)
                 runCatching { app.startActivity(Intent.createChooser(send, "Exportar ventas CSV").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
         } catch (e: Exception) {
             withContext(Dispatchers.Main) {
+                vibrarError(app)
                 Toast.makeText(app, "No se pudo crear el CSV: ${e.message ?: "error desconocido"}", Toast.LENGTH_LONG).show()
             }
         }
@@ -137,10 +141,12 @@ fun exportarCatalogoCsv(context: Context, products: List<Product>) {
                 .putExtra(Intent.EXTRA_SUBJECT, "Catálogo · Vendí (CSV)")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             withContext(Dispatchers.Main) {
+                vibrarOk(app)
                 runCatching { app.startActivity(Intent.createChooser(send, "Exportar catálogo CSV").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
         } catch (e: Exception) {
             withContext(Dispatchers.Main) {
+                vibrarError(app)
                 Toast.makeText(app, "No se pudo crear el CSV: ${e.message ?: "error desconocido"}", Toast.LENGTH_LONG).show()
             }
         }
@@ -210,10 +216,12 @@ fun exportarVentasPdf(context: Context, sales: List<LocalSale>) {
                 .putExtra(Intent.EXTRA_SUBJECT, "Ventas · Vendí (PDF)")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             withContext(Dispatchers.Main) {
+                vibrarOk(app)
                 runCatching { app.startActivity(Intent.createChooser(send, "Exportar ventas PDF").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
         } catch (e: Exception) {
             withContext(Dispatchers.Main) {
+                vibrarError(app)
                 Toast.makeText(app, "No se pudo crear el PDF: ${e.message ?: "error desconocido"}", Toast.LENGTH_LONG).show()
             }
         }

@@ -149,6 +149,7 @@ fun VentasTab(
     }
     // Aviso de "Deshacer" durante 5 segundos después de borrar una venta
     ultimaBorrada?.let { borrada ->
+        val ctx = androidx.compose.ui.platform.LocalContext.current
         LaunchedEffect(borrada.id) {
             kotlinx.coroutines.delay(5000)
             ultimaBorrada = null
@@ -157,11 +158,12 @@ fun VentasTab(
             onDismissRequest = { ultimaBorrada = null },
             text = { Text("Venta borrada") },
             confirmButton = {
-                TextButton({ onSave(sales + borrada); ultimaBorrada = null }) { Text("Deshacer") }
+                TextButton({ vibrarOk(ctx); onSave(sales + borrada); ultimaBorrada = null }) { Text("Deshacer") }
             }
         )
     }
     deleting?.let { sale ->
+        val ctx = androidx.compose.ui.platform.LocalContext.current
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("¿Borrar esta venta?") },
@@ -175,7 +177,7 @@ fun VentasTab(
                     )
                 }
             },
-            confirmButton = { TextButton({ onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Borrar venta") } },
+            confirmButton = { TextButton({ vibrarOk(ctx); onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Borrar venta") } },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
         )
     }

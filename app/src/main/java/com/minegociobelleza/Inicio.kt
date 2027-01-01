@@ -533,6 +533,7 @@ fun BloqueCambio(
                                 avisoDesviacion = "La tasa cambia un $pct %. Pulsa otra vez para guardarla, o corrígela."
                             } else {
                                 onUpdateRate(input.trim().replace(",", "."))
+                                vibrarOk(context)
                                 avisoDesviacion = null
                                 showRateDialog = false
                             }
