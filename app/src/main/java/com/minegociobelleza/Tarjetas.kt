@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -179,8 +180,13 @@ fun TarjetasTab() {
     val prefs = remember { Demo.prefs(c) }
     val catalog = remember { loadCatalog(c) }
     var cards by remember { mutableStateOf(load(prefs)) }
-    var open by remember { mutableStateOf<Tarjeta?>(null) }
-    var edit by remember { mutableStateOf<Tarjeta?>(null) }
+    // Solo se guarda el identificador (el QR en base64 rompería el Bundle si se guardara el objeto completo)
+    var openId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val open = openId?.let { id -> cards.firstOrNull { it.id == id } }
+    val edit = editId?.let { id ->
+        if (id == -1L) Tarjeta(-1L, "", "", "CUP", "", "", false, "") else cards.firstOrNull { it.id == id }
+    }
     fun save(l: List<Tarjeta>) { cards = l; store(prefs, l) }
 
     LazyColumn(
@@ -197,7 +203,7 @@ fun TarjetasTab() {
             VendiPrimaryButton(
                 text = "Agregar tarjeta",
                 icon = Icons.Default.Add,
-                onClick = { edit = Tarjeta(System.currentTimeMillis(), "", "", "CUP", "", "", false, "") },
+                onClick = { editId = -1L },
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -214,7 +220,7 @@ fun TarjetasTab() {
             BankCardItem(
                 t = t,
                 catalog = catalog,
-                onClick = { open = t },
+                onClick = { openId = t.id },
                 onFav = { save(cards.map { if (it.id == t.id) it.copy(fav = !it.fav) else it }) },
                 modifier = Modifier.animateItem(
                     fadeInSpec = tween(VendiMotion.FAST_MS, easing = VendiMotion.easing),
@@ -226,7 +232,7 @@ fun TarjetasTab() {
     }
 
     open?.let { t ->
-        Dialog({ open = null }, DialogProperties(
+        Dialog({ openId = null }, DialogProperties(
             usePlatformDefaultWidth = false,
             securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn
         )) {
@@ -260,12 +266,12 @@ fun TarjetasTab() {
                 ) {
                     VendiSecondaryButton(
                         text = "Editar",
-                        onClick = { edit = t; open = null },
+                        onClick = { editId = t.id; openId = null },
                         modifier = Modifier.weight(1f)
                     )
                     VendiSecondaryButton(
                         text = "Cerrar",
-                        onClick = { open = null },
+                        onClick = { openId = null },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -300,14 +306,14 @@ fun TarjetasTab() {
 
         VendiSheet(
             title = if (exists) "Editar tarjeta" else "Nueva tarjeta",
-            onDismiss = { edit = null },
+            onDismiss = { editId = null },
             primaryAction = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { edit = null }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                    TextButton(onClick = { editId = null }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
                     PrimaryActionButton(
                         text = "Guardar",
                         modifier = Modifier.weight(1.5f),
@@ -316,7 +322,7 @@ fun TarjetasTab() {
                                 intento = true
                             } else {
                                 save(if (exists) cards.map { if (it.id == t.id) t else it } else cards + t)
-                                edit = null
+                                editId = null
                             }
                         }
                     )
@@ -446,7 +452,7 @@ fun TarjetasTab() {
                 TextButton({
                     save(cards.filter { it.id != t.id })
                     borrarDialog = false
-                    edit = null
+                    editId = null
                 }) { Text("Borrar tarjeta") }
             },
             dismissButton = { TextButton({ borrarDialog = false }) { Text("Cancelar") } }

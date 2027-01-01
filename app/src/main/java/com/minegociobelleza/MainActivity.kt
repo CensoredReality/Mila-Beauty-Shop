@@ -536,8 +536,11 @@ val navItems = listOf(
 navItems.forEach { (idx, pair) ->
 val (label, icon) = pair
 val isSpecial = idx == 1
-val selected = selectedTab == idx
-Crossfade(targetState = isSpecial && selected, modifier = Modifier.height(64.dp).width(56.dp), animationSpec = tween(260, easing = FastOutSlowInEasing), label = "navMorph") { showPlus ->
+// La selección visual sigue al destino en cuanto se toca el Rail
+val selected = pagerState.targetPage == idx
+// El botón «+» de Ventas solo aparece cuando Ventas está asentada
+val ventasAsentada = isSpecial && pagerState.settledPage == idx
+Crossfade(targetState = ventasAsentada, modifier = Modifier.height(64.dp).width(56.dp), animationSpec = tween(260, easing = FastOutSlowInEasing), label = "navMorph") { showPlus ->
 if (showPlus) {
 val vib = (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
 var pressing by remember(idx) { mutableStateOf(false) }

@@ -30,8 +30,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -964,7 +964,7 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(onClick = { index++ }, enabled = index < days.lastIndex) {
-                                Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Día anterior", tint = c.onSurfaceVariant)
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Día anterior", tint = c.onSurfaceVariant)
                             }
                             Text(
                                 label,
@@ -975,7 +975,7 @@ internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () ->
                                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                             )
                             IconButton(onClick = { index-- }, enabled = index > 0) {
-                                Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Día siguiente", tint = c.onSurfaceVariant)
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Día siguiente", tint = c.onSurfaceVariant)
                             }
                         }
                         HorizontalDivider(color = c.outlineVariant)
