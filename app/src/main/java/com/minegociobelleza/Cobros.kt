@@ -30,7 +30,12 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -263,7 +268,7 @@ fun NuevaVenta(
     @Composable
     fun pago(selected: String, onChange: (String) -> Unit) {
         val options = (listOf("") + cards.ifEmpty { listOf("Transferencia") } + selected).distinct()
-        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+        LazyRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             items(options) { o ->
                 FilterChip(selected = selected == o, onClick = { onChange(o) },
                     label = { Text(if (o == "") "Efectivo" else if (o == "Transferencia") o else "💳 $o") })
@@ -584,7 +589,8 @@ fun NuevaVenta(
                             "USD" -> "Escribe la cantidad en USD para guardar."
                             else -> "Escribe la cantidad en CUP para guardar."
                         },
-                        fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
                 SeccionVenta("Productos") {
@@ -739,7 +745,9 @@ fun NuevaVenta(
                             },
                             enabled = product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().semantics {
+                                stateDescription = if (product.isNotBlank() || usd.signum() > 0 || cup.signum() > 0) "Disponible" else "Completa producto o monto"
+                            }
                         ) { Text("Imprimir ticket por Bluetooth", fontSize = 13.sp) }
                         OutlinedButton(
                             onClick = { mostrarSelectorImpresora = true },
@@ -766,7 +774,9 @@ fun NuevaVenta(
                             },
                             enabled = printerMacGuardada(ctx) != null,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().semantics {
+                                stateDescription = if (printerMacGuardada(ctx) != null) "Disponible" else "Selecciona una impresora primero"
+                            }
                         ) { Text("Ticket de prueba", fontSize = 13.sp) }
                     }
                 }
