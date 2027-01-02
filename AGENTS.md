@@ -36,8 +36,8 @@
 
 ## 6. Router rápido de referencia (extensible, NO cerrado)
 Usa esta tabla como atajo cuando coincidan las palabras clave, pero complementa siempre con el descubrimiento dinámico de la sección 2:
-- Heurísticas UX / Nielsen / Norman / leyes UX → `nielsen-heuristics-audit`, `don-norman-principles-audit`, `ux-laws-reviewer` (solo lectura) — no instaladas en este repo (opcionales); si faltan, usar las disponibles más cercanas (`better-interface`, `better-accessibility`).
-- Diseño visual / estética / consolidación → `better-interface`; layout → `better-layout`; tipografía → `better-typography`; color → `better-colors`; accesibilidad/WCAG → `better-accessibility`, `wcag-accessibility-audit` (no instalada — opcional).
+- Heurísticas UX / Nielsen / Norman / leyes UX → `nielsen-heuristics-audit`, `don-norman-principles-audit`, `ux-laws-reviewer` (solo lectura) — instaladas en el repo; si faltan, usar las disponibles más cercanas (`better-interface`, `better-accessibility`).
+- Diseño visual / estética / consolidación → `better-interface`; layout → `better-layout`; tipografía → `better-typography`; color → `better-colors`; accesibilidad/WCAG → `better-accessibility`, `wcag-accessibility-audit`.
 - Viewport / responsive → `viewport-audit` (solo lectura + breakpoints; prohibido fijar anchos como layout).
 - Rendimiento Compose → `compose-performance-skills` (no instalada — opcional); disponibles en el repo: `auditing-compose-performance`, `debugging-recompositions`, etc.
 - Datos/persistencia → `android-room` (no instalada — opcional) + `test-driven-development` si aplica lógica.
