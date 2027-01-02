@@ -86,11 +86,11 @@ class BackupTest {
     }
 
     @Test fun copia_automatica_una_por_dia() {
-        assertEquals(false, tocaCopiaAuto("2026-12-29", "2026-12-29", 3))
-        assertEquals(true, tocaCopiaAuto("2026-12-28", "2026-12-29", 3))
-        assertEquals(true, tocaCopiaAuto(null, "2026-12-29", 3))
-        // Sin ventas no hay nada que copiar
-        assertEquals(false, tocaCopiaAuto(null, "2026-12-29", 0))
+        assertEquals(false, tocaCopiaAuto("2026-12-29", "2026-12-29", true))
+        assertEquals(true, tocaCopiaAuto("2026-12-28", "2026-12-29", true))
+        assertEquals(true, tocaCopiaAuto(null, "2026-12-29", true))
+        // Sin datos no hay nada que copiar
+        assertEquals(false, tocaCopiaAuto(null, "2026-12-29", false))
     }
 
     @Test fun nombre_y_dia_de_la_copia_automatica() {

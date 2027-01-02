@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -125,6 +126,30 @@ private fun store(p: SharedPreferences, list: List<Tarjeta>) {
 /** Tarjetas guardadas, para otras pantallas como el QR del cobro */
 fun tarjetasGuardadas(prefs: SharedPreferences): List<Tarjeta> = load(prefs)
 
+/** Lee el JSON claro de las tarjetas guardadas (descifra con la clave del teléfono) */
+internal fun jsonClaroTarjetas(prefs: SharedPreferences): String? {
+    val guardado = prefs.getString("cards_json", null) ?: return null
+    return if (guardado.trimStart().startsWith("{")) descifrarEnDispositivo(guardado) else guardado
+}
+
+/** Exporta las tarjetas a un texto cifrado con la contraseña elegida por el usuario */
+internal fun exportarTarjetasCifradas(prefs: SharedPreferences, password: String): String? {
+    val claro = jsonClaroTarjetas(prefs) ?: return null
+    if (claro.isBlank()) return null
+    return cifrarTexto(claro, password)
+}
+
+/** Importa tarjetas desde un texto cifrado con contraseña; valida y re-cifra con la clave del teléfono */
+internal fun importarTarjetasCifradas(prefs: SharedPreferences, cifrado: String, password: String): Boolean {
+    val claro = runCatching { descifrarTexto(org.json.JSONObject(cifrado), password) }.getOrNull() ?: return false
+    if (!claro.trimStart().startsWith("[")) return false
+    val lista = parsearTarjetas(claro)
+    // Validar que el JSON sea un arreglo válido (aunque esté vacío)
+    runCatching { org.json.JSONArray(claro) }.getOrElse { return false }
+    store(prefs, lista)
+    return true
+}
+
 private fun readQr(c: Context, uri: Uri): String? = runCatching {
     val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     c.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, o) }
@@ -182,6 +207,17 @@ fun TarjetasTab() {
     var cards by remember { mutableStateOf(load(prefs)) }
     // Solo se guarda el identificador (el QR en base64 rompería el Bundle si se guardara el objeto completo)
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var exportPassword by remember { mutableStateOf("") }
+    var showExport by remember { mutableStateOf(false) }
+    var importPassword by remember { mutableStateOf("") }
+    var showImport by remember { mutableStateOf(false) }
+    var pendingImportText by remember { mutableStateOf<String?>(null) }
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) runCatching {
+            c.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() }
+        }.getOrNull()?.let { pendingImportText = it; showImport = true }
+            ?: Toast.makeText(c, "No se pudo leer el archivo", Toast.LENGTH_SHORT).show()
+    }
     var editId by rememberSaveable { mutableStateOf<Long?>(null) }
     val open = openId?.let { id -> cards.firstOrNull { it.id == id } }
     val edit = editId?.let { id ->
@@ -206,6 +242,26 @@ fun TarjetasTab() {
                 onClick = { editId = -1L },
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Las tarjetas se cifran con este teléfono y no viajan en la copia general. " +
+                        "Para usarlas en otro teléfono, expórtalas con contraseña y luego impórtalas allí.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { showExport = true },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Exportar tarjetas") }
+                    OutlinedButton(
+                        onClick = { importPicker.launch("*/*") },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Importar tarjetas") }
+                }
+            }
         }
         if (cards.isEmpty()) {
             item {
@@ -456,6 +512,77 @@ fun TarjetasTab() {
                 }) { Text("Borrar tarjeta") }
             },
             dismissButton = { TextButton({ borrarDialog = false }) { Text("Cancelar") } }
+        )
+    }
+
+    if (showExport) {
+        AlertDialog(
+            onDismissRequest = { showExport = false; exportPassword = "" },
+            title = { Text("Exportar tarjetas") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Se cifrarán con la contraseña que elijas. Sin ella no se podrán importar en otro teléfono.", fontSize = 13.sp)
+                    OutlinedTextField(
+                        exportPassword, { exportPassword = it },
+                        label = { Text("Contraseña") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    val cifrado = exportarTarjetasCifradas(prefs, exportPassword)
+                    if (cifrado != null) {
+                        val dir = File(c.cacheDir, "exportar").apply { mkdirs() }
+                        val file = File(dir, "tarjetas.vendi-cards")
+                        file.writeText(cifrado, Charsets.UTF_8)
+                        val uri = FileProvider.getUriForFile(c, "com.minegociobelleza.files", file)
+                        val send = Intent(Intent.ACTION_SEND).setType("application/json")
+                            .putExtra(Intent.EXTRA_STREAM, uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        runCatching { c.startActivity(Intent.createChooser(send, "Compartir tarjetas")) }
+                        Toast.makeText(c, "Tarjetas exportadas", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(c, "No hay tarjetas o no se pudo cifrar", Toast.LENGTH_SHORT).show()
+                    }
+                    showExport = false
+                    exportPassword = ""
+                }) { Text("Exportar") }
+            },
+            dismissButton = { TextButton({ showExport = false; exportPassword = "" }) { Text("Cancelar") } }
+        )
+    }
+
+    if (showImport) {
+        AlertDialog(
+            onDismissRequest = { showImport = false; importPassword = ""; pendingImportText = null },
+            title = { Text("Importar tarjetas") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Escribe la contraseña con la que se exportaron las tarjetas.", fontSize = 13.sp)
+                    OutlinedTextField(
+                        importPassword, { importPassword = it },
+                        label = { Text("Contraseña") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    val texto = pendingImportText
+                    val ok = texto != null && importarTarjetasCifradas(prefs, texto, importPassword)
+                    if (ok) {
+                        cards = load(prefs)
+                        Toast.makeText(c, "Tarjetas importadas", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(c, "Contraseña incorrecta o archivo inválido", Toast.LENGTH_SHORT).show()
+                    }
+                    showImport = false
+                    importPassword = ""
+                    pendingImportText = null
+                }) { Text("Importar") }
+            },
+            dismissButton = { TextButton({ showImport = false; importPassword = ""; pendingImportText = null }) { Text("Cancelar") } }
         )
     }
 }

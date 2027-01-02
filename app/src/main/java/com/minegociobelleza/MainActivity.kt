@@ -229,7 +229,10 @@ prefs.edit().putBoolean("room_migrated", true).remove("sales_json").apply()
 // Copia automática: una por día, sin pedir permiso de almacenamiento
 if (!Demo.activo) {
 val hoy = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-if (tocaCopiaAuto(prefs.getString(CLAVE_ULTIMA_AUTO, null), hoy, db.sales().count())) {
+val hayDatos = db.sales().count() > 0 || db.products().all().isNotEmpty() ||
+  db.clientes().all().isNotEmpty() || db.notas().all().isNotEmpty() ||
+  leerAbonos(prefs).isNotEmpty() || leerCierresHistorial(prefs).isNotEmpty()
+if (tocaCopiaAuto(prefs.getString(CLAVE_ULTIMA_AUTO, null), hoy, hayDatos)) {
 guardarCopiaAuto(context)
 }
 }

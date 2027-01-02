@@ -149,9 +149,9 @@ val fecha = "${partes[2]}/${partes[1]}/${partes[0]}"
 return if (dia == hoyDia) "Hoy, $hora" else "$fecha, $hora"
 }
 
-/** Verdadero si toca guardar la copia automática de hoy */
-internal fun tocaCopiaAuto(ultimaDia: String?, hoy: String, ventas: Int): Boolean =
-ventas > 0 && ultimaDia != hoy
+/** Verdadero si toca guardar la copia automática de hoy: basta con que haya datos relevantes y no se haya copiado ya hoy */
+internal fun tocaCopiaAuto(ultimaDia: String?, hoy: String, hayDatos: Boolean): Boolean =
+hayDatos && ultimaDia != hoy
 
 /** Nombres que sobran: se borran para dejar solo las [conservar] más nuevas */
 internal fun copiasAutoSobrantes(nombres: List<String>, conservar: Int = DIAS_COPIAS_AUTO): List<String> =
