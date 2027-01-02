@@ -433,14 +433,19 @@ fun VendiEmptyState(
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    val esmeralda = c.primary
-    val oro = c.tertiary
+    val extras = MaterialTheme.vendi
+    val esmeralda = extras.ilustracion
+    val oro = extras.oroDecor
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Canvas(Modifier.size(96.dp)) {
+        Box(
+            modifier = Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)).background(extras.plato),
+            contentAlignment = Alignment.Center
+        ) {
+        Canvas(Modifier.fillMaxSize()) {
             val ancho = size.width
             val alto = size.height
             val trazo = ancho * 0.035f
@@ -495,6 +500,7 @@ fun VendiEmptyState(
                 center = Offset(ancho * 0.5f, inicio.y + caja.height * 0.55f)
             )
         }
+        }
         Text(
             titulo,
             fontSize = 14.sp,
@@ -538,7 +544,7 @@ fun SegmentedPillBar(
         label = "segmentedIndex"
     )
     val indicatorColor by animateColorAsState(
-        targetValue = MaterialTheme.colorScheme.primary,
+        targetValue = MaterialTheme.vendi.pill,
         animationSpec = tween(VendiMotion.THEME_MS, easing = VendiMotion.easing),
         label = "segmentedIndicator"
     )
@@ -564,7 +570,7 @@ fun SegmentedPillBar(
             options.forEachIndexed { i, label ->
                 val selected = i == selectedIndex
                 val textColor by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+                    targetValue = if (selected) MaterialTheme.vendi.onPill
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     animationSpec = tween(VendiMotion.TAB_MS, easing = VendiMotion.easing),
                     label = "segmentedText"

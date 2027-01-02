@@ -81,7 +81,7 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
             } else {
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFFF0F6F2), Color(0xFFF9FBF8))
+                        colors = listOf(Color(0xFFEDF4F0), Color(0xFFF6FAF7))
                     )
                 )
                 drawRect(
@@ -106,7 +106,7 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
                 )
             }
 
-            val strokeColorBase = if (dark) Color(0xFF1A5A3F) else Color(0xFFC9D9D1)
+            val strokeColorBase = if (dark) Color(0xFF1A5A3F) else Color(0xFF0E6640)
             val lineCount = 8
             val stroke = Stroke(
                 width = 1.dp.toPx(),
@@ -136,7 +136,7 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
                 val alpha = if (dark) {
                     (0.06f + i * 0.008f).coerceAtMost(0.14f)
                 } else {
-                    (0.08f + i * 0.008f).coerceAtMost(0.18f)
+                    (0.03f + i * 0.0015f).coerceAtMost(0.042f)
                 }
                 drawPath(path, strokeColorBase.copy(alpha = alpha), style = stroke)
             }
@@ -149,7 +149,7 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
                 drawPath(amberPath, Color(0xFFD49B35).copy(alpha = 0.06f), style = stroke)
             }
 
-            drawRect(brush = noiseBrush, alpha = if (dark) 0.34f else 0.28f)
+            if (dark) drawRect(brush = noiseBrush, alpha = 0.34f)
         }
     ) {
         content()
