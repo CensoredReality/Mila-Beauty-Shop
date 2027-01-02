@@ -297,6 +297,7 @@ fun TarjetasTab() {
             SideEffect { window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = 1f } } }
             Column(Modifier.fillMaxSize()
                 .privacidadBlur()
+                // Fondo blanco intencional: máxima legibilidad del QR y del texto, independiente del tema.
                 .background(Color.White).verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val bmp = remember(t.qr) { runCatching { Base64.decode(t.qr, Base64.NO_WRAP).let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }.getOrNull() }

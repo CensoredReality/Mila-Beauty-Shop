@@ -132,6 +132,8 @@ fun Cabecera(hoy: List<LocalSale>, onCierre: () -> Unit = {}) {
                 TextButton({
                     name = d.trim()
                     prefs.edit().putString("biz_name", name).apply()
+                    vibrarOk(context)
+                    Toast.makeText(context, "Nombre del negocio guardado ✓", Toast.LENGTH_SHORT).show()
                     draft = null
                 }) { Text("Guardar") }
             },

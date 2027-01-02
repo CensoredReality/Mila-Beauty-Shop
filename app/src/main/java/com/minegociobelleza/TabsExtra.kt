@@ -108,9 +108,11 @@ fun RemindersTab(reminders: List<LocalReminder>, onSave: (List<LocalReminder>) -
             onClick = { editing = null; mostrandoForm = true }
         )
         if (reminders.isEmpty()) {
-            Box(modifier = Modifier.fillMaxWidth().weight(1f).padding(24.dp), contentAlignment = Alignment.Center) {
-                Text("Aún no tienes recordatorios. Crea el primero con «+ Nuevo recordatorio».", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            VendiEmptyState(
+                titulo = "Aún no tienes recordatorios.",
+                detalle = "Crea el primero con «+ Nuevo recordatorio».",
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
