@@ -143,6 +143,7 @@ fun VentasTab(
     var ultimaBorrada by remember { mutableStateOf<LocalSale?>(null) }
     val prefs = androidx.compose.ui.platform.LocalContext.current
         .getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
     editing?.let { old ->
         val rate = MoneyHelper.parse(prefs.getString("rate", "400") ?: "400") ?: BigDecimal("400")
@@ -158,17 +159,17 @@ fun VentasTab(
             ultimaBorrada = null
         }
         AlertDialog(
-            onDismissRequest = { ultimaBorrada = null },
+            onDismissRequest = { focusManager.clearFocus(); ultimaBorrada = null },
             text = { Text("Venta borrada") },
             confirmButton = {
-                TextButton({ vibrarOk(ctx); sonidoDeshacer(ctx); onSave(sales + borrada); ultimaBorrada = null }) { Text("Deshacer") }
+                TextButton({ focusManager.clearFocus(); vibrarOk(ctx); sonidoDeshacer(ctx); onSave(sales + borrada); ultimaBorrada = null }) { Text("Deshacer") }
             }
         )
     }
     deleting?.let { sale ->
         val ctx = androidx.compose.ui.platform.LocalContext.current
         AlertDialog(
-            onDismissRequest = { deleting = null },
+            onDismissRequest = { focusManager.clearFocus(); deleting = null },
             title = { Text("¿Borrar esta venta?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -180,8 +181,8 @@ fun VentasTab(
                     )
                 }
             },
-            confirmButton = { TextButton({ vibrarOk(ctx); onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Borrar venta") } },
-            dismissButton = { TextButton({ deleting = null }) { Text("Cancelar") } }
+            confirmButton = { TextButton({ focusManager.clearFocus(); vibrarOk(ctx); onSave(sales.filterNot { it.id == sale.id }); ultimaBorrada = sale; deleting = null }) { Text("Borrar venta") } },
+            dismissButton = { TextButton({ focusManager.clearFocus(); deleting = null }) { Text("Cancelar") } }
         )
     }
 

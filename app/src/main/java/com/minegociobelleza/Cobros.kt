@@ -21,6 +21,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -102,6 +103,7 @@ fun NuevaVenta(
 ) {
     val ctx0 = LocalContext.current
     val prefs = remember { Demo.prefs(ctx0) }
+    val focusManager = LocalFocusManager.current
     // Borrador invisible: solo al crear una venta nueva, nunca al editar una guardada
     val borrador = remember(existing?.id) { if (existing == null) leerBorrador(prefs) else null }
     val oldUsd = existing?.let { plain(usdOf(it)) }?.takeIf { it != "0" } ?: ""
@@ -461,13 +463,13 @@ fun NuevaVenta(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(
-                    onClick = { limpiarBorrador(prefs); onDismiss() },
+                    onClick = { focusManager.clearFocus(); limpiarBorrador(prefs); onDismiss() },
                     modifier = Modifier.weight(1f)
                 ) { Text("Cancelar") }
                 PrimaryActionButton(
                     text = "Guardar",
                     modifier = Modifier.weight(1.5f),
-                    onClick = { intentoGuardar = true; if (valid) intentarGuardar() else vibrarError(ctx) }
+                    onClick = { focusManager.clearFocus(); intentoGuardar = true; if (valid) intentarGuardar() else vibrarError(ctx) }
                 )
             }
         }
@@ -844,7 +846,7 @@ fun NuevaVenta(
             onDismissRequest = { showAnomaly = false },
             title = { Text("Posible error") },
             text = { Text(anomalyMessage) },
-            confirmButton = { TextButton(onClick = { showAnomaly = false; doSave() }) { Text("Guardar igual") } },
+            confirmButton = { TextButton(onClick = { focusManager.clearFocus(); showAnomaly = false; doSave() }) { Text("Guardar igual") } },
             dismissButton = { TextButton(onClick = { showAnomaly = false }) { Text("Volver a revisar") } }
         )
     }
