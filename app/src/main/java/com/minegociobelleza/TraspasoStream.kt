@@ -46,6 +46,8 @@ internal suspend fun enviarBytes(
         salida.flush()
         onSocket(c)
         onDispositivo(nombre)
+        salida.writeInt(bytes.size)
+        salida.flush()
         var enviado = 0
         val inicio = System.nanoTime()
         var ultimo = 0L

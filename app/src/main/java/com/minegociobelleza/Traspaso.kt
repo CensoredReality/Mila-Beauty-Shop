@@ -466,6 +466,9 @@ internal suspend fun unirPaqueteEnCaja(
         } else if (s.id in idsConAbonos) {
           // Preserva el estado de pago del receptor: no pisa abonos ya registrados
           ventasPreservadas++
+        } else if (actual?.isPaid == true && !s.isPaid) {
+          // No degradar una venta ya cobrada a pendiente
+          ventasPreservadas++
         } else {
           aInsertar.add(s)
           ventasActualizadas++
@@ -536,7 +539,8 @@ internal suspend fun unirPaqueteEnCaja(
       }
     }
     if (aplicarRate && paquete.rate.isNotBlank()) {
-      prefs.edit().putString("rate", paquete.rate).apply()
+      val rateNum = MoneyHelper.parse(paquete.rate)
+      if (rateNum != null && rateNum.signum() > 0) prefs.edit().putString("rate", paquete.rate).apply()
     }
     ResultadoTraspaso(
       ventas = ventas,

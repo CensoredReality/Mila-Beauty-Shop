@@ -205,6 +205,21 @@ class ReminderActionReceiver : BroadcastReceiver() {
                         val venta = db.sales().all().firstOrNull { it.id == saleId }
                         if (venta != null && !venta.isPaid) {
                             db.sales().upsertAll(listOf(venta.copy(isPaid = true)))
+                            val ahora = System.currentTimeMillis()
+                            val fecha = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(ahora))
+                            val abono = AbonoDeuda(
+                                id = ahora,
+                                saleId = venta.id,
+                                cliente = venta.client.trim().ifBlank { "Cliente" },
+                                fecha = fecha,
+                                monto = venta.amountUsd,
+                                moneda = "USD",
+                                montoUsd = venta.amountUsd,
+                                ts = ahora
+                            )
+                            val prefs = Demo.prefs(app)
+                            val lista = leerAbonos(prefs) + abono
+                            prefs.edit().putString(CLAVE_ABONOS, abonosAJson(lista)).apply()
                             true
                         } else false
                     }

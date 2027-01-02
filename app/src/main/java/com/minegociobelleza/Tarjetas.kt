@@ -99,16 +99,23 @@ private fun parsearTarjetas(texto: String): List<Tarjeta> = runCatching {
  */
 private fun load(p: SharedPreferences): List<Tarjeta> {
     val guardado = p.getString("cards_json", null) ?: return emptyList()
-    if (guardado.trimStart().startsWith("{")) {
+    val lista = if (guardado.trimStart().startsWith("{")) {
         val claro = descifrarEnDispositivo(guardado) ?: return emptyList()
-        return parsearTarjetas(claro)
+        parsearTarjetas(claro)
+    } else {
+        val l = parsearTarjetas(guardado)
+        if (l.isNotEmpty()) store(p, l)
+        l
     }
-    val lista = parsearTarjetas(guardado)
-    if (lista.isNotEmpty()) store(p, lista)
-    return lista
+    // Migración segura: tarjetas antiguas con id=-1 reciben un id único
+    val migrada = lista.map { t ->
+        if (t.id <= 0L) t.copy(id = nuevoIdUnico()) else t
+    }
+    if (migrada != lista) store(p, migrada)
+    return migrada
 }
 
-private fun store(p: SharedPreferences, list: List<Tarjeta>) {
+private fun store(p: SharedPreferences, list: List<Tarjeta>): Boolean {
     val a = JSONArray()
     list.forEach { t ->
         a.put(JSONObject()
@@ -119,9 +126,9 @@ private fun store(p: SharedPreferences, list: List<Tarjeta>) {
             .put("issuer", t.issuer ?: "").put("qualifier", t.qualifier ?: "")
             .put("confidence", t.confidence.toDouble()))
     }
-    // Si el teléfono no puede cifrar, se guarda como antes para no perder las tarjetas
-    val cifrado = cifrarEnDispositivo(a.toString())
-    p.edit().putString("cards_json", cifrado ?: a.toString()).apply()
+    val cifrado = cifrarEnDispositivo(a.toString()) ?: return false
+    p.edit().putString("cards_json", cifrado).apply()
+    return true
 }
 
 /** Tarjetas guardadas, para otras pantallas como el QR del cobro */
@@ -147,8 +154,7 @@ internal fun importarTarjetasCifradas(prefs: SharedPreferences, cifrado: String,
     val lista = parsearTarjetas(claro)
     // Validar que el JSON sea un arreglo válido (aunque esté vacío)
     runCatching { org.json.JSONArray(claro) }.getOrElse { return false }
-    store(prefs, lista)
-    return true
+    return store(prefs, lista)
 }
 
 private fun readQr(c: Context, uri: Uri): String? = runCatching {
@@ -222,9 +228,12 @@ fun TarjetasTab() {
     var editId by rememberSaveable { mutableStateOf<Long?>(null) }
     val open = openId?.let { id -> cards.firstOrNull { it.id == id } }
     val edit = editId?.let { id ->
-        if (id == -1L) Tarjeta(-1L, "", "", "CUP", "", "", false, "") else cards.firstOrNull { it.id == id }
+        if (id == -1L) Tarjeta(nuevoIdUnico(), "", "", "CUP", "", "", false, "") else cards.firstOrNull { it.id == id }
     }
-    fun save(l: List<Tarjeta>) { cards = l; store(prefs, l) }
+    fun save(l: List<Tarjeta>) {
+        if (store(prefs, l)) cards = l
+        else Toast.makeText(c, "No se pudo guardar la tarjeta", Toast.LENGTH_SHORT).show()
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().vendiEdgeFade(bottomFadeHeight = bottomSpace + VendiScroll.BottomFadeExtra),

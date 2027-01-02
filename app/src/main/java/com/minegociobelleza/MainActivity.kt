@@ -95,13 +95,13 @@ instalarCapturaErrores(this)
 Thread { limpiarCacheTemporal(applicationContext) }.start()
 aplicarBloqueoCapturas(
 this,
-getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE)
+Demo.prefs(this)
 .getBoolean("bloquear_capturas", true)
 )
 AccesoRapido.sincronizar(this)
 Demo.limpiarAlIniciar(this)
 setContent {
-val prefs = remember { getSharedPreferences("belleza_prefs", Context.MODE_PRIVATE) }
+val prefs = remember { Demo.prefs(this@MainActivity) }
 var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
 var mostrarSplash by rememberSaveable {
 mutableStateOf(savedInstanceState == null && intent?.getStringExtra("accion") == null)

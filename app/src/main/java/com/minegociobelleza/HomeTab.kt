@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +34,9 @@ fun HomeTab(
     onCierre: () -> Unit = {}
 ) {
     val topSpace = vendiTopSpace()
+    val context = LocalContext.current
+    val prefs = remember { Demo.prefs(context) }
+    val abonos = remember(prefs) { leerAbonos(prefs) }
     var showWeeklyDialog by remember { mutableStateOf(false) }
     var showMonthlyDialog by remember { mutableStateOf(false) }
     var detailDay by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -51,6 +55,9 @@ fun HomeTab(
         }
     }
     val weekKeys = remember(weekDays) { weekDays.map { it.first }.toSet() }
+    val abonosHoy = remember(abonos, hoyKey) { abonos.filter { it.fecha == hoyKey } }
+    val abonosSemana = remember(abonos, weekKeys) { abonos.filter { it.fecha in weekKeys } }
+    val abonosMes = remember(abonos, mesKey) { abonos.filter { it.fecha.startsWith(mesKey) } }
     val ventasHoy = remember(sales, hoyKey) { sales.filter { it.dateKey == hoyKey } }
     val ventasSemana = remember(sales, weekKeys) { sales.filter { it.dateKey in weekKeys } }
     val ventasMes = remember(sales, mesKey) { sales.filter { it.dateKey.startsWith(mesKey) } }
@@ -116,7 +123,7 @@ fun HomeTab(
                         if (dayList.isNotEmpty()) TextButton({ detailDay = key to label }) { Text("Detalles", fontSize = 12.sp) }
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        AmountText(conMiles(cobrado(dayList)), fontSize = 12, maxLines = 1, textAlign = TextAlign.End)
+                        AmountText(conMiles(cobrado(dayList, abonos.filter { it.fecha == key })), fontSize = 12, maxLines = 1, textAlign = TextAlign.End)
                     }
                 }
                 if (key != weekDays.last().first) {
@@ -125,7 +132,7 @@ fun HomeTab(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "Total 7 días: ${conMiles(cobrado(ventasSemana))}\n${equivalente(ventasSemana)}",
+                "Total 7 días: ${conMiles(cobrado(ventasSemana, abonosSemana))}\n${equivalente(ventasSemana)}",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary,
@@ -151,12 +158,12 @@ fun HomeTab(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    AmountText(conMiles(cobrado(l)), fontSize = 13, maxLines = 1, textAlign = TextAlign.End)
+                    AmountText(conMiles(cobrado(l, abonos.filter { it.fecha == day })), fontSize = 13, maxLines = 1, textAlign = TextAlign.End)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             Text(
-                "Total del mes: ${conMiles(cobrado(ventasMes))}",
+                "Total del mes: ${conMiles(cobrado(ventasMes, abonosMes))}",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.secondary,

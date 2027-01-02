@@ -67,6 +67,10 @@ internal fun montoUsd(valor: BigDecimal): String =
 fun Cabecera(hoy: List<LocalSale>, onCierre: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { Demo.prefs(context) }
+    val abonosHoy = remember(prefs, hoy) {
+        val hoyKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        leerAbonos(prefs).filter { it.fecha == hoyKey }
+    }
     var name by remember { mutableStateOf(prefs.getString("biz_name", "") ?: "") }
     var draft by remember { mutableStateOf<String?>(null) }
     var ahora by remember { mutableStateOf(Date()) }
@@ -114,7 +118,7 @@ fun Cabecera(hoy: List<LocalSale>, onCierre: () -> Unit = {}) {
                 )
             }
         }
-        HeroCobradoHoy(hoy, hora, onCierre)
+        HeroCobradoHoy(hoy, hora, onCierre, abonosHoy)
     }
 
     draft?.let { d ->
@@ -144,15 +148,15 @@ fun Cabecera(hoy: List<LocalSale>, onCierre: () -> Unit = {}) {
 
 /** Tarjeta héroe: el total cobrado hoy, el detalle y la franja de la jornada */
 @Composable
-private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int, onCierre: () -> Unit = {}) {
+private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int, onCierre: () -> Unit = {}, abonos: List<AbonoDeuda> = emptyList()) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val prefs = remember { Demo.prefs(context) }
     var metaTexto by remember { mutableStateOf(prefs.getString(CLAVE_META_DIA, "") ?: "") }
     var editandoMeta by remember { mutableStateOf(false) }
-    val total = remember(hoy) { totalUsd(hoy) }
+    val total = remember(hoy, abonos) { totalUsd(hoy, abonos) }
     val meta = remember(metaTexto, total) { metaDelDia(metaTexto, total) }
-    val cobradoHoy = remember(hoy) { cobrado(hoy) }
+    val cobradoHoy = remember(hoy, abonos) { cobrado(hoy, abonos) }
     val ventas = remember(hoy) { hoy.count { it.isPaid } }
     val micro = if (ventas == 0) "Sin ventas todavía"
     else "${ventas} ${if (ventas == 1) "venta" else "ventas"} · ${conMiles(cobradoHoy)}"

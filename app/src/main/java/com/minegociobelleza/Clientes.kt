@@ -393,7 +393,27 @@ fun ClientesDialog(
 
     fun cobrarTodo(f: FichaCliente) {
         val norm = normCliente(f.nombre)
+        val pendientes = sales.filter { !it.isPaid && normCliente(it.client) == norm }
+        val ahora = System.currentTimeMillis()
+        val fecha = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(ahora))
+        val nuevosAbonos = pendientes.map { s ->
+            AbonoDeuda(
+                id = ahora + s.id,
+                saleId = s.id,
+                cliente = s.client.trim().ifBlank { f.nombre },
+                fecha = fecha,
+                monto = s.amountUsd,
+                moneda = "USD",
+                montoUsd = s.amountUsd,
+                ts = ahora
+            )
+        }
         onSave(sales.map { if (!it.isPaid && normCliente(it.client) == norm) it.copy(isPaid = true) else it })
+        if (nuevosAbonos.isNotEmpty()) {
+            val lista = abonos + nuevosAbonos
+            abonos = lista
+            prefs.edit().putString(CLAVE_ABONOS, abonosAJson(lista)).apply()
+        }
     }
 
     VendiFullScreen(title = "Clientes y fiado", onClose = onClose) {

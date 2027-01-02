@@ -1,6 +1,7 @@
 package com.minegociobelleza
 
 import android.content.SharedPreferences
+import android.widget.Toast
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -61,13 +62,19 @@ internal fun montoVisible(v: BigDecimal): String = conMiles(v.setScale(2, Roundi
 private fun usdOf(s: LocalSale) = if (s.paidUsd.isEmpty() && s.paidCup.isEmpty() && s.otherAmt.isEmpty()) num(s.amountUsd) else num(s.paidUsd)
 
 /** Lo que entró de verdad en cada moneda */
-fun cobrado(list: List<LocalSale>): String {
+internal fun cobrado(list: List<LocalSale>, abonos: List<AbonoDeuda> = emptyList()): String {
     val paid = list.filter { it.isPaid }
-    val usd = paid.fold(BigDecimal.ZERO) { a, s -> a.add(usdOf(s)) }
-    val cup = paid.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.paidCup)).subtract(num(s.vueltoCup)) }
-    val others = paid.filter { it.otherAmt.isNotEmpty() }.groupBy { it.otherCur }.map { (cur, l) ->
+    val paidIds = paid.map { it.id }.toSet()
+    val abonosValidos = abonos.filter { it.saleId == 0L || it.saleId !in paidIds }
+    val usd = paid.fold(BigDecimal.ZERO) { a, s -> a.add(usdOf(s)) } +
+        abonosValidos.filter { it.moneda == "USD" }.fold(BigDecimal.ZERO) { a, x -> a.add(MoneyHelper.parse(x.monto) ?: BigDecimal.ZERO) }
+    val cup = paid.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.paidCup)).subtract(num(s.vueltoCup)) } +
+        abonosValidos.filter { it.moneda == "CUP" }.fold(BigDecimal.ZERO) { a, x -> a.add(MoneyHelper.parse(x.monto) ?: BigDecimal.ZERO) }
+    val others = (paid.filter { it.otherAmt.isNotEmpty() }.groupBy { it.otherCur }.map { (cur, l) ->
         " + ${montoVisible(l.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.otherAmt)) })} $cur"
-    }.joinToString("")
+    } + abonosValidos.filter { it.moneda != "USD" && it.moneda != "CUP" }.groupBy { it.moneda }.map { (cur, l) ->
+        " + ${montoVisible(l.fold(BigDecimal.ZERO) { a, x -> a.add(MoneyHelper.parse(x.monto) ?: BigDecimal.ZERO) })} $cur"
+    }).joinToString("")
     val sign = if (cup.signum() < 0) "−" else "+"
     return "${montoVisible(usd)} USD $sign ${montoVisible(cup.abs())} CUP$others"
 }
@@ -87,8 +94,10 @@ fun detalleCobro(sale: LocalSale): String =
     }
 
 /** Total en USD, con la tasa que había al hacer cada venta */
-fun totalUsd(list: List<LocalSale>): BigDecimal =
-    list.filter { it.isPaid }.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.amountUsd)) }
+internal fun totalUsd(list: List<LocalSale>, abonos: List<AbonoDeuda> = emptyList()): BigDecimal =
+    list.filter { it.isPaid }.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.amountUsd)) } +
+        abonos.filter { it.saleId == 0L || it.saleId !in list.filter { s -> s.isPaid }.map { s -> s.id } }
+            .fold(BigDecimal.ZERO) { a, x -> a.add(MoneyHelper.parse(x.montoUsd) ?: BigDecimal.ZERO) }
 
 fun equivalente(list: List<LocalSale>): String = "≈ ${montoVisible(totalUsd(list))} USD en total"
 
@@ -359,28 +368,48 @@ fun NuevaVenta(
         else productoHabitualDeCliente(client, sales)
     }
 
-    val doSave: () -> Unit = {
+    val doSave: () -> Unit = doSave@{
+        if (rate.signum() <= 0) {
+            Toast.makeText(ctx, "Configura una tasa de cambio mayor que cero para guardar la venta.", Toast.LENGTH_LONG).show()
+            vibrarError(ctx)
+            return@doSave
+        }
         vibrarOk(ctx)
         limpiarBorrador(prefs)
         borradorRestaurado = false
         val otherCup = if (otra) other.multiply(num(curRate)) else BigDecimal.ZERO
-        val total = usd.add(cup.add(otherCup).divide(rate, 2, RoundingMode.HALF_UP))
+        val totalUsdVenta = if (rate.signum() > 0) usd.add(cup.add(otherCup).divide(rate, 2, RoundingMode.HALF_UP)) else BigDecimal.ZERO
         if (otra) prefs.edit().putString("otra_nombre", cur.trim()).putString("otra_tasa", curRate).apply()
         val abono = if (fiado) (MoneyHelper.parse(abonoText) ?: BigDecimal.ZERO) else BigDecimal.ZERO
-        // El pago parcial se resta del monto en la moneda elegida
+        // Conversión del parcial a USD con la tasa real; si no se puede convertir, no se guarda
+        val abonoUsd = if (fiado && abono.signum() > 0) {
+            when (abonoMoneda) {
+                "CUP" -> if (rate.signum() > 0) abono.divide(rate, 4, RoundingMode.HALF_UP) else BigDecimal.ZERO
+                "USD" -> abono
+                else -> if (num(curRate).signum() > 0 && rate.signum() > 0)
+                    abono.multiply(num(curRate)).divide(rate, 4, RoundingMode.HALF_UP) else BigDecimal.ZERO
+            }
+        } else BigDecimal.ZERO
+        // El pago parcial se resta del monto en la moneda elegida (sin clamp silencioso)
         var paidUsdVal = usd
         var paidCupVal = cup
         var otherAmtVal = other
         if (fiado && abono.signum() > 0) {
             when (abonoMoneda) {
-                "CUP" -> paidCupVal = cup.subtract(abono).let { if (it.signum() < 0) BigDecimal.ZERO else it }
-                "USD" -> paidUsdVal = usd.subtract(abono).let { if (it.signum() < 0) BigDecimal.ZERO else it }
-                else -> otherAmtVal = other.subtract(abono).let { if (it.signum() < 0) BigDecimal.ZERO else it }
+                "CUP" -> paidCupVal = cup.subtract(abono)
+                "USD" -> paidUsdVal = usd.subtract(abono)
+                else -> otherAmtVal = other.subtract(abono)
             }
+            if (paidUsdVal.signum() < 0) paidUsdVal = BigDecimal.ZERO
+            if (paidCupVal.signum() < 0) paidCupVal = BigDecimal.ZERO
+            if (otherAmtVal.signum() < 0) otherAmtVal = BigDecimal.ZERO
         }
         // Lo que queda por cobrar en USD equivalente
         val otherCupVal = if (otra) otherAmtVal.multiply(num(curRate)) else BigDecimal.ZERO
-        val remainingUsd = paidUsdVal.add(paidCupVal.add(otherCupVal).divide(rate, 2, RoundingMode.HALF_UP))
+        val remainingUsd = if (rate.signum() > 0)
+            paidUsdVal.add(paidCupVal.add(otherCupVal).divide(rate, 2, RoundingMode.HALF_UP))
+        else BigDecimal.ZERO
+        val remainingFinal = if (remainingUsd.signum() < 0) BigDecimal.ZERO else remainingUsd
         val same = existing != null && plain(usd) == plain(num(oldUsd)) && plain(cup) == plain(num(oldCup)) &&
             plain(other) == plain(num(oldOther))
         val ventaId = existing?.id ?: System.currentTimeMillis()
@@ -390,9 +419,10 @@ fun NuevaVenta(
             product = product.trim().ifBlank { "Venta" },
             wholesale = wholesale,
             lines = lineasJson,
-            amountUsd = if (same) existing!!.amountUsd else remainingUsd.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+            amountUsd = if (same) existing!!.amountUsd else remainingFinal.setScale(2, RoundingMode.HALF_UP).toPlainString(),
             dateKey = existing?.dateKey ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
-            isPaid = !fiado,
+            isPaid = !fiado || remainingFinal.signum() <= 0,
+            vueltoCup = if (same) (existing?.vueltoCup ?: "") else "",
             paidUsd = plain(paidUsdVal),
             paidCup = plain(paidCupVal),
             otherCur = if (otra) cur.trim() else "",
@@ -401,6 +431,23 @@ fun NuevaVenta(
             viaCup = if (cup.signum() > 0) viaCup else "",
             viaOther = if (otra) viaOther else ""
         ))
+        // Abono inicial de una venta fiada: se registra como dinero recibido hoy
+        if (fiado && abono.signum() > 0 && abonoUsd.signum() > 0) {
+            val monedaAbono = if (abonoMoneda == "USD" || abonoMoneda == "CUP") abonoMoneda
+                else cur.trim().ifBlank { abonoMoneda }
+            val abonoObj = AbonoDeuda(
+                id = System.currentTimeMillis(),
+                saleId = ventaId,
+                cliente = client.trim().ifBlank { "Cliente" },
+                fecha = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+                monto = plain(abono),
+                moneda = monedaAbono,
+                montoUsd = plain(abonoUsd),
+                ts = System.currentTimeMillis()
+            )
+            val listaAbonos = leerAbonos(prefs) + abonoObj
+            prefs.edit().putString(CLAVE_ABONOS, abonosAJson(listaAbonos)).apply()
+        }
         // Deuda nueva: se crea el recordatorio de cobro para la pestaña Alarmas
         val esVentaNueva = existing == null || sales.none { it.id == existing.id }
         if (fiado && esVentaNueva && !esClienteGenerico(client) && onRecordatorio != null) {
@@ -410,7 +457,7 @@ fun NuevaVenta(
                     recordatorioCobro(
                         id = System.currentTimeMillis(),
                         cliente = client,
-                        montoUsd = montoUsd(remainingUsd.setScale(2, RoundingMode.HALF_UP)),
+                        montoUsd = montoUsd(remainingFinal.setScale(2, RoundingMode.HALF_UP)),
                         cuando = cuando,
                         saleId = ventaId
                     )

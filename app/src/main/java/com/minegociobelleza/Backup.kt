@@ -215,6 +215,7 @@ Copia(data, ventas.size, ventas.count { it.id !in existentes })
 }
 internal suspend fun unirCopia(context: Context, data: JSONObject) = withContext(Dispatchers.IO) {
 val db = AppDatabase.get(context)
+val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 val ventas = ventasDe(data)
 // Todo se une en una sola transacción: o entra completo, o no entra nada
 db.withTransaction {
@@ -243,6 +244,22 @@ clientesFromJson(data.getJSONArray("clientes"))
 .filter { it.nombreNorm !in existentes }
 .forEach { dao.save(it) }
 }
+// Abonos: fusionar por id sin duplicar
+if (data.has(CLAVE_ABONOS)) {
+val actualesAbonos = leerAbonos(prefs)
+val idsAbonos = actualesAbonos.map { it.id }.toSet()
+val nuevosAbonos = abonosDesdeJson(data.getString(CLAVE_ABONOS)).filter { it.id !in idsAbonos }
+prefs.edit().putString(CLAVE_ABONOS, abonosAJson(actualesAbonos + nuevosAbonos)).apply()
+}
+// Cierres: fusionar por day
+if (data.has(CLAVE_CIERRES_HISTORIAL)) {
+val actualesCierres = leerCierresHistorial(prefs)
+val days = actualesCierres.map { it.day }.toSet()
+val nuevosCierres = cierresDesdeJson(data.getString(CLAVE_CIERRES_HISTORIAL)).filter { it.day !in days }
+val fusion = (actualesCierres.filter { it.day !in nuevosCierres.map { c -> c.day } } + nuevosCierres)
+.sortedByDescending { it.day }.take(MAX_CIERRES_HISTORIAL)
+prefs.edit().putString(CLAVE_CIERRES_HISTORIAL, cierresAJson(fusion)).apply()
+}
 }
 VentasWidget.actualizar(context)
 }
@@ -267,7 +284,17 @@ val productsAntes = db.products().all()
 val pedidosAntes = db.pedidos().all()
 val notasAntes = db.notas().all()
 val clientesAntes = db.clientes().all()
+if (!data.has("sales") && !data.has("sales_json")) {
+    throw IllegalStateException("La copia no contiene ventas")
+}
 val sales = ventasDe(data)
+if (data.has("sales")) {
+    val arr = data.getJSONArray("sales")
+    if (sales.size != arr.length()) throw IllegalStateException("La copia tiene ventas ilegibles")
+} else if (data.has("sales_json")) {
+    val arr = org.json.JSONArray(data.getString("sales_json"))
+    if (sales.size != arr.length()) throw IllegalStateException("La copia tiene ventas ilegibles")
+}
 val products = if (data.has("products")) productsFromJson(data.getJSONArray("products")) else null
 val pedidos = if (data.has("pedidos")) pedidosFromJson(data.getJSONArray("pedidos")) else null
 val notas = if (data.has("notas")) notasFromJson(data.getJSONArray("notas")) else null

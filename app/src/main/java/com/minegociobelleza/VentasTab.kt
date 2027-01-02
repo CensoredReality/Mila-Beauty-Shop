@@ -141,8 +141,7 @@ fun VentasTab(
     var editing by remember { mutableStateOf<LocalSale?>(null) }
     var deleting by remember { mutableStateOf<LocalSale?>(null) }
     var ultimaBorrada by remember { mutableStateOf<LocalSale?>(null) }
-    val prefs = androidx.compose.ui.platform.LocalContext.current
-        .getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE)
+    val prefs = Demo.prefs(androidx.compose.ui.platform.LocalContext.current)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
     editing?.let { old ->
@@ -908,7 +907,7 @@ private fun desglosarCierre(delDia: List<LocalSale>): DesgloseCierre {
 @Composable
 internal fun CierreCaja(sales: List<LocalSale>, todayKey: String, onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { context.getSharedPreferences("belleza_prefs", android.content.Context.MODE_PRIVATE) }
+    val prefs = remember { Demo.prefs(context) }
     val days = remember(sales, todayKey) { (sales.map { it.dateKey } + todayKey).distinct().sortedDescending() }
     var index by remember { mutableIntStateOf(days.indexOf(todayKey)) }
     var verDetalle by remember { mutableStateOf(false) }
