@@ -64,9 +64,10 @@ class VentasWidget : AppWidgetProvider() {
             val prefs = Demo.prefs(context)
             val tasa = MoneyHelper.parse(prefs.getString("rate", "") ?: "") ?: BigDecimal.ZERO
             val db = AppDatabase.get(context)
-            val todas = runCatching { runBlocking { db.sales().all() } }.getOrDefault(emptyList())
-            val pedidos = runCatching { runBlocking { db.pedidos().all() }.size }.getOrDefault(0)
-            val pagadas = todas.filter { it.isPaid }
+            val fmtKey = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val desde = fmtKey.format(Date(System.currentTimeMillis() - 6L * 86_400_000L))
+            val pagadas = runCatching { db.sales().pagadasDesde(desde) }.getOrDefault(emptyList())
+            val pedidos = runCatching { db.pedidos().countSync() }.getOrDefault(0)
 
             // USD y CUP (neto de vuelto) de una venta; las antiguas solo tienen el total en USD
             fun usdDe(s: LocalSale): BigDecimal {
@@ -83,7 +84,6 @@ class VentasWidget : AppWidgetProvider() {
             fun aUsd(cup: BigDecimal): BigDecimal =
                 if (tasa.signum() > 0) cup.divide(tasa, 4, RoundingMode.HALF_UP) else BigDecimal.ZERO
 
-            val fmtKey = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val hoy = fmtKey.format(Date())
             val hoyV = pagadas.filter { it.dateKey == hoy }
             val usdHoy = hoyV.fold(BigDecimal.ZERO) { a, s -> a.add(usdDe(s)) }

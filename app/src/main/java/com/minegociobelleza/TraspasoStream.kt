@@ -25,6 +25,7 @@ internal suspend fun enviarBytes(
 ) = withContext(Dispatchers.IO) {
     // Espera hasta que se conecte un teléfono que escriba el código correcto
     var client: Socket? = null
+    var intentosIncorrectos = 0
     while (client == null) {
         val c = server.accept()
         c.soTimeout = 30000
@@ -39,6 +40,11 @@ internal suspend fun enviarBytes(
             }
             runCatching { c.close() }
             onCodigoIncorrecto()
+            intentosIncorrectos++
+            if (intentosIncorrectos >= 5) {
+                runCatching { server.close() }
+                throw IllegalStateException("Demasiados códigos incorrectos. Cancela el traspaso y vuelve a intentarlo.")
+            }
             continue
         }
         val salida = DataOutputStream(BufferedOutputStream(c.getOutputStream()))

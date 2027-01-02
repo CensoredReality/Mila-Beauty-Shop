@@ -152,22 +152,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .setContentIntent(contentPi)
 
-        // Solo una venta fiada concreta se puede saldar desde el aviso
-        if (saleId > 0L) {
-            val actionIntent = Intent(context, ReminderActionReceiver::class.java).apply {
-                action = AlarmHelper.ACCION_COBRO_HECHO
-                putExtra("id", id)
-                putExtra("saleId", saleId)
-                putExtra("client", client)
-            }
-            val actionPi = PendingIntent.getBroadcast(
-                context,
-                reqCode xor 0x5A5A5A,
-                actionIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            builder.addAction(0, "Cobrar venta", actionPi)
-        }
+        // El cobro se confirma dentro de la app: la notificación solo abre la cuenta del cliente
         if (client.isNotBlank()) {
             builder.setSubText("Toca para abrir la cuenta de $client")
         }
@@ -184,55 +169,8 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
  */
 class ReminderActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != AlarmHelper.ACCION_COBRO_HECHO) return
-        val app = context.applicationContext
-        val pending = goAsync()
-        Thread {
-            try {
-                val id = intent.getLongExtra("id", -1L)
-                val saleId = intent.getLongExtra("saleId", 0L)
-                val prefs = Demo.prefs(app)
-                val raw = prefs.getString("reminders_json", "[]") ?: "[]"
-                val arr = JSONArray(raw)
-                for (i in 0 until arr.length()) {
-                    val o = arr.getJSONObject(i)
-                    if (o.optLong("id", -1L) == id) o.put("isDone", true)
-                }
-                prefs.edit().putString("reminders_json", arr.toString()).apply()
-                if (saleId > 0L) {
-                    val db = AppDatabase.get(app)
-                    val cambio = kotlinx.coroutines.runBlocking {
-                        val venta = db.sales().all().firstOrNull { it.id == saleId }
-                        if (venta != null && !venta.isPaid) {
-                            db.sales().upsertAll(listOf(venta.copy(isPaid = true)))
-                            val ahora = System.currentTimeMillis()
-                            val fecha = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(ahora))
-                            val abono = AbonoDeuda(
-                                id = ahora,
-                                saleId = venta.id,
-                                cliente = venta.client.trim().ifBlank { "Cliente" },
-                                fecha = fecha,
-                                monto = venta.amountUsd,
-                                moneda = "USD",
-                                montoUsd = venta.amountUsd,
-                                ts = ahora
-                            )
-                            val prefs = Demo.prefs(app)
-                            val lista = leerAbonos(prefs) + abono
-                            prefs.edit().putString(CLAVE_ABONOS, abonosAJson(lista)).apply()
-                            true
-                        } else false
-                    }
-                    if (cambio) VentasWidget.actualizar(app)
-                }
-                val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                nm.cancel(AlarmHelper.codigoAviso(id))
-            } catch (_: Exception) {
-                // Un aviso que no se pudo actualizar no debe tumbar la app
-            } finally {
-                pending.finish()
-            }
-        }.start()
+        // El cobro ya no se marca desde la notificación: se confirma dentro de la app.
+        // Este receptor se mantiene para no romper intents antiguos, pero no modifica datos.
     }
 }
 

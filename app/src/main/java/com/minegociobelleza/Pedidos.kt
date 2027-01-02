@@ -69,6 +69,9 @@ abstract class PedidoDao {
     @Query("SELECT * FROM pedidos ORDER BY id DESC")
     abstract suspend fun all(): List<Pedido>
 
+    @Query("SELECT COUNT(*) FROM pedidos")
+    abstract fun countSync(): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun save(p: Pedido)
 

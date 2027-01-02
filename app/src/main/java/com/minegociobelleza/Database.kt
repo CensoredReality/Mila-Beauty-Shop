@@ -27,6 +27,9 @@ abstract class SaleDao {
     @Query("SELECT * FROM sales ORDER BY id DESC")
     abstract suspend fun all(): List<LocalSale>
 
+    @Query("SELECT * FROM sales WHERE isPaid = 1 AND dateKey >= :desde")
+    abstract fun pagadasDesde(desde: String): List<LocalSale>
+
     @Query("SELECT COUNT(*) FROM sales")
     abstract suspend fun count(): Int
 

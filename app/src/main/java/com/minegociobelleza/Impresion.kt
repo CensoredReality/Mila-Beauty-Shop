@@ -70,23 +70,25 @@ suspend fun imprimirEnDispositivo(context: Context, address: String, texto: Stri
         }
 
         var socket: BluetoothSocket? = null
+        var agotado = false
+        val vigilante = Thread {
+            try { Thread.sleep(TIMEOUT_IMPRESION_MS.toLong()) } catch (_: InterruptedException) { return@Thread }
+            agotado = true
+            runCatching { socket?.close() }
+        }.apply { isDaemon = true; start() }
         return@withContext try {
-            val ok = withTimeoutOrNull(TIMEOUT_IMPRESION_MS) {
-                socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
-                socket!!.connect()
-                socket!!.outputStream.write((texto + "\n\n\n").toByteArray(Charsets.UTF_8))
-                socket!!.outputStream.flush()
-                true
-            }
-            if (ok != true) {
-                Result.failure(Exception("Tiempo agotado al imprimir. Revisa la impresora."))
-            } else {
-                Result.success(Unit)
-            }
+            socket = device.createRfcommSocketToServiceRecord(SPP_UUID)
+            socket!!.connect()
+            socket!!.outputStream.write((texto + "\n\n\n").toByteArray(Charsets.UTF_8))
+            socket!!.outputStream.flush()
+            vigilante.interrupt()
+            Result.success(Unit)
         } catch (e: Exception) {
-            Result.failure(e)
+            if (agotado) Result.failure(Exception("Tiempo agotado al imprimir. Revisa la impresora."))
+            else Result.failure(e)
         } finally {
             runCatching { socket?.close() }
+            vigilante.interrupt()
         }
     }
 
