@@ -23,8 +23,11 @@ private fun b64(x: ByteArray): String = Base64.encode(x)
 @OptIn(ExperimentalEncodingApi::class)
 private fun unb64(x: String): ByteArray = Base64.decode(x)
 
-private fun clave(password: String, salt: ByteArray): SecretKeySpec {
-    val spec = PBEKeySpec(password.toCharArray(), salt, 120_000, 256)
+private const val ITERACIONES_LEGACY = 120_000
+private const val ITERACIONES_NUEVAS = 600_000
+
+private fun clave(password: String, salt: ByteArray, iteraciones: Int): SecretKeySpec {
+    val spec = PBEKeySpec(password.toCharArray(), salt, iteraciones, 256)
     val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
     return SecretKeySpec(bytes, "AES")
 }
@@ -35,11 +38,12 @@ fun cifrarTexto(texto: String, password: String): String {
     val salt = ByteArray(16).also { rnd.nextBytes(it) }
     val iv = ByteArray(12).also { rnd.nextBytes(it) }
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(Cipher.ENCRYPT_MODE, clave(password, salt), GCMParameterSpec(128, iv))
+    cipher.init(Cipher.ENCRYPT_MODE, clave(password, salt, ITERACIONES_NUEVAS), GCMParameterSpec(128, iv))
     val datos = cipher.doFinal(texto.toByteArray(Charsets.UTF_8))
     return JSONObject()
         .put("app", "MiNegocioBelleza")
         .put("cifrado", true)
+        .put("iteraciones", ITERACIONES_NUEVAS)
         .put("salt", b64(salt))
         .put("iv", b64(iv))
         .put("datos", b64(datos))
@@ -48,10 +52,11 @@ fun cifrarTexto(texto: String, password: String): String {
 
 /** Abre el contenido cifrado. Lanza una excepción si la contraseña no es la correcta */
 fun descifrarTexto(raw: JSONObject, password: String): String {
+    val iteraciones = raw.optInt("iteraciones", ITERACIONES_LEGACY)
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(
         Cipher.DECRYPT_MODE,
-        clave(password, unb64(raw.getString("salt"))),
+        clave(password, unb64(raw.getString("salt")), iteraciones),
         GCMParameterSpec(128, unb64(raw.getString("iv")))
     )
     return String(cipher.doFinal(unb64(raw.getString("datos"))), Charsets.UTF_8)

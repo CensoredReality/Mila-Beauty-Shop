@@ -74,7 +74,7 @@ fun exportarVentasXlsx(context: Context, sales: List<LocalSale>) {
 }
 
 /** Cabecera del CSV de ventas */
-internal const val CABECERA_CSV_VENTAS = "Fecha,Cliente,Producto,Monto USD,Moneda otra,Monto otra,Pagado USD,Pagado CUP,Vuelto CUP,Via USD,Via CUP,Via otra,Mayorista,Estado"
+internal const val CABECERA_CSV_VENTAS = "Fecha,Cliente,Producto,Monto USD,Moneda otra,Monto otra,Composicion USD,Composicion CUP,Vuelto CUP,Via USD,Via CUP,Via otra,Mayorista,Estado"
 
 /** Arma el CSV de ventas: cabecera y una fila por venta, ordenadas por id */
 fun ventasACsv(sales: List<LocalSale>): String {

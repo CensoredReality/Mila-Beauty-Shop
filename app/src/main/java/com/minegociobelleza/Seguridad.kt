@@ -111,7 +111,7 @@ fun Puerta(splashActivo: Boolean = false, content: @Composable () -> Unit) {
                 .setSubtitle("Confirma que eres tú")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 builder.setAllowedAuthenticators(
-                    android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
                         android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
                 )
             } else {

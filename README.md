@@ -89,7 +89,7 @@ Las dos apps se comunican por el **contrato de datos v1**: `docs/contrato-datos-
 
 ## Formatos de exportación e intercambio
 
-- XLSX ventas: hojas `Resumen` y `Detalle de Ventas` (snapshot de tasa).
+- XLSX ventas: hojas `Resumen` y `Detalle de Ventas` (snapshot de tasa). En ventas fiadas pendientes, la columna de composición muestra la deuda restante, no dinero cobrado.
 - XLSX pedidos: hojas `Resumen` y `Pedidos`.
 - CSV ventas, CSV pedidos, CSV catálogo.
 - PDF ventas (entrega rápida).

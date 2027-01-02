@@ -47,6 +47,12 @@ class CifradoTest {
         assertNotEquals(a.getString("datos"), b.getString("datos"))
     }
 
+    @Test fun cifrado_nuevo_guarda_iteraciones_y_se_abre() {
+        val cifrado = JSONObject(cifrarTexto("datos privados", "clave-segura"))
+        assertEquals(600000, cifrado.getInt("iteraciones"))
+        assertEquals("datos privados", descifrarTexto(cifrado, "clave-segura"))
+    }
+
     @Test fun texto_largo_con_acentos() {
         val texto = "Vendí: ñandú, café, 10 USD + 4000 CUP. ".repeat(200)
         val cifrado = cifrarTexto(texto, "clave-segura")

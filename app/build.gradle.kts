@@ -25,27 +25,42 @@ android {
     }
 
     signingConfigs {
-        getByName("debug") {
-            System.getenv("KEYSTORE_FILE")?.let {
-                storeFile = file(it)
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "minegocio"
-                keyAlias = System.getenv("KEYSTORE_ALIAS") ?: "minegocio"
-                keyPassword = System.getenv("KEY_PASSWORD") ?: "minegocio"
+        getByName("debug") { }
+        create("release") {
+            val ks = System.getenv("KEYSTORE_FILE")
+            if (!ks.isNullOrBlank()) {
+                storeFile = file(ks)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                    ?: throw GradleException("Falta KEYSTORE_PASSWORD para firmar release")
+                keyAlias = System.getenv("KEYSTORE_ALIAS")
+                    ?: throw GradleException("Falta KEYSTORE_ALIAS para firmar release")
+                keyPassword = System.getenv("KEY_PASSWORD")
+                    ?: throw GradleException("Falta KEY_PASSWORD para firmar release")
             }
         }
     }
 
     buildTypes {
         release {
-            // Firma con la misma clave fija que la de depuración (KEYSTORE_FILE en CI).
-            // Sin KEYSTORE_FILE usa la clave de depuración normal, y el APK igual se instala.
-            signingConfig = signingConfigs.getByName("debug")
+            // Release usa únicamente la clave configurada por variables de entorno.
+            // Sin KEYSTORE_FILE no se firma con la clave de depuración.
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+
+    tasks.matching { it.name.contains("Release", ignoreCase = true) }.configureEach {
+        doFirst {
+            if (System.getenv("KEYSTORE_FILE").isNullOrBlank()) {
+                throw GradleException(
+                    "Faltan KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS y KEY_PASSWORD para firmar release."
+                )
+            }
         }
     }
 
