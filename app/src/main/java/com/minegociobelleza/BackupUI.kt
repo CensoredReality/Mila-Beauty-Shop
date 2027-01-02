@@ -88,6 +88,7 @@ var textoCifrado by remember { mutableStateOf<String?>(null) }
 var errorClave by remember { mutableStateOf(false) }
 var intentosClave by remember { mutableStateOf(0) }
 var pidiendoClave by remember { mutableStateOf(false) }
+var pidiendoConfirmacionSinClave by remember { mutableStateOf(false) }
 var textoParaCompartir by remember { mutableStateOf<String?>(null) }
 var claveGuardar by remember { mutableStateOf("") }
 var restaurando by remember { mutableStateOf<File?>(null) }
@@ -346,13 +347,27 @@ pidiendoClave = false
 save.launch("MiNegocio-copia-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.json")
 },
 onDismiss = { pidiendoClave = false },
-otraTexto = "Sin contraseña",
+otraTexto = "Sin contraseña (aviso)",
 onOtra = {
-claveGuardar = ""
 pidiendoClave = false
-save.launch("MiNegocio-copia-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.json")
+pidiendoConfirmacionSinClave = true
 }
 )
+if (pidiendoConfirmacionSinClave) {
+    AlertDialog(
+        onDismissRequest = { pidiendoConfirmacionSinClave = false },
+        title = { Text("Copia sin contraseña") },
+        text = { Text("La copia quedará legible por cualquiera que la reciba. ¿Continuar sin contraseña?") },
+        confirmButton = {
+            TextButton({
+                claveGuardar = ""
+                pidiendoConfirmacionSinClave = false
+                save.launch("MiNegocio-copia-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.json")
+            }) { Text("Continuar") }
+        },
+        dismissButton = { TextButton({ pidiendoConfirmacionSinClave = false }) { Text("Cancelar") } }
+    )
+}
 textoCifrado?.let { texto ->
 PasswordDialog(
 titulo = "Copia cifrada",

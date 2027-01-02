@@ -69,7 +69,7 @@ internal val CLAVES_PROTEGIDAS = setOf(
 )
 
 /** Tamaño máximo de un archivo de copia, para no llenar la memoria del teléfono */
-internal const val MAX_BYTES_COPIA = 100_000_000
+internal const val MAX_BYTES_COPIA = 20_000_000
 
 /** Lee un texto por partes y corta si pasa del máximo */
 internal fun leerTextoConLimite(entrada: java.io.InputStream, max: Int = MAX_BYTES_COPIA): String {
@@ -422,6 +422,7 @@ TextButton(onClick = onOtra) { Text(otraTexto) }
 }
 internal fun compartirCopia(context: Context, texto: String) {
 val dir = File(context.cacheDir, "exportar").apply { mkdirs() }
+dir.listFiles()?.forEach { if (it.isFile) it.delete() }
 val nombre = SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date())
 val file = File(dir, "copia-$nombre.json")
 file.writeText(texto, Charsets.UTF_8)

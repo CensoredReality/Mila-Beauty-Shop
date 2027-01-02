@@ -3,6 +3,7 @@
 package com.minegociobelleza
 
 import android.content.*
+import android.os.Build
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
@@ -97,6 +98,14 @@ private fun parsearTarjetas(texto: String): List<Tarjeta> = runCatching {
  * Lee las tarjetas guardadas. El número y el QR van cifrados con la clave del teléfono.
  * Si vienen de una versión anterior en texto plano, se cifran en ese momento.
  */
+private fun blobIlegible(p: SharedPreferences): Boolean {
+    val guardado = p.getString("cards_json", null) ?: return false
+    return guardado.trimStart().startsWith("{") && descifrarEnDispositivo(guardado) == null
+}
+
+/** True si el blob de tarjetas existe pero no se puede descifrar */
+fun tarjetasConErrorDescifrado(prefs: SharedPreferences): Boolean = blobIlegible(prefs)
+
 private fun load(p: SharedPreferences): List<Tarjeta> {
     val guardado = p.getString("cards_json", null) ?: return emptyList()
     val lista = if (guardado.trimStart().startsWith("{")) {
@@ -116,6 +125,7 @@ private fun load(p: SharedPreferences): List<Tarjeta> {
 }
 
 private fun store(p: SharedPreferences, list: List<Tarjeta>): Boolean {
+    if (blobIlegible(p)) return false
     val a = JSONArray()
     list.forEach { t ->
         a.put(JSONObject()
@@ -142,6 +152,7 @@ internal fun jsonClaroTarjetas(prefs: SharedPreferences): String? {
 
 /** Exporta las tarjetas a un texto cifrado con la contraseña elegida por el usuario */
 internal fun exportarTarjetasCifradas(prefs: SharedPreferences, password: String): String? {
+    if (password.length < 6) return null
     val claro = jsonClaroTarjetas(prefs) ?: return null
     if (claro.isBlank()) return null
     return cifrarTexto(claro, password)
@@ -316,8 +327,14 @@ fun TarjetasTab() {
                 VendiPrimaryButton(
                     text = "Copiar número",
                     onClick = {
+                        val clip = ClipData.newPlainText("Tarjeta", t.number.filter { it.isDigit() })
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            clip.description.extras = android.os.PersistableBundle().apply {
+                                putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+                            }
+                        }
                         (c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                            .setPrimaryClip(ClipData.newPlainText("Tarjeta", t.number.filter { it.isDigit() }))
+                            .setPrimaryClip(clip)
                         Toast.makeText(c, "Número copiado ✓", Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -538,6 +555,9 @@ fun TarjetasTab() {
                         label = { Text("Contraseña") }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation()
                     )
+                    if (exportPassword.isNotEmpty() && exportPassword.length < 6) {
+                        Text("Mínimo 6 caracteres", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    }
                 }
             },
             confirmButton = {
@@ -545,6 +565,7 @@ fun TarjetasTab() {
                     val cifrado = exportarTarjetasCifradas(prefs, exportPassword)
                     if (cifrado != null) {
                         val dir = File(c.cacheDir, "exportar").apply { mkdirs() }
+                        dir.listFiles()?.forEach { if (it.isFile) it.delete() }
                         val file = File(dir, "tarjetas.vendi-cards")
                         file.writeText(cifrado, Charsets.UTF_8)
                         val uri = FileProvider.getUriForFile(c, "com.minegociobelleza.files", file)
@@ -558,7 +579,7 @@ fun TarjetasTab() {
                     }
                     showExport = false
                     exportPassword = ""
-                }) { Text("Exportar") }
+                }, enabled = exportPassword.length >= 6) { Text("Exportar") }
             },
             dismissButton = { TextButton({ showExport = false; exportPassword = "" }) { Text("Cancelar") } }
         )

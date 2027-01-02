@@ -1,5 +1,6 @@
 package com.minegociobelleza
 
+import java.io.ByteArrayInputStream
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -117,5 +118,11 @@ class BackupTest {
             copiasAutoSobrantes(nombres).sorted()
         )
         assertEquals(emptyList<String>(), copiasAutoSobrantes(nombres.take(3)))
+    }
+
+    @Test fun archivo_mayor_al_limite_falla() {
+        assertThrows(Exception::class.java) {
+            leerTextoConLimite(ByteArrayInputStream(ByteArray(21)), 20)
+        }
     }
 }
