@@ -112,7 +112,7 @@ Las dos apps se comunican por el **contrato de datos v1**: `docs/contrato-datos-
 
 ## Compilación, pruebas y CI
 
-Requisitos: JDK 17, Gradle 8.9 y Android SDK (compileSdk 35).
+Requisitos: JDK 17, Gradle 8.11 y Android SDK (compileSdk 35).
 
 ```bash
 export JAVA_HOME=~/jdk17
