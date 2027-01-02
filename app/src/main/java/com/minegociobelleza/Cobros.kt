@@ -124,9 +124,26 @@ fun NuevaVenta(
     val sales by AppDatabase.get(ctx0).sales().observeAll().collectAsState(initial = emptyList())
     val clientesAgenda by AppDatabase.get(ctx0).clientes().observeAll().collectAsState(initial = emptyList())
     val scopeCliente = rememberCoroutineScope()
+    var impresionPendiente by remember { mutableStateOf<String?>(null) }
+    var mostrarSelectorImpresora by remember { mutableStateOf(false) }
     val btPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-    ) { }
+    ) { concedido ->
+        val texto = impresionPendiente
+        impresionPendiente = null
+        if (concedido && texto != null) {
+            scopeCliente.launch {
+                val r = imprimirTicketBluetooth(ctx0, texto)
+                android.widget.Toast.makeText(
+                    ctx0,
+                    if (r.isSuccess) "Impreso ✓" else "No se pudo imprimir: ${r.exceptionOrNull()?.message}",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        } else if (!concedido) {
+            android.widget.Toast.makeText(ctx0, "Permiso de Bluetooth denegado", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     var lineasJson by remember { mutableStateOf(borrador?.lines ?: existing?.lines ?: "") }
     var catalogAmountsLocked by remember {
         mutableStateOf((borrador?.lines ?: existing?.lines)?.isNotBlank() == true)
@@ -704,15 +721,14 @@ fun NuevaVenta(
                         ) { Text("Compartir imagen del ticket", fontSize = 13.sp) }
                         OutlinedButton(
                             onClick = {
-                                val tienePermiso = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
-                                    androidx.core.content.ContextCompat.checkSelfPermission(
-                                        ctx, android.Manifest.permission.BLUETOOTH_CONNECT
-                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                val tienePermiso = tienePermisoBluetooth(ctx)
+                                val texto = datosTicket().joinToString("\n")
                                 if (!tienePermiso) {
+                                    impresionPendiente = texto
                                     btPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
                                 } else {
                                     scopeCliente.launch {
-                                        val r = imprimirTicketBluetooth(ctx, datosTicket().joinToString("\n"))
+                                        val r = imprimirTicketBluetooth(ctx, texto)
                                         android.widget.Toast.makeText(
                                             ctx,
                                             if (r.isSuccess) "Impreso ✓" else "No se pudo imprimir: ${r.exceptionOrNull()?.message}",
@@ -725,11 +741,85 @@ fun NuevaVenta(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Imprimir ticket por Bluetooth", fontSize = 13.sp) }
+                        OutlinedButton(
+                            onClick = { mostrarSelectorImpresora = true },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Seleccionar impresora Bluetooth", fontSize = 13.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                val tienePermiso = tienePermisoBluetooth(ctx)
+                                val texto = textoTicketPrueba()
+                                if (!tienePermiso) {
+                                    impresionPendiente = texto
+                                    btPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+                                } else {
+                                    scopeCliente.launch {
+                                        val r = imprimirTicketBluetooth(ctx, texto)
+                                        android.widget.Toast.makeText(
+                                            ctx,
+                                            if (r.isSuccess) "Prueba impresa ✓" else "No se pudo imprimir: ${r.exceptionOrNull()?.message}",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                            },
+                            enabled = printerMacGuardada(ctx) != null,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Ticket de prueba", fontSize = 13.sp) }
                     }
                 }
         }
     }
     if (showQr) DialogoQrCobro(prefs) { showQr = false }
+    if (mostrarSelectorImpresora) {
+        val dispositivos = if (tienePermisoBluetooth(ctx)) impresorasVinculadas(ctx) else emptyList()
+        AlertDialog(
+            onDismissRequest = { mostrarSelectorImpresora = false },
+            title = { Text("Seleccionar impresora") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!tienePermisoBluetooth(ctx)) {
+                        Text("Concede el permiso de Bluetooth para listar las impresoras.", fontSize = 13.sp)
+                    } else if (dispositivos.isEmpty()) {
+                        Text("No hay impresoras Bluetooth vinculadas.", fontSize = 13.sp)
+                    } else {
+                        dispositivos.forEach { d ->
+                            val nombre = runCatching { d.name }.getOrNull().orEmpty().ifBlank { "Sin nombre" }
+                            OutlinedButton(
+                                onClick = {
+                                    guardarPrinterMac(ctx, d.address)
+                                    mostrarSelectorImpresora = false
+                                    android.widget.Toast.makeText(ctx, "Impresora guardada", android.widget.Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(nombre, fontSize = 13.sp)
+                                    Text(d.address, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                    if (printerMacGuardada(ctx) != null) {
+                        TextButton(onClick = { olvidarPrinterMac(ctx); mostrarSelectorImpresora = false }) {
+                            Text("Olvidar impresora guardada", fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (!tienePermisoBluetooth(ctx)) {
+                    TextButton(onClick = {
+                        impresionPendiente = null
+                        btPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+                    }) { Text("Conceder permiso") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { mostrarSelectorImpresora = false }) { Text("Cerrar") } }
+        )
+    }
     if (showAnomaly) {
         AlertDialog(
             onDismissRequest = { showAnomaly = false },
