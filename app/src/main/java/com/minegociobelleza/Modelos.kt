@@ -72,8 +72,3 @@ data class LocalReminder(
     val saleId: Long = 0L
 )
 
-data class CustomCurrency(
-    val id: Long,
-    val name: String,
-    val rateCup: String
-)

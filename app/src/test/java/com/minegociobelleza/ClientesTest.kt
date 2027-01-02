@@ -153,12 +153,14 @@ class ClientesTest {
         assertEquals(0, BigDecimal("13").compareTo(MoneyHelper.parse(res.abonos.fold(BigDecimal.ZERO) { a, x -> a.add(MoneyHelper.parse(x.montoUsd) ?: BigDecimal.ZERO) }.toPlainString())))
     }
 
-    @Test fun un_abono_mayor_que_la_deuda_solo_aplica_la_deuda() {
+    @Test fun un_abono_mayor_que_la_deuda_registra_el_sobrante_como_saldo_a_favor() {
         val venta = LocalSale(10, "Ana", "Crema", "10", "2027-01-10", false, paidUsd = "10")
         val res = aplicarAbono(listOf(venta), "Ana", BigDecimal("50"), "USD", BigDecimal("400"), ahora = 1_800_000_000_000L)
         assertTrue(res.ventas[0].isPaid)
-        assertEquals(1, res.abonos.size)
+        assertEquals(2, res.abonos.size)
         assertEquals(0, BigDecimal("10").compareTo(MoneyHelper.parse(res.abonos[0].montoUsd)))
+        val sobrante = res.abonos.first { it.saleId == 0L }
+        assertEquals(0, BigDecimal("40").compareTo(MoneyHelper.parse(sobrante.montoUsd)))
         // Un monto vacío o en cero no cambia nada
         val nada = aplicarAbono(listOf(venta), "Ana", BigDecimal.ZERO, "USD", BigDecimal("400"))
         assertTrue(nada.abonos.isEmpty())

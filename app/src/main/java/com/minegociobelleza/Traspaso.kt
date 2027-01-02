@@ -598,7 +598,7 @@ internal suspend fun reemplazarCajaConPaquete(
         if (paquete.clientes.isNotEmpty()) db.clientes().replaceAll(paquete.clientes)
         if (paquete.notas.isNotEmpty()) db.notas().replaceAll(paquete.notas)
         if (paquete.abonos.isNotEmpty()) prefs.edit().putString(CLAVE_ABONOS, abonosAJson(paquete.abonos)).apply()
-        if (paquete.cierres.isNotEmpty()) prefs.edit().putString(CLAVE_CIERRES_HISTORIAL, cierresAJson(paquete.cierres)).apply()
+        if (paquete.cierres.isNotEmpty()) prefs.edit().putString(CLAVE_CIERRES_HISTORIAL, cierresAJson(paquete.cierres.sortedByDescending { it.day }.take(MAX_CIERRES_HISTORIAL))).apply()
       }
     }
     if (aplicarRate && paquete.rate.isNotBlank()) prefs.edit().putString("rate", paquete.rate).apply()

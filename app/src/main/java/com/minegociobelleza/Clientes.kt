@@ -51,7 +51,8 @@ data class FichaCliente(
     val deudaUsd: BigDecimal,
     val pendientes: Int,
     val limiteUsd: BigDecimal?,
-    val ultimoUso: Long
+    val ultimoUso: Long,
+    val saldoAFavorUsd: BigDecimal = BigDecimal.ZERO
 ) {
     val sobrepasa: Boolean
         get() = limiteUsd != null && deudaUsd > limiteUsd
@@ -69,7 +70,7 @@ private fun sumaUsd(sales: List<LocalSale>): BigDecimal =
  * Así un cliente ya registrado sigue en la lista aunque no deba nada.
  * Primero los que deben, y dentro de cada grupo el más reciente.
  */
-fun fichasDeClientes(sales: List<LocalSale>, clientes: List<Cliente>): List<FichaCliente> {
+internal fun fichasDeClientes(sales: List<LocalSale>, clientes: List<Cliente>, abonos: List<AbonoDeuda> = emptyList()): List<FichaCliente> {
     val guardados = clientes.associateBy { it.nombreNorm }
     val enVentas = sales
         .filter { !esClienteGenerico(it.client) }
@@ -80,13 +81,17 @@ fun fichasDeClientes(sales: List<LocalSale>, clientes: List<Cliente>): List<Fich
         val c = guardados[norm]
         val delCliente = enVentas[norm].orEmpty()
         val pendientes = pendientesDe(sales, norm)
+        val saldoAFavor = abonos
+            .filter { normCliente(it.cliente) == norm && it.saleId == 0L }
+            .fold(BigDecimal.ZERO) { a, x -> a.add(MoneyHelper.parse(x.montoUsd) ?: BigDecimal.ZERO) }
         FichaCliente(
             nombre = c?.nombre ?: delCliente.firstOrNull()?.client?.trim() ?: norm,
             deudaUsd = sumaUsd(pendientes),
             pendientes = pendientes.size,
             limiteUsd = c?.let { MoneyHelper.parse(it.limiteUsd) }?.takeIf { it.signum() > 0 },
             ultimoUso = c?.ultimoUso
-                ?: (pendientes.maxOfOrNull { it.id } ?: delCliente.maxOfOrNull { it.id } ?: 0L)
+                ?: (pendientes.maxOfOrNull { it.id } ?: delCliente.maxOfOrNull { it.id } ?: 0L),
+            saldoAFavorUsd = saldoAFavor
         )
     }.sortedWith(
         compareByDescending<FichaCliente> { it.deudaUsd.signum() > 0 }
@@ -241,6 +246,20 @@ internal fun aplicarAbono(
             ts = ahora
         )
     }
+    // Lo que sobra del abono no se pierde: queda como saldo a favor del cliente (saleId = 0)
+    if (restante.signum() > 0) {
+        val sobranteMoneda = if (moneda == "CUP") textoMonto(restante.multiply(tasa)) else textoMonto(restante)
+        nuevos += AbonoDeuda(
+            id = ahora + nuevos.size + 1,
+            saleId = 0L,
+            cliente = cliente.trim(),
+            fecha = fecha,
+            monto = sobranteMoneda,
+            moneda = moneda,
+            montoUsd = textoMonto(restante),
+            ts = ahora
+        )
+    }
     if (nuevos.isEmpty()) return ResultadoAbono(ventas, emptyList())
     return ResultadoAbono(ventas.map { cambios[it.id] ?: it }, nuevos)
 }
@@ -315,7 +334,8 @@ fun textoEstadoCuenta(
     nombre: String,
     sales: List<LocalSale>,
     negocio: String = "",
-    fechaTexto: String = ""
+    fechaTexto: String = "",
+    saldoAFavorUsd: BigDecimal = BigDecimal.ZERO
 ): String {
     val pendientes = pendientesDe(sales, normCliente(nombre)).sortedWith(compareBy({ it.dateKey }, { it.id }))
     val total = sumaUsd(pendientes)
@@ -335,6 +355,7 @@ fun textoEstadoCuenta(
     lineas.add("")
     val cuantas = if (pendientes.size == 1) "1 venta" else "${pendientes.size} ventas"
     lineas.add("Total pendiente: ${montoUsd(total)} USD ($cuantas)")
+    if (saldoAFavorUsd.signum() > 0) lineas.add("Saldo a favor: ${montoUsd(saldoAFavorUsd)} USD")
     return lineas.joinToString("\n")
 }
 
@@ -362,7 +383,7 @@ fun ClientesDialog(
         MoneyHelper.parse(prefs.getString("rate", "400") ?: "400") ?: BigDecimal("400")
     }
 
-    val fichas = remember(sales, clientes) { fichasDeClientes(sales, clientes) }
+    val fichas = remember(sales, clientes, abonos) { fichasDeClientes(sales, clientes, abonos) }
     val visibles = remember(fichas, query) {
         val q = normCliente(query)
         if (q.isEmpty()) fichas else fichas.filter { normCliente(it.nombre).contains(q) }
@@ -456,6 +477,13 @@ fun ClientesDialog(
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
                                 )
+                                if (f.saldoAFavorUsd.signum() > 0) {
+                                    Text(
+                                        "Saldo a favor: ${montoUsd(f.saldoAFavorUsd)} USD",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    )
+                                }
                                 if (f.limiteUsd != null) {
                                     Text(
                                         if (f.sobrepasa) "Pasó su límite de ${montoUsd(f.limiteUsd)} USD"
@@ -481,7 +509,8 @@ fun ClientesDialog(
                                         val texto = textoEstadoCuenta(
                                             f.nombre, sales,
                                             negocio = prefs.getString("biz_name", "") ?: "",
-                                            fechaTexto = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date())
+                                            fechaTexto = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date()),
+                                            saldoAFavorUsd = f.saldoAFavorUsd
                                         )
                                         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                                             .putExtra(Intent.EXTRA_TEXT, texto)
@@ -550,14 +579,14 @@ fun ClientesDialog(
                         "Escribe un monto mayor que cero.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error
                     )
                     if (intento && !invalido && excede) Text(
-                        "El abono no puede ser mayor que la deuda.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error
+                        "El excedente quedará como saldo a favor del cliente.", fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary
                     )
                 }
             },
             confirmButton = {
                 TextButton({
                     intento = true
-                    if (!invalido && !excede) {
+                    if (!invalido) {
                         val res = aplicarAbono(sales, f.nombre, valor, moneda, tasaActual)
                         if (res.abonos.isNotEmpty()) {
                             onSave(res.ventas)

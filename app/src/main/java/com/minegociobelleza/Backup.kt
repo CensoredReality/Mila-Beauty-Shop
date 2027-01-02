@@ -279,7 +279,12 @@ val editor = prefs.edit().clear()
 protegidas.forEach { (k, v) -> ponerEnEditor(editor, k, v) }
 data.keys().forEach { k ->
 if (k in CLAVES_PROTEGIDAS || k == "sales" || k == "sales_json" || k == "products" || k == "pedidos" || k == "notas" || k == "clientes") return@forEach
-ponerEnEditor(editor, k, data.get(k))
+if (k == CLAVE_CIERRES_HISTORIAL) {
+  val recortado = cierresAJson(cierresDesdeJson(data.getString(k)).sortedByDescending { it.day }.take(MAX_CIERRES_HISTORIAL))
+  editor.putString(k, recortado)
+} else {
+  ponerEnEditor(editor, k, data.get(k))
+}
 }
 editor.putBoolean("room_migrated", true)
 try {
