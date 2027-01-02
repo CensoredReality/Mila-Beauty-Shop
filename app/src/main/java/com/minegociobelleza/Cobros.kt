@@ -64,8 +64,15 @@ private fun usdOf(s: LocalSale) = if (s.paidUsd.isEmpty() && s.paidCup.isEmpty()
 /** Lo que entró de verdad en cada moneda */
 internal fun cobrado(list: List<LocalSale>, abonos: List<AbonoDeuda> = emptyList()): String {
     val paid = list.filter { it.isPaid }
-    val paidIds = paid.map { it.id }.toSet()
-    val abonosValidos = abonos.filter { it.saleId == 0L || it.saleId !in paidIds }
+    val abonosValidos = abonos.filter { abono ->
+        if (abono.saleId == 0L) true
+        else {
+            val venta = paid.firstOrNull { it.id == abono.saleId }
+            // Si la venta ya pagada aporta dinero, el abono está representado por ella.
+            // Si aporta 0 (saldada con parcial inicial o abono final), el abono se cuenta.
+            venta == null || usdOf(venta).signum() <= 0
+        }
+    }
     val usd = paid.fold(BigDecimal.ZERO) { a, s -> a.add(usdOf(s)) } +
         abonosValidos.filter { it.moneda == "USD" }.fold(BigDecimal.ZERO) { a, x -> a.add(MoneyHelper.parse(x.monto) ?: BigDecimal.ZERO) }
     val cup = paid.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.paidCup)).subtract(num(s.vueltoCup)) } +
@@ -96,7 +103,14 @@ fun detalleCobro(sale: LocalSale): String =
 /** Total en USD, con la tasa que había al hacer cada venta */
 internal fun totalUsd(list: List<LocalSale>, abonos: List<AbonoDeuda> = emptyList()): BigDecimal =
     list.filter { it.isPaid }.fold(BigDecimal.ZERO) { a, s -> a.add(num(s.amountUsd)) } +
-        abonos.filter { it.saleId == 0L || it.saleId !in list.filter { s -> s.isPaid }.map { s -> s.id } }
+        abonos.filter { abono ->
+            val paid = list.filter { it.isPaid }
+            if (abono.saleId == 0L) true
+            else {
+                val venta = paid.firstOrNull { it.id == abono.saleId }
+                venta == null || num(venta.amountUsd).signum() <= 0
+            }
+        }
             .fold(BigDecimal.ZERO) { a, x -> a.add(MoneyHelper.parse(x.montoUsd) ?: BigDecimal.ZERO) }
 
 fun equivalente(list: List<LocalSale>): String = "≈ ${montoVisible(totalUsd(list))} USD en total"
