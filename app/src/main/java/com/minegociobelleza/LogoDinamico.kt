@@ -50,8 +50,8 @@ fun LogoDinamico(pagerState: PagerState, darkMode: Boolean) {
     val poses = remember {
         arrayOf(
             PoseLogo(180f, 0f, -4f, 0f, 0f, 24f),
-            PoseLogo(0f, 0f, 2f, -35f, 9f, -22f),
-            PoseLogo(-90f, -6f, 0f, -45f, 17f, 19f),
+            PoseLogo(0f, 0f, 2f, -40f, 9f, -28f),
+            PoseLogo(-90f, -6f, 0f, -45f, 20f, 20f),
             PoseLogo(180f, 0f, -4f, 0f, 0f, 8f),
             PoseLogo(0f, 0f, 4f, 0f, 0f, -24f)
         )
