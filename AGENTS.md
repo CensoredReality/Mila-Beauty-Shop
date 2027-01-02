@@ -3,6 +3,7 @@
 ## 1. Activación al inicio de cada sesión
 - Al empezar una sesión o recibir la primera tarea, NO esperes a que el usuario invoque `/skill:...`.
 - Descubre las skills instaladas listando `.agents/skills/` y `~/.agents/skills/` (o usando `/skills list` si está disponible) y leyendo `name` y `description` de cada `SKILL.md`.
+- Al inicio de cada sesión, lista/verifica las skills disponibles en `.agents/skills/` y usa la que corresponda según el Router; si una no existe, dilo y usa la disponible más cercana.
 - Usa siempre `using-superpowers` como flujo base y `karpathy-guidelines` como regla transversal si están instaladas.
 - No cargues todas las skills a la vez: activa solo la relevante a la tarea.
 - Si una skill del Router no está instalada, dilo y propón alternativa con las instaladas; no inventes rutas ni nombres.
@@ -35,13 +36,13 @@
 
 ## 6. Router rápido de referencia (extensible, NO cerrado)
 Usa esta tabla como atajo cuando coincidan las palabras clave, pero complementa siempre con el descubrimiento dinámico de la sección 2:
-- Heurísticas UX / Nielsen / Norman / leyes UX → `nielsen-heuristics-audit`, `don-norman-principles-audit`, `ux-laws-reviewer` (solo lectura).
-- Diseño visual / estética / consolidación → `better-interface`; layout → `better-layout`; tipografía → `better-typography`; color → `better-colors`; accesibilidad/WCAG → `better-accessibility`, `wcag-accessibility-audit`.
+- Heurísticas UX / Nielsen / Norman / leyes UX → `nielsen-heuristics-audit`, `don-norman-principles-audit`, `ux-laws-reviewer` (solo lectura) — no instaladas en este repo (opcionales); si faltan, usar las disponibles más cercanas (`better-interface`, `better-accessibility`).
+- Diseño visual / estética / consolidación → `better-interface`; layout → `better-layout`; tipografía → `better-typography`; color → `better-colors`; accesibilidad/WCAG → `better-accessibility`, `wcag-accessibility-audit` (no instalada — opcional).
 - Viewport / responsive → `viewport-audit` (solo lectura + breakpoints; prohibido fijar anchos como layout).
-- Rendimiento Compose → `compose-performance-skills`.
-- Datos/persistencia → `android-room` + `test-driven-development` si aplica lógica.
+- Rendimiento Compose → `compose-performance-skills` (no instalada — opcional); disponibles en el repo: `auditing-compose-performance`, `debugging-recompositions`, etc.
+- Datos/persistencia → `android-room` (no instalada — opcional) + `test-driven-development` si aplica lógica.
 - Sonido/háptico/feedback sensorial → `vendi-sound-haptic-audit`.
-- Seguridad/permisos/privacidad → `security-audit android` o skill móvil ligera instalada.
+- Seguridad/permisos/privacidad → `security-audit android` (no instalada — opcional) o skill móvil ligera instalada.
 - Cierre/verificación → `verification-before-completion` + revisión propia.
 - Depuración → `systematic-debugging`.
 - Función nueva o refactor mediano → `brainstorming` → `writing-plans` → `executing-plans`.
