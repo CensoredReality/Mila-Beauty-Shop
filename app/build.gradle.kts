@@ -33,6 +33,7 @@ android {
                 // La CI solo entrega KEYSTORE_FILE (desde KEYSTORE_B64). Las contraseñas
                 // y el alias mantienen el valor histórico "minegocio" si no se sobreescriben
                 // con KEYSTORE_PASSWORD / KEYSTORE_ALIAS / KEY_PASSWORD.
+                // TODO(release): fallback temporal "minegocio". Quitar cuando el workflow pase KEYSTORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD como secrets. Ver README.
                 storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "minegocio"
                 keyAlias = System.getenv("KEYSTORE_ALIAS") ?: "minegocio"
                 keyPassword = System.getenv("KEY_PASSWORD") ?: "minegocio"

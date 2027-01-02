@@ -146,6 +146,29 @@ Android solo deja instalar una actualización si viene firmada con la **misma cl
 - No cambies las contraseñas ni el alias mientras uses la misma clave. Si algún día se cambian, guarda también los valores nuevos.
 - No compartas estos secretos ni los pongas en archivos del repositorio.
 
+## Firma de release y CI (estado temporal)
+
+Estado actual:
+
+- El workflow de GitHub Actions entrega `KEYSTORE_FILE` desde `KEYSTORE_B64`.
+- `KEYSTORE_PASSWORD`, `KEY_ALIAS` y `KEY_PASSWORD` todavía NO se pasan desde el workflow.
+- Por eso, `app/build.gradle.kts` conserva temporalmente el respaldo histórico `"minegocio"` para contraseña/alias si faltan esas variables.
+- El release NO usa la firma debug; `KEYSTORE_FILE` sigue siendo obligatorio.
+
+Por qué está así:
+
+- El token usado en la sesión no tenía permiso `workflow` para editar `.github/workflows`.
+
+TODO antes de distribuir la app a terceros:
+
+1. Crear en GitHub (Settings → Secrets and variables → Actions) los secretos `KEYSTORE_PASSWORD`, `KEY_ALIAS` y `KEY_PASSWORD` (además de `KEYSTORE_B64`).
+2. Editar `.github/workflows/...` desde la web de GitHub (o con un token con scope `workflow`) para pasar esas tres variables al paso de release.
+3. Quitar el respaldo `"minegocio"` de `app/build.gradle.kts` para que el build release falle explícitamente si falta algún secreto.
+4. Opcional recomendable: rotar contraseña/alias del keystore con `keytool` (misma clave de firma, no rompe actualizaciones) y actualizar los secrets.
+5. Probar un APK release real (R8/ProGuard) en dispositivo: ventas, fiado/abonos, backup/restauración, traspaso, tarjetas, exportaciones y widget.
+
+Nota de seguridad: el archivo `.jks` nunca debe subirse al repo; `"minegocio"` es un respaldo temporal, no una contraseña adecuada para distribución pública.
+
 ## Datos y privacidad
 
 - La base de datos (`vendi.db`) y las preferencias viven solo en el teléfono.
