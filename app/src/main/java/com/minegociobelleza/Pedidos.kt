@@ -163,6 +163,7 @@ fun PedidosDialog(
     var borrando by remember { mutableStateOf<Pedido?>(null) }
     var ultimoBorrado by remember { mutableStateOf<Pedido?>(null) }
     var query by remember { mutableStateOf(queryInicial ?: "") }
+    var exportarAbierto by remember { mutableStateOf(false) }
     // Búsqueda que llega desde la búsqueda global
     LaunchedEffect(queryInicial) {
         if (!queryInicial.isNullOrBlank()) {
@@ -213,6 +214,18 @@ fun PedidosDialog(
                         enabled = pedidos.isNotEmpty(),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) { Text("Compartir", maxLines = 1) }
+                    Box(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = { exportarAbierto = true },
+                            shape = RoundedCornerShape(16.dp),
+                            enabled = pedidos.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text("Exportar", maxLines = 1) }
+                        DropdownMenu(expanded = exportarAbierto, onDismissRequest = { exportarAbierto = false }) {
+                            DropdownMenuItem(text = { Text("Excel (.xlsx)") }, onClick = { exportarAbierto = false; exportarPedidosXlsx(context, pedidos) })
+                            DropdownMenuItem(text = { Text("CSV") }, onClick = { exportarAbierto = false; exportarPedidosCsv(context, pedidos) })
+                        }
+                    }
                 }
                 if (pedidos.isNotEmpty()) OutlinedTextField(
                     query, { query = it },

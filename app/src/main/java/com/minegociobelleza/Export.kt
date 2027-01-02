@@ -248,3 +248,96 @@ fun exportarVentasPdf(context: Context, sales: List<LocalSale>) {
         }
     }
 }
+
+/** Cabecera del CSV de pedidos */
+internal const val CABECERA_CSV_PEDIDOS =
+    "ID,Fecha,Cliente,Producto,USD,CUP,Mayorista,Nota,Líneas"
+
+/** Arma el CSV de pedidos: cabecera y una fila por pedido, ordenados por id */
+fun pedidosACsv(pedidos: List<Pedido>): String {
+    val sb = StringBuilder()
+    sb.appendLine(CABECERA_CSV_PEDIDOS)
+    pedidos.sortedBy { it.id }.forEach { p ->
+        fun csv(v: String): String {
+            val t = v.replace("\"", "\"\"")
+            return if (t.contains(",") || t.contains("\"") || t.contains("\n")) "\"$t\"" else t
+        }
+        sb.appendLine(listOf(
+            p.id.toString(),
+            csv(p.createdKey),
+            csv(p.client),
+            csv(p.product),
+            p.usd,
+            p.cup,
+            if (p.wholesale) "Mayorista" else "Regular",
+            csv(p.note),
+            csv(resumenLineasPedido(p))
+        ).joinToString(","))
+    }
+    return sb.toString()
+}
+
+/** Comparte una lista de pedidos como CSV */
+fun exportarPedidosCsv(context: Context, pedidos: List<Pedido>) {
+    val app = context.applicationContext
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        try {
+            val dir = File(app.cacheDir, "exportar").apply { mkdirs() }
+            val marca = if (Demo.activo) "DEMO-" else ""
+            val nombre = "Pedidos-Vendi-$marca${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.csv"
+            val file = File(dir, nombre)
+            file.writeText(pedidosACsv(pedidos), Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(app, "com.minegociobelleza.files", file)
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("text/csv")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_SUBJECT, "Pedidos · Vendí (CSV)")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            withContext(Dispatchers.Main) {
+                vibrarOk(app)
+                sonidoExportOk(app)
+                Toast.makeText(app, "CSV listo para compartir", Toast.LENGTH_SHORT).show()
+                runCatching { app.startActivity(Intent.createChooser(send, "Exportar pedidos CSV").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        } catch (e: Exception) {
+            withContext(Dispatchers.Main) {
+                vibrarError(app)
+                Toast.makeText(app, "No se pudo crear el CSV: ${e.message ?: "error desconocido"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
+
+/** Comparte una lista de pedidos como XLSX */
+fun exportarPedidosXlsx(context: Context, pedidos: List<Pedido>) {
+    val app = context.applicationContext
+    val prefs = Demo.prefs(app)
+    val negocio = prefs.getString("biz_name", "")?.trim().orEmpty()
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        try {
+            val bytes = construirXlsxPedidos(pedidos, ConfigExportacion(negocio = negocio, tasa = BigDecimal.ZERO))
+            val dir = File(app.cacheDir, "exportar").apply { mkdirs() }
+            val marca = if (Demo.activo) "DEMO-" else ""
+            val nombre = "Pedidos-Vendi-$marca${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.xlsx"
+            val file = File(dir, nombre)
+            file.writeBytes(bytes)
+            val uri = FileProvider.getUriForFile(app, "com.minegociobelleza.files", file)
+            val send = Intent(Intent.ACTION_SEND)
+                .setType(TIPO_XLSX)
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .putExtra(Intent.EXTRA_SUBJECT, "Pedidos · Vendí")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            withContext(Dispatchers.Main) {
+                vibrarOk(app)
+                sonidoExportOk(app)
+                Toast.makeText(app, "Excel listo para compartir", Toast.LENGTH_SHORT).show()
+                runCatching { app.startActivity(Intent.createChooser(send, "Exportar pedidos").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        } catch (e: Exception) {
+            withContext(Dispatchers.Main) {
+                vibrarError(app)
+                Toast.makeText(app, "No se pudo crear el Excel: ${e.message ?: "error desconocido"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
