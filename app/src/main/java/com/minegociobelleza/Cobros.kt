@@ -1,5 +1,7 @@
 package com.minegociobelleza
 
+import android.content.SharedPreferences
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -333,7 +335,14 @@ fun NuevaVenta(
     }
 
     // Sugerencias inteligentes: se apagan en Ajustes y se callan 14 días tras «Ahora no»
-    val sugerenciasActivas = remember { habitosActivos(prefs) }
+    var sugerenciasActivas by remember { mutableStateOf(habitosActivos(prefs)) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == CLAVE_HABITOS || key == null) sugerenciasActivas = habitosActivos(prefs)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val sugerencia = remember(sales, sugerenciaOculta, existing?.id, sugerenciasActivas) {
         if (!sugerenciasActivas || existing != null || sugerenciaOculta || sugerenciaSilenciada(prefs)) null
         else sugerenciaDeCobro(sales)
@@ -470,7 +479,7 @@ fun NuevaVenta(
                 AvisoAnimado(visible = sug != null && casiDuplicado == null && formularioVacio) {
                     val s = sug ?: return@AvisoAnimado
                     AvisoSugerencia(
-                        detalle = "Como tus últimas ventas · ${s.detalle}",
+                        detalle = "Como tus últimas ventas · ${s.detalle} · según tus últimos cobros",
                         onUsar = {
                             mode = s.mode
                             if (s.viaUsd.isNotBlank()) viaUsd = s.viaUsd
@@ -598,7 +607,7 @@ fun NuevaVenta(
                     AvisoAnimado(visible = sugProducto != null) {
                         val sp = sugProducto ?: return@AvisoAnimado
                         AvisoSugerencia(
-                            detalle = "Suele llevar ${sp.producto} · ${sp.detalle}",
+                            detalle = "Suele llevar ${sp.producto} · ${sp.detalle} · según tus últimos cobros",
                             onUsar = { product = sp.producto },
                             onAhoraNo = {
                                 silenciarHabito(prefs, TIPO_HABITO_PRODUCTO)
