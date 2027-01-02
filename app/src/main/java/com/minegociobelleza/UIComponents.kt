@@ -136,7 +136,7 @@ fun VendiCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val border = BorderStroke(1.dp, MaterialTheme.vendi.bordeTarjeta)
     if (onClick != null) {
         Card(onClick = onClick, modifier = modifier, shape = shape, colors = colors, border = border) {
             Column(content = content)
@@ -436,6 +436,11 @@ fun VendiEmptyState(
     val extras = MaterialTheme.vendi
     val esmeralda = extras.ilustracion
     val oro = extras.oroDecor
+    val claro = c.background.red + c.background.green + c.background.blue >= 1.5f
+    val aEstante = if (claro) 0.85f else 0.55f
+    val aEstante2 = if (claro) 0.45f else 0.28f
+    val aCaja = if (claro) 0.22f else 0.14f
+    val aTrazo = if (claro) 0.90f else 0.65f
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -452,13 +457,13 @@ fun VendiEmptyState(
             val estanteY = alto * 0.74f
             // Estante de la trastienda
             drawLine(
-                color = esmeralda.copy(alpha = 0.55f),
+                color = esmeralda.copy(alpha = aEstante),
                 start = Offset(ancho * 0.08f, estanteY),
                 end = Offset(ancho * 0.92f, estanteY),
                 strokeWidth = trazo
             )
             drawLine(
-                color = esmeralda.copy(alpha = 0.28f),
+                color = esmeralda.copy(alpha = aEstante2),
                 start = Offset(ancho * 0.16f, estanteY + trazo * 3f),
                 end = Offset(ancho * 0.84f, estanteY + trazo * 3f),
                 strokeWidth = trazo * 0.7f
@@ -468,13 +473,13 @@ fun VendiEmptyState(
             val esquina = CornerRadius(ancho * 0.06f, ancho * 0.06f)
             val inicio = Offset(ancho * 0.24f, estanteY - caja.height)
             drawRoundRect(
-                color = esmeralda.copy(alpha = 0.14f),
+                color = esmeralda.copy(alpha = aCaja),
                 topLeft = inicio,
                 size = caja,
                 cornerRadius = esquina
             )
             drawRoundRect(
-                color = esmeralda.copy(alpha = 0.65f),
+                color = esmeralda.copy(alpha = aTrazo),
                 topLeft = inicio,
                 size = caja,
                 cornerRadius = esquina,
@@ -482,13 +487,13 @@ fun VendiEmptyState(
             )
             // Tapa abierta en uve
             drawLine(
-                color = esmeralda.copy(alpha = 0.65f),
+                color = esmeralda.copy(alpha = aTrazo),
                 start = Offset(inicio.x, inicio.y),
                 end = Offset(ancho * 0.18f, alto * 0.30f),
                 strokeWidth = trazo
             )
             drawLine(
-                color = esmeralda.copy(alpha = 0.65f),
+                color = esmeralda.copy(alpha = aTrazo),
                 start = Offset(inicio.x + caja.width, inicio.y),
                 end = Offset(ancho * 0.82f, alto * 0.30f),
                 strokeWidth = trazo

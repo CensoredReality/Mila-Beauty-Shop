@@ -43,29 +43,29 @@ object VendiMotion {
 private val ColoresClaro = lightColorScheme(
     primary = Color(0xFF0E6640),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD5E8DF),
+    primaryContainer = Color(0xFFBFE0D2),
     onPrimaryContainer = Color(0xFF0B3B31),
-    secondary = Color(0xFF146B5C),
+    secondary = Color(0xFF0E6640),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD5E8DF),
-    onSecondaryContainer = Color(0xFF0E6640),
-    tertiary = Color(0xFF8A5A00),
+    secondaryContainer = Color(0xFF0E6640),
+    onSecondaryContainer = Color(0xFFFFFFFF),
+    tertiary = Color(0xFF7A4F00),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFFFEBC2),
     onTertiaryContainer = Color(0xFF2E1F00),
-    background = Color(0xFFF2F6F3),
+    background = Color(0xFFE0EBE5),
     onBackground = Color(0xFF10201A),
-    surface = Color(0xFFFBFDFB),
+    surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF10201A),
-    surfaceVariant = Color(0xFFE4EEE8),
-    onSurfaceVariant = Color(0xFF4F665C),
+    surfaceVariant = Color(0xFFD2E4DA),
+    onSurfaceVariant = Color(0xFF3F5B4F),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF7FAF8),
-    surfaceContainer = Color(0xFFFBFDFB),
-    surfaceContainerHigh = Color(0xFFEDF3EF),
-    surfaceContainerHighest = Color(0xFFE4EEE9),
-    outline = Color(0xFF8EA39A),
-    outlineVariant = Color(0xFFD8E5DE),
+    surfaceContainerLow = Color(0xFFF4F9F6),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFDAE8E1),
+    surfaceContainerHighest = Color(0xFFCDE0D6),
+    outline = Color(0xFF5F8072),
+    outlineVariant = Color(0xFFA9C2B6),
     error = Color(0xFFB3261E),
     onError = Color.White,
     errorContainer = Color(0xFFF9DEDC),
@@ -73,7 +73,7 @@ private val ColoresClaro = lightColorScheme(
     inverseSurface = Color(0xFF2B3531),
     inverseOnSurface = Color(0xFFEEF3F0),
     inversePrimary = Color(0xFF7DDDBB),
-    surfaceTint = Color(0xFF145A43),
+    surfaceTint = Color(0xFF0E6640),
     scrim = Color.Black
 )
 
@@ -129,7 +129,8 @@ data class VendiExtras(
     val onPill: Color,
     val plato: Color,
     val ilustracion: Color,
-    val oroDecor: Color
+    val oroDecor: Color,
+    val bordeTarjeta: Color
 )
 
 private val ExtrasClaro = VendiExtras(
@@ -137,15 +138,16 @@ private val ExtrasClaro = VendiExtras(
     onSuccess = Color.White,
     successContainer = Color(0xFFCDEBE3),
     onSuccessContainer = Color(0xFF0B3B31),
-    warning = Color(0xFF8A5A00),
+    warning = Color(0xFF7A4F00),
     onWarning = Color.White,
     warningContainer = Color(0xFFFFEBC2),
     onWarningContainer = Color(0xFF2E1F00),
-    pill = Color(0xFFD5E8DF),
-    onPill = Color(0xFF0E6640),
-    plato = Color(0xFFE4EEE8),
-    ilustracion = Color(0xFF145A43),
-    oroDecor = Color(0xFFC88912)
+    pill = Color(0xFF0E6640),
+    onPill = Color(0xFFFFFFFF),
+    plato = Color(0xFFB9D5C7),
+    ilustracion = Color(0xFF0B4E33),
+    oroDecor = Color(0xFFB5790A),
+    bordeTarjeta = Color(0xFF688B7B)
 )
 
 private val ExtrasOscuro = VendiExtras(
@@ -161,7 +163,8 @@ private val ExtrasOscuro = VendiExtras(
     onPill = Color.White,
     plato = Color.Transparent,
     ilustracion = Color(0xFF1E7B60),
-    oroDecor = Color(0xFFFFD37A)
+    oroDecor = Color(0xFFFFD37A),
+    bordeTarjeta = Color(0xFF20352D)
 )
 
 val LocalVendiExtras = staticCompositionLocalOf { ExtrasClaro }
@@ -230,7 +233,8 @@ private fun animarExtras(target: VendiExtras): VendiExtras {
         onPill = tr.animateColor(transitionSpec = { tween(VendiMotion.THEME_MS, easing = VendiMotion.easing) }) { it.onPill }.value,
         plato = tr.animateColor(transitionSpec = { tween(VendiMotion.THEME_MS, easing = VendiMotion.easing) }) { it.plato }.value,
         ilustracion = tr.animateColor(transitionSpec = { tween(VendiMotion.THEME_MS, easing = VendiMotion.easing) }) { it.ilustracion }.value,
-        oroDecor = tr.animateColor(transitionSpec = { tween(VendiMotion.THEME_MS, easing = VendiMotion.easing) }) { it.oroDecor }.value
+        oroDecor = tr.animateColor(transitionSpec = { tween(VendiMotion.THEME_MS, easing = VendiMotion.easing) }) { it.oroDecor }.value,
+        bordeTarjeta = tr.animateColor(transitionSpec = { tween(VendiMotion.THEME_MS, easing = VendiMotion.easing) }) { it.bordeTarjeta }.value
     )
 }
 

@@ -81,7 +81,7 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
             } else {
                 drawRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFFEDF4F0), Color(0xFFF6FAF7))
+                        colors = listOf(Color(0xFFDAE8E1), Color(0xFFECF4EF))
                     )
                 )
                 drawRect(
@@ -136,7 +136,7 @@ fun VendiBackground(modifier: Modifier = Modifier, content: @Composable () -> Un
                 val alpha = if (dark) {
                     (0.06f + i * 0.008f).coerceAtMost(0.14f)
                 } else {
-                    (0.03f + i * 0.0015f).coerceAtMost(0.042f)
+                    (0.04f + i * 0.002f).coerceAtMost(0.06f)
                 }
                 drawPath(path, strokeColorBase.copy(alpha = alpha), style = stroke)
             }
