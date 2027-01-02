@@ -30,12 +30,12 @@ android {
             val ks = System.getenv("KEYSTORE_FILE")
             if (!ks.isNullOrBlank()) {
                 storeFile = file(ks)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                    ?: throw GradleException("Falta KEYSTORE_PASSWORD para firmar release")
-                keyAlias = System.getenv("KEYSTORE_ALIAS")
-                    ?: throw GradleException("Falta KEYSTORE_ALIAS para firmar release")
-                keyPassword = System.getenv("KEY_PASSWORD")
-                    ?: throw GradleException("Falta KEY_PASSWORD para firmar release")
+                // La CI solo entrega KEYSTORE_FILE (desde KEYSTORE_B64). Las contraseñas
+                // y el alias mantienen el valor histórico "minegocio" si no se sobreescriben
+                // con KEYSTORE_PASSWORD / KEYSTORE_ALIAS / KEY_PASSWORD.
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "minegocio"
+                keyAlias = System.getenv("KEYSTORE_ALIAS") ?: "minegocio"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: "minegocio"
             }
         }
     }
