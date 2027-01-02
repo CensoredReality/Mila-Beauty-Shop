@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.*
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -211,7 +212,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int, onCierre: () -> Unit
             TextButton(
                 onClick = onCierre,
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                modifier = Modifier.heightIn(min = 44.dp)
+                modifier = Modifier.heightIn(min = 44.dp).minimumInteractiveComponentSize()
             ) {
                 Text(
                     lineaDeJornada(hora, cerradaHoy(prefs)),
@@ -236,7 +237,7 @@ private fun HeroCobradoHoy(hoy: List<LocalSale>, hora: Int, onCierre: () -> Unit
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, c.onPrimary.copy(alpha = 0.7f)),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    modifier = Modifier.heightIn(min = 44.dp).minimumInteractiveComponentSize()
                 ) {
                     Text(
                         "Poner la meta del día",
@@ -434,7 +435,7 @@ fun BloqueCambio(
                 TextButton(
                     onClick = { showTempDialog = true },
                     contentPadding = PaddingValues(horizontal = 0.dp),
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    modifier = Modifier.heightIn(min = 44.dp).minimumInteractiveComponentSize()
                 ) {
                     Text("+ Otra moneda temporal", fontSize = 13.sp, color = c.secondary)
                 }

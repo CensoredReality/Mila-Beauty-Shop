@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
@@ -254,11 +255,11 @@ fun TarjetasTab() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { showExport = true },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
                     ) { Text("Exportar tarjetas") }
                     OutlinedButton(
                         onClick = { importPicker.launch("*/*") },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
                     ) { Text("Importar tarjetas") }
                 }
             }

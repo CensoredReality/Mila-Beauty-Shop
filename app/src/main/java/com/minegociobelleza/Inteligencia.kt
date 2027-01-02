@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -132,7 +133,8 @@ fun ChipRedondeo(
                     onAplicar(sugerencia.entregar.setScale(0).toPlainString())
                 }
                 .padding(horizontal = 14.dp)
-                .heightIn(min = 44.dp),
+                .heightIn(min = 44.dp)
+                .minimumInteractiveComponentSize(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {

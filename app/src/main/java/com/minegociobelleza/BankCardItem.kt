@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -165,7 +166,7 @@ fun BankCardItem(
                         TextButton(
                             onClick = onFav,
                             interactionSource = favSrc,
-                            modifier = favMod,
+                            modifier = favMod.minimumInteractiveComponentSize(),
                             contentPadding = PaddingValues(0.dp)
                         ) {
                             Text(
@@ -204,7 +205,7 @@ fun ThemeSwatch(theme: VisualTheme, selected: Boolean, label: String, onClick: (
         onClick = onClick
     ) {
         Row(
-            modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.heightIn(min = 44.dp).minimumInteractiveComponentSize().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val swatch = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))

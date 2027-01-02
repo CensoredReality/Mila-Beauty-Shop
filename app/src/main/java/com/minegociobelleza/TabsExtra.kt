@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -267,7 +268,7 @@ private fun RecordatorioSheet(
                                     if (initial.triggerAtMillis > System.currentTimeMillis()) {
                                         AlarmHelper.schedule(context, id, initial.title, initial.category, initial.triggerAtMillis, initial.client, initial.saleId)
                                     }
-                                    Toast.makeText(context, "No se pudo programar la alarma. Elige otra hora.", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "No se pudo programar la alarma. Revisa el permiso de alarma exacta en los ajustes del sistema.", Toast.LENGTH_LONG).show()
                                 }
                             }
                         } else {
@@ -304,6 +305,7 @@ private fun RecordatorioSheet(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Categoría", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(
+                modifier = Modifier.selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -315,6 +317,7 @@ private fun RecordatorioSheet(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Cuándo", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(
+                modifier = Modifier.selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
