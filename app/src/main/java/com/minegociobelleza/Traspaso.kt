@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -31,7 +32,7 @@ private const val ARCHIVO_RESPALDO = "respaldo-previo.json"
 internal fun archivoRespaldoTraspaso(context: Context): File =
   File(File(context.filesDir, "traspaso").apply { mkdirs() }, ARCHIVO_RESPALDO)
 private const val APP_PAQUETE = "VendiTraspaso"
-private const val SCHEMA_PAQUETE = 2
+private const val SCHEMA_PAQUETE = 3
 private const val MAX_BYTES_PAQUETE = 50_000_000
 enum class AlcanceTraspaso(val etiqueta: String) {
   ULTIMO_CORTE("Desde último corte"),
@@ -59,14 +60,14 @@ fun incluyeCatalogo(s: SeleccionTraspaso): Boolean =
 fun incluyePedidos(s: SeleccionTraspaso): Boolean =
   s == SeleccionTraspaso.TODO || s == SeleccionTraspaso.PEDIDOS
 /** Al reemplazar solo se cambia una parte si el paquete realmente la trae; si viene vacía, no se borra nada */
-fun seReemplazanVentas(s: SeleccionTraspaso, p: PaqueteTraspaso): Boolean =
+internal fun seReemplazanVentas(s: SeleccionTraspaso, p: PaqueteTraspaso): Boolean =
   incluyeVentas(s) && p.sales.isNotEmpty()
-fun seReemplazaCatalogo(s: SeleccionTraspaso, p: PaqueteTraspaso): Boolean =
+internal fun seReemplazaCatalogo(s: SeleccionTraspaso, p: PaqueteTraspaso): Boolean =
   incluyeCatalogo(s) && p.products.isNotEmpty()
-fun seReemplazanPedidos(s: SeleccionTraspaso, p: PaqueteTraspaso): Boolean =
+internal fun seReemplazanPedidos(s: SeleccionTraspaso, p: PaqueteTraspaso): Boolean =
   incluyePedidos(s) && p.pedidos.isNotEmpty()
 /** Caja empaquetada para viajar de un teléfono a otro */
-data class PaqueteTraspaso(
+internal data class PaqueteTraspaso(
   val deviceId: String,
   val deviceName: String,
   val exportedAt: Long,
@@ -75,7 +76,11 @@ data class PaqueteTraspaso(
   val rate: String,
   val sales: List<LocalSale>,
   val products: List<Product> = emptyList(),
-  val pedidos: List<Pedido> = emptyList()
+  val pedidos: List<Pedido> = emptyList(),
+  val clientes: List<Cliente> = emptyList(),
+  val abonos: List<AbonoDeuda> = emptyList(),
+  val notas: List<Nota> = emptyList(),
+  val cierres: List<CierreGuardado> = emptyList()
 )
 data class ResumenDia(
   val fecha: String,
@@ -87,7 +92,7 @@ data class ResumenPago(
   val cantidad: Int
 )
 /** Todo lo que se muestra en la etapa 3 antes de tocar Room */
-data class VistaPreviaTraspaso(
+internal data class VistaPreviaTraspaso(
   val paquete: PaqueteTraspaso,
   val nuevas: Int,
   val duplicadas: Int,
@@ -99,20 +104,36 @@ data class VistaPreviaTraspaso(
   val productosActualizados: Int = 0,
   val categoriasNuevas: List<String> = emptyList(),
   val pedidosNuevos: Int = 0,
-  val pedidosExistentes: Int = 0
+  val pedidosExistentes: Int = 0,
+  val clientesNuevos: Int = 0,
+  val clientesExistentes: Int = 0,
+  val abonosNuevos: Int = 0,
+  val abonosExistentes: Int = 0,
+  val notasNuevas: Int = 0,
+  val notasExistentes: Int = 0,
+  val cierresNuevos: Int = 0,
+  val cierresExistentes: Int = 0,
+  val rateRecibida: String = "",
+  val rateLocal: String = ""
 )
 /** Cuánto se aplicó de cada tipo al unir el paquete */
-data class ResultadoTraspaso(
+internal data class ResultadoTraspaso(
   val ventas: Int = 0,
   val productos: Int = 0,
   val categorias: List<String> = emptyList(),
   val pedidos: Int = 0,
   val ventasActualizadas: Int = 0,
-  val productosActualizados: Int = 0
+  val productosActualizados: Int = 0,
+  val ventasPreservadas: Int = 0,
+  val clientes: Int = 0,
+  val abonos: Int = 0,
+  val notas: Int = 0,
+  val cierres: Int = 0
 ) {
   val vacio: Boolean
     get() = ventas == 0 && ventasActualizadas == 0 && productos == 0 &&
-      productosActualizados == 0 && pedidos == 0
+      productosActualizados == 0 && pedidos == 0 && clientes == 0 && abonos == 0 &&
+      notas == 0 && cierres == 0 && ventasPreservadas == 0
 }
 fun hoyKey(fecha: Date = Date()): String =
   SimpleDateFormat("yyyy-MM-dd", Locale.US).format(fecha)
@@ -201,7 +222,7 @@ fun categoriasFaltantes(productosFaltantes: List<Product>, actuales: List<Produc
  * Lee la caja actual y la empaqueta según el alcance y lo que el emisor elija enviar.
  * Lo que no se elige no entra al paquete: el otro teléfono nunca lo recibe.
  */
-suspend fun crearPaqueteTraspaso(
+internal suspend fun crearPaqueteTraspaso(
   context: Context,
   alcance: AlcanceTraspaso,
   seleccion: SeleccionTraspaso = SeleccionTraspaso.TODO
@@ -212,6 +233,7 @@ suspend fun crearPaqueteTraspaso(
     val corte = prefs.getLong(CLAVE_ULTIMO_CORTE, 0L)
     val db = AppDatabase.get(context)
     val enviarVentas = incluyeVentas(seleccion)
+    val enviarTodo = seleccion == SeleccionTraspaso.TODO
     val todas = if (enviarVentas) db.sales().all() else emptyList()
     val ventas = if (enviarVentas) ventasParaAlcance(todas, alcance, corte, hoy) else emptyList()
     val desde = when (alcance) {
@@ -229,7 +251,11 @@ suspend fun crearPaqueteTraspaso(
       rate = if (enviarVentas) prefs.getString("rate", "") ?: "" else "",
       sales = ventas,
       products = if (incluyeCatalogo(seleccion)) db.products().all() else emptyList(),
-      pedidos = if (incluyePedidos(seleccion)) db.pedidos().all() else emptyList()
+      pedidos = if (incluyePedidos(seleccion)) db.pedidos().all() else emptyList(),
+      clientes = if (enviarTodo) db.clientes().all() else emptyList(),
+      abonos = if (enviarTodo) leerAbonos(prefs) else emptyList(),
+      notas = if (enviarTodo) db.notas().all() else emptyList(),
+      cierres = if (enviarTodo) leerCierresHistorial(prefs) else emptyList()
     )
   }
 fun sha256Texto(texto: String): String {
@@ -238,10 +264,14 @@ fun sha256Texto(texto: String): String {
 }
 private fun huellaPaquete(deviceId: String, exportedAt: Long, salesJson: String, extra: String = ""): String =
   sha256Texto("$deviceId|$exportedAt|$salesJson$extra")
-fun paqueteAJson(paquete: PaqueteTraspaso): String {
+internal fun paqueteAJson(paquete: PaqueteTraspaso): String {
   val salesJson = salesToJson(paquete.sales)
   val productsJson = productsToJson(paquete.products)
   val pedidosJson = pedidosToJson(paquete.pedidos)
+  val clientesJson = clientesToJson(paquete.clientes)
+  val abonosJson = JSONArray(abonosAJson(paquete.abonos))
+  val notasJson = notasToJson(paquete.notas)
+  val cierresJson = JSONArray(cierresAJson(paquete.cierres))
   return JSONObject().apply {
     put("app", APP_PAQUETE)
     put("schema", SCHEMA_PAQUETE)
@@ -254,29 +284,43 @@ fun paqueteAJson(paquete: PaqueteTraspaso): String {
     put("sales", salesJson)
     put("products", productsJson)
     put("pedidos", pedidosJson)
+    put("clientes", clientesJson)
+    put("abonos", abonosJson)
+    put("notas", notasJson)
+    put("cierres", cierresJson)
     put(
       "checksum",
-      huellaPaquete(paquete.deviceId, paquete.exportedAt, salesJson.toString(), "|$productsJson|$pedidosJson")
+      huellaPaquete(
+        paquete.deviceId, paquete.exportedAt, salesJson.toString(),
+        "|$productsJson|$pedidosJson|$clientesJson|$abonosJson|$notasJson|$cierresJson"
+      )
     )
   }.toString()
 }
 /** Abre un paquete y comprueba que llegó completo y sin daños */
-fun leerPaqueteJson(texto: String): PaqueteTraspaso {
+internal fun leerPaqueteJson(texto: String): PaqueteTraspaso {
   val o = JSONObject(texto)
   require(o.optString("app") == APP_PAQUETE) { "El paquete no es de Vendí" }
+  val schema = o.optInt("schema", 1)
   val salesJson = o.getJSONArray("sales")
   val productsArr = o.optJSONArray("products")
   val pedidosArr = o.optJSONArray("pedidos")
+  val clientesArr = o.optJSONArray("clientes")
+  val abonosArr = o.optJSONArray("abonos")
+  val notasArr = o.optJSONArray("notas")
+  val cierresArr = o.optJSONArray("cierres")
   val deviceId = o.optString("deviceId")
   val exportedAt = o.optLong("exportedAt")
-  // Los paquetes de la versión anterior no traen catálogo ni pedidos
-  val esperada = if (o.optInt("schema", 1) >= 2) {
-    huellaPaquete(
+  val esperada = when {
+    schema >= 3 -> huellaPaquete(
+      deviceId, exportedAt, salesJson.toString(),
+      "|${productsArr?.toString() ?: "[]"}|${pedidosArr?.toString() ?: "[]"}|${clientesArr?.toString() ?: "[]"}|${abonosArr?.toString() ?: "[]"}|${notasArr?.toString() ?: "[]"}|${cierresArr?.toString() ?: "[]"}"
+    )
+    schema >= 2 -> huellaPaquete(
       deviceId, exportedAt, salesJson.toString(),
       "|${productsArr?.toString() ?: "[]"}|${pedidosArr?.toString() ?: "[]"}"
     )
-  } else {
-    huellaPaquete(deviceId, exportedAt, salesJson.toString())
+    else -> huellaPaquete(deviceId, exportedAt, salesJson.toString())
   }
   require(esperada == o.optString("checksum")) {
     "El paquete llegó dañado"
@@ -290,7 +334,11 @@ fun leerPaqueteJson(texto: String): PaqueteTraspaso {
     rate = o.optString("rate"),
     sales = salesFromJson(salesJson),
     products = productsArr?.let { productsFromJson(it) } ?: emptyList(),
-    pedidos = pedidosArr?.let { pedidosFromJson(it) } ?: emptyList()
+    pedidos = pedidosArr?.let { pedidosFromJson(it) } ?: emptyList(),
+    clientes = clientesArr?.let { clientesFromJson(it) } ?: emptyList(),
+    abonos = abonosArr?.let { abonosDesdeJson(it.toString()) } ?: emptyList(),
+    notas = notasArr?.let { notasFromJson(it) } ?: emptyList(),
+    cierres = cierresArr?.let { cierresDesdeJson(it.toString()) } ?: emptyList()
   )
 }
 fun comprimirTexto(texto: String): ByteArray {
@@ -323,11 +371,16 @@ fun etiquetaPago(s: LocalSale): String {
   return "Efectivo"
 }
 /** Calcula nuevas/duplicadas, días, métodos y faltantes sin modificar la base de datos */
-fun calcularVistaPrevia(
+internal fun calcularVistaPrevia(
   paquete: PaqueteTraspaso,
   idsExistentes: Set<Long>,
   productosExistentes: List<Product> = emptyList(),
-  pedidosExistentes: List<Pedido> = emptyList()
+  pedidosExistentes: List<Pedido> = emptyList(),
+  clientesExistentes: List<Cliente> = emptyList(),
+  notasExistentes: List<Nota> = emptyList(),
+  abonosExistentes: List<AbonoDeuda> = emptyList(),
+  cierresExistentes: List<CierreGuardado> = emptyList(),
+  rateLocal: String = ""
 ): VistaPreviaTraspaso {
   val nuevas = paquete.sales.count { it.id !in idsExistentes }
   val duplicadas = paquete.sales.size - nuevas
@@ -349,6 +402,14 @@ fun calcularVistaPrevia(
   val productos = productosFaltantes(paquete.products, productosExistentes)
   val cambios = cambiosCatalogo(paquete.products, productosExistentes)
   val pedidos = pedidosFaltantes(paquete.pedidos, pedidosExistentes)
+  val idsClientes = clientesExistentes.map { it.nombreNorm }.toSet()
+  val clientesNuevos = paquete.clientes.count { it.nombreNorm !in idsClientes }
+  val abonosIds = abonosExistentes.map { it.id }.toSet()
+  val abonosNuevos = paquete.abonos.count { it.id !in abonosIds }
+  val idsNotas = notasExistentes.map { it.id }.toSet()
+  val notasNuevas = paquete.notas.count { it.id !in idsNotas }
+  val idsCierres = cierresExistentes.map { it.day }.toSet()
+  val cierresNuevos = paquete.cierres.count { it.day !in idsCierres }
   return VistaPreviaTraspaso(
     paquete = paquete,
     nuevas = nuevas,
@@ -361,7 +422,17 @@ fun calcularVistaPrevia(
     productosActualizados = cambios.actualizar.size,
     categoriasNuevas = categoriasFaltantes(productos, productosExistentes),
     pedidosNuevos = pedidos.size,
-    pedidosExistentes = paquete.pedidos.size - pedidos.size
+    pedidosExistentes = paquete.pedidos.size - pedidos.size,
+    clientesNuevos = clientesNuevos,
+    clientesExistentes = paquete.clientes.size - clientesNuevos,
+    abonosNuevos = abonosNuevos,
+    abonosExistentes = paquete.abonos.size - abonosNuevos,
+    notasNuevas = notasNuevas,
+    notasExistentes = paquete.notas.size - notasNuevas,
+    cierresNuevos = cierresNuevos,
+    cierresExistentes = paquete.cierres.size - cierresNuevos,
+    rateRecibida = paquete.rate,
+    rateLocal = rateLocal
   )
 }
 /**
@@ -369,21 +440,38 @@ fun calcularVistaPrevia(
 * catálogo (agrega lo que falta y actualiza precios y nombres de lo que ya existe)
 * y pedidos solo lo que falta.
 */
-suspend fun unirPaqueteEnCaja(
+internal suspend fun unirPaqueteEnCaja(
   context: Context,
   paquete: PaqueteTraspaso,
-  seleccion: SeleccionTraspaso = SeleccionTraspaso.TODO
+  seleccion: SeleccionTraspaso = SeleccionTraspaso.TODO,
+  aplicarRate: Boolean = false
 ): ResultadoTraspaso = withContext(Dispatchers.IO) {
   val db = AppDatabase.get(context)
+  val prefs = Demo.prefs(context)
+  val abonosReceptor = leerAbonos(prefs)
+  val idsConAbonos = abonosReceptor.map { it.saleId }.toSet()
   val resultado = db.withTransaction {
     var ventas = 0
     var ventasActualizadas = 0
+    var ventasPreservadas = 0
     if (incluyeVentas(seleccion) && paquete.sales.isNotEmpty()) {
-      val idsActuales = db.sales().all().map { it.id }.toSet()
+      val actualesVentas = db.sales().all().associateBy { it.id }
       val unicas = paquete.sales.distinctBy { it.id }
-      ventas = unicas.count { it.id !in idsActuales }
-      ventasActualizadas = unicas.size - ventas
-      db.sales().insertAll(paquete.sales)
+      val aInsertar = mutableListOf<LocalSale>()
+      unicas.forEach { s ->
+        val actual = actualesVentas[s.id]
+        if (actual == null) {
+          aInsertar.add(s)
+          ventas++
+        } else if (s.id in idsConAbonos) {
+          // Preserva el estado de pago del receptor: no pisa abonos ya registrados
+          ventasPreservadas++
+        } else {
+          aInsertar.add(s)
+          ventasActualizadas++
+        }
+      }
+      if (aInsertar.isNotEmpty()) db.sales().insertAll(aInsertar)
     }
     var productos = 0
     var productosActualizados = 0
@@ -411,13 +499,57 @@ suspend fun unirPaqueteEnCaja(
         pedidos = faltan.size
       }
     }
+    var clientes = 0
+    var notas = 0
+    var cierres = 0
+    var abonos = 0
+    if (seleccion == SeleccionTraspaso.TODO) {
+      // Clientes por nombreNorm: solo agrega los que no existen
+      val daoClientes = db.clientes()
+      val existentesNorm = daoClientes.all().map { it.nombreNorm }.toSet()
+      paquete.clientes.filter { it.nombreNorm !in existentesNorm }.forEach { c ->
+        daoClientes.save(c)
+        clientes++
+      }
+      // Notas por id
+      val idsNotas = db.notas().all().map { it.id }.toSet()
+      val notasNuevas = paquete.notas.filter { it.id !in idsNotas }
+      if (notasNuevas.isNotEmpty()) db.notas().insertAll(notasNuevas)
+      notas = notasNuevas.size
+      // Abonos fusionando por id sin duplicar
+      val actualesAbonos = leerAbonos(prefs)
+      val idsAbonos = actualesAbonos.map { it.id }.toSet()
+      val abonosNuevos = paquete.abonos.filter { it.id !in idsAbonos }
+      if (abonosNuevos.isNotEmpty()) {
+        prefs.edit().putString(CLAVE_ABONOS, abonosAJson(actualesAbonos + abonosNuevos)).apply()
+        abonos = abonosNuevos.size
+      }
+      // Cierres por day
+      val actualesCierres = leerCierresHistorial(prefs)
+      val days = actualesCierres.map { it.day }.toSet()
+      val cierresNuevos = paquete.cierres.filter { it.day !in days }
+      if (cierresNuevos.isNotEmpty()) {
+        val fusion = (actualesCierres.filter { it.day !in cierresNuevos.map { c -> c.day } } + cierresNuevos)
+          .sortedByDescending { it.day }.take(MAX_CIERRES_HISTORIAL)
+        prefs.edit().putString(CLAVE_CIERRES_HISTORIAL, cierresAJson(fusion)).apply()
+        cierres = cierresNuevos.size
+      }
+    }
+    if (aplicarRate && paquete.rate.isNotBlank()) {
+      prefs.edit().putString("rate", paquete.rate).apply()
+    }
     ResultadoTraspaso(
       ventas = ventas,
       productos = productos,
       categorias = categorias,
       pedidos = pedidos,
       ventasActualizadas = ventasActualizadas,
-      productosActualizados = productosActualizados
+      productosActualizados = productosActualizados,
+      ventasPreservadas = ventasPreservadas,
+      clientes = clientes,
+      abonos = abonos,
+      notas = notas,
+      cierres = cierres
     )
   }
   VentasWidget.actualizar(context)
@@ -429,37 +561,51 @@ suspend fun unirPaqueteEnCaja(
  * privado de la app; el cambio se hace en una sola transacción (si falla, la base queda como
  * estaba) y el respaldo se borra al terminar bien.
  */
-suspend fun reemplazarCajaConPaquete(
+internal suspend fun reemplazarCajaConPaquete(
   context: Context,
   paquete: PaqueteTraspaso,
-  seleccion: SeleccionTraspaso = SeleccionTraspaso.TODO
+  seleccion: SeleccionTraspaso = SeleccionTraspaso.TODO,
+  aplicarRate: Boolean = false
 ): Boolean = withContext(Dispatchers.IO) {
   val db = AppDatabase.get(context)
   val prefs = Demo.prefs(context)
   val actuales = db.sales().all()
   val actualesProductos = db.products().all()
   val actualesPedidos = db.pedidos().all()
+  val actualesClientes = db.clientes().all()
+  val actualesNotas = db.notas().all()
+  val abonosAntes = prefs.getString(CLAVE_ABONOS, null)
+  val cierresAntes = prefs.getString(CLAVE_CIERRES_HISTORIAL, null)
   val respaldo = JSONObject()
     .put("creado", System.currentTimeMillis())
     .put("sales", salesToJson(actuales))
     .put("products", productsToJson(actualesProductos))
     .put("pedidos", pedidosToJson(actualesPedidos))
+    .put("clientes", clientesToJson(actualesClientes))
+    .put("notas", notasToJson(actualesNotas))
+    .put("abonos", abonosAntes ?: "[]")
+    .put("cierres", cierresAntes ?: "[]")
     .toString()
   val archivo = archivoRespaldoTraspaso(context)
   archivo.writeText(respaldo, Charsets.UTF_8)
-  // Limpia la copia vieja que se guardaba en preferencias
   prefs.edit().remove(CLAVE_RESPALDO_VIEJA).apply()
   return@withContext try {
     db.withTransaction {
       if (seReemplazanVentas(seleccion, paquete)) db.sales().replaceAll(paquete.sales)
       if (seReemplazaCatalogo(seleccion, paquete)) db.products().replaceAll(paquete.products)
       if (seReemplazanPedidos(seleccion, paquete)) db.pedidos().replaceAll(paquete.pedidos)
+      if (seleccion == SeleccionTraspaso.TODO) {
+        if (paquete.clientes.isNotEmpty()) db.clientes().replaceAll(paquete.clientes)
+        if (paquete.notas.isNotEmpty()) db.notas().replaceAll(paquete.notas)
+        if (paquete.abonos.isNotEmpty()) prefs.edit().putString(CLAVE_ABONOS, abonosAJson(paquete.abonos)).apply()
+        if (paquete.cierres.isNotEmpty()) prefs.edit().putString(CLAVE_CIERRES_HISTORIAL, cierresAJson(paquete.cierres)).apply()
+      }
     }
+    if (aplicarRate && paquete.rate.isNotBlank()) prefs.edit().putString("rate", paquete.rate).apply()
     runCatching { archivo.delete() }
     VentasWidget.actualizar(context)
     true
   } catch (e: Exception) {
-    // El respaldo queda guardado por si hace falta revisarlo
     false
   }
 }

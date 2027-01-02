@@ -240,6 +240,59 @@ class TraspasoTest {
     assertFalse(texto.contains("pedidos ("))
   }
 
+  @Test fun paquete_schema_2_se_sigue_leyendo() {
+    val sales = listOf(venta(10))
+    val products = listOf(producto(1, "Uñas", "Esmalte"))
+    val pedidos = listOf(pedido(100))
+    val salesJson = salesToJson(sales)
+    val productsJson = productsToJson(products)
+    val pedidosJson = pedidosToJson(pedidos)
+    val deviceId = "dev-1"
+    val exportedAt = 1_700_000_000_000L
+    val checksum = sha256Texto("$deviceId|$exportedAt|${salesJson.toString()}|$productsJson|$pedidosJson")
+    val json = org.json.JSONObject().apply {
+      put("app", "VendiTraspaso")
+      put("schema", 2)
+      put("deviceId", deviceId)
+      put("deviceName", "Teléfono A")
+      put("exportedAt", exportedAt)
+      put("rangeFrom", "2026-12-27")
+      put("rangeTo", "2026-12-27")
+      put("rate", "400")
+      put("sales", salesJson)
+      put("products", productsJson)
+      put("pedidos", pedidosJson)
+      put("checksum", checksum)
+    }.toString()
+    val leido = leerPaqueteJson(json)
+    assertEquals(1, leido.sales.size)
+    assertEquals(1, leido.products.size)
+    assertEquals(1, leido.pedidos.size)
+    assertTrue(leido.clientes.isEmpty())
+    assertTrue(leido.abonos.isEmpty())
+    assertTrue(leido.notas.isEmpty())
+    assertTrue(leido.cierres.isEmpty())
+  }
+
+  @Test fun vista_previa_cuenta_clientes_notas_abonos_y_cierres() {
+    val p = paquete(sales = emptyList())
+    val paqueteConTodo = p.copy(
+      clientes = listOf(Cliente(1, "Ana", "ana", limiteUsd = "", ultimoUso = 1)),
+      notas = listOf(Nota(2, "T", "B", false, 1)),
+      abonos = emptyList(),
+      cierres = listOf(CierreGuardado(day = "2027-01-01", ts = 1, totalUsd = "10", ventas = 1))
+    )
+    val v = calcularVistaPrevia(
+      paqueteConTodo, emptySet(),
+      clientesExistentes = emptyList(),
+      notasExistentes = emptyList(),
+      cierresExistentes = emptyList()
+    )
+    assertEquals(1, v.clientesNuevos)
+    assertEquals(1, v.notasNuevas)
+    assertEquals(1, v.cierresNuevos)
+  }
+
   @Test fun texto_union_distingue_nuevas_y_actualizadas() {
     assertEquals("No había nada nuevo que unir en lo elegido.", textoUnionTraspaso(ResultadoTraspaso()))
     assertEquals(

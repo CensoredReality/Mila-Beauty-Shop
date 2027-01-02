@@ -783,7 +783,7 @@ private fun montoCierre(v: BigDecimal): String =
 
 /** Clave donde se guarda el historial de cierres de caja */
 internal const val CLAVE_CIERRES_HISTORIAL = "cierres_historial"
-private const val MAX_CIERRES_HISTORIAL = 30
+internal const val MAX_CIERRES_HISTORIAL = 30
 
 /** Un cierre de caja guardado: un registro por día */
 internal data class CierreGuardado(

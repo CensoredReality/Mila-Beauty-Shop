@@ -71,6 +71,7 @@ var preview by remember { mutableStateOf<VistaPreviaTraspaso?>(null) }
 var aplicando by remember { mutableStateOf(false) }
 var confirmarReemplazo by remember { mutableStateOf(false) }
 var seleccion by remember { mutableStateOf(SeleccionTraspaso.TODO) }
+var aplicarTasa by remember { mutableStateOf(false) }
 var mensajeExito by remember { mutableStateOf<String?>(null) }
 var accionPendiente by remember { mutableStateOf<(() -> Unit)?>(null) }
 val corteTs = prefs.getLong(CLAVE_ULTIMO_CORTE, 0L)
@@ -138,7 +139,11 @@ velocidadBps = bps
 val paquete = leerPaqueteJson(descomprimirTexto(bytes))
 val dbLocal = AppDatabase.get(context)
 val ids = dbLocal.sales().all().map { it.id }.toSet()
-val v = calcularVistaPrevia(paquete, ids, dbLocal.products().all(), dbLocal.pedidos().all())
+val v = calcularVistaPrevia(
+  paquete, ids, dbLocal.products().all(), dbLocal.pedidos().all(),
+  dbLocal.clientes().all(), dbLocal.notas().all(), leerAbonos(Demo.prefs(context)),
+  leerCierresHistorial(Demo.prefs(context)), Demo.prefs(context).getString("rate", "") ?: ""
+)
 withContext(Dispatchers.Main) {
 progreso = progreso.copy(porcentaje = 100, enviados = bytes.size.toLong())
 preview = v
@@ -361,7 +366,7 @@ val v = preview ?: return
 aplicando = true
 scope.launch {
 // El paquete ya trae solo lo que el emisor eligió enviar
-val res = runCatching { unirPaqueteEnCaja(context, v.paquete, SeleccionTraspaso.TODO) }.getOrNull()
+val res = runCatching { unirPaqueteEnCaja(context, v.paquete, SeleccionTraspaso.TODO, aplicarTasa) }.getOrNull()
 aplicando = false
 if (res != null) mensajeExito = textoUnionTraspaso(res)
 else error = "No se pudo unir el paquete"
@@ -371,7 +376,7 @@ fun aplicarReemplazo() {
 val v = preview ?: return
 aplicando = true
 scope.launch {
-val ok = reemplazarCajaConPaquete(context, v.paquete, SeleccionTraspaso.TODO)
+val ok = reemplazarCajaConPaquete(context, v.paquete, SeleccionTraspaso.TODO, aplicarTasa)
 aplicando = false
 if (ok) mensajeExito = "Listo. Se reemplazó solo lo que trajo el paquete; lo demás quedó igual."
 else error = "No se pudo reemplazar. Tus datos quedaron como estaban."
@@ -451,13 +456,15 @@ onFinalizar = { cerrarPantalla() }
 )
 else -> preview?.let { v ->
 Etapa3Traspaso(
-v = v,
-hoy = hoy,
-aplicando = aplicando,
-error = error,
-onUnir = { aplicarUnion() },
-onReemplazar = { confirmarReemplazo = true }
-)
+                v = v,
+                hoy = hoy,
+                aplicando = aplicando,
+                error = error,
+                aplicarTasa = aplicarTasa,
+                onAplicarTasa = { aplicarTasa = it },
+                onUnir = { aplicarUnion() },
+                onReemplazar = { confirmarReemplazo = true }
+              )
 }
 }
 }

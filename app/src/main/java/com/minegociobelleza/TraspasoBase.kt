@@ -146,6 +146,11 @@ internal fun textoUnionTraspaso(res: ResultadoTraspaso): String {
     partes.add("${res.productosActualizados} ${if (res.productosActualizados == 1) "producto actualizado" else "productos actualizados"}")
   }
   if (res.pedidos > 0) partes.add("${res.pedidos} ${if (res.pedidos == 1) "pedido" else "pedidos"}")
+  if (res.clientes > 0) partes.add("${res.clientes} ${if (res.clientes == 1) "cliente" else "clientes"}")
+  if (res.notas > 0) partes.add("${res.notas} ${if (res.notas == 1) "nota" else "notas"}")
+  if (res.abonos > 0) partes.add("${res.abonos} ${if (res.abonos == 1) "abono" else "abonos"}")
+  if (res.cierres > 0) partes.add("${res.cierres} ${if (res.cierres == 1) "cierre" else "cierres"}")
+  if (res.ventasPreservadas > 0) partes.add("${res.ventasPreservadas} ${if (res.ventasPreservadas == 1) "venta preservada" else "ventas preservadas"} (con abonos)")
   return "Se unió: " + partes.joinToString(", ") + "."
 }
 /** Texto para confirmar un reemplazo: dice exactamente qué partes se cambian y cuáles quedan igual */
@@ -154,9 +159,13 @@ internal fun textoConfirmarReemplazo(p: PaqueteTraspaso): String {
     if (p.sales.isNotEmpty()) add("ventas (${p.sales.size})")
     if (p.products.isNotEmpty()) add("catálogo (${p.products.size} productos)")
     if (p.pedidos.isNotEmpty()) add("pedidos (${p.pedidos.size})")
+    if (p.clientes.isNotEmpty()) add("clientes (${p.clientes.size})")
+    if (p.notas.isNotEmpty()) add("notas (${p.notas.size})")
+    if (p.abonos.isNotEmpty()) add("abonos (${p.abonos.size})")
+    if (p.cierres.isNotEmpty()) add("cierres (${p.cierres.size})")
   }
   val cambia = if (partes.isEmpty()) "El paquete no trae datos" else "Se cambiará solo: " + partes.joinToString(", ")
   return "$cambia.\n\n" +
     "Lo que ya tienes y no viene en el paquete queda igual.\n\n" +
-    "Antes se guarda un respaldo de tus ventas, catálogo y pedidos. Si algo falla, todo queda como estaba."
+    "Antes se guarda un respaldo de tus ventas, catálogo, pedidos, clientes, notas, abonos y cierres. Si algo falla, todo queda como estaba."
 }

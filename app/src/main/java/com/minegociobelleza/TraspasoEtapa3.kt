@@ -29,6 +29,8 @@ internal fun Etapa3Traspaso(
   hoy: String,
   aplicando: Boolean,
   error: String?,
+  aplicarTasa: Boolean = false,
+  onAplicarTasa: (Boolean) -> Unit = {},
   onUnir: () -> Unit,
   onReemplazar: () -> Unit
 ) {
@@ -137,22 +139,48 @@ internal fun Etapa3Traspaso(
         )
       }
     }
-    val tasa = v.paquete.rate.trim()
-    if (v.paquete.sales.isNotEmpty()) {
+    if (v.paquete.clientes.isNotEmpty() || v.paquete.notas.isNotEmpty() || v.paquete.abonos.isNotEmpty() || v.paquete.cierres.isNotEmpty()) {
       Row(
-        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(AmbarContT)
-          .border(1.dp, AmbarT.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
-          .padding(horizontal = 12.dp, vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SuperficieT)
+          .border(1.dp, BordeT, RoundedCornerShape(18.dp)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
       ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(AmbarT))
-        Text("Tasa de referencia", fontSize = 12.sp, color = AmbarT)
-        Text(
-          if (tasa.isBlank()) "—" else "1 USD = $tasa CUP",
-          fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AmbarT,
-          style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-        )
+        Column(Modifier.weight(1f)) {
+          Text("Otros datos", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextoT)
+          val partes = mutableListOf<String>()
+          if (v.paquete.clientes.isNotEmpty()) partes.add("${v.clientesNuevos} clientes nuevos de ${v.paquete.clientes.size}")
+          if (v.paquete.notas.isNotEmpty()) partes.add("${v.notasNuevas} notas nuevas de ${v.paquete.notas.size}")
+          if (v.paquete.abonos.isNotEmpty()) partes.add("${v.abonosNuevos} abonos nuevos de ${v.paquete.abonos.size}")
+          if (v.paquete.cierres.isNotEmpty()) partes.add("${v.cierresNuevos} cierres nuevos de ${v.paquete.cierres.size}")
+          Text(
+            partes.joinToString(" · ").ifEmpty { "Sin cambios" },
+            fontSize = 12.sp, color = TextoSecT,
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+          )
+        }
+      }
+    }
+    val tasa = v.paquete.rate.trim()
+    if (v.paquete.rate.isNotBlank()) {
+      Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SuperficieT)
+          .border(1.dp, BordeT, RoundedCornerShape(18.dp)).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+      ) {
+        Column(Modifier.weight(1f)) {
+          Text("Tasa", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextoT)
+          Text(
+            "Recibida: 1 USD = ${v.rateRecibida} CUP · Local: ${if (v.rateLocal.isBlank()) "—" else "1 USD = ${v.rateLocal} CUP"}",
+            fontSize = 12.sp, color = TextoSecT,
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+          )
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = aplicarTasa, onCheckedChange = onAplicarTasa)
+            Text("Aplicar tasa recibida al unir/reemplazar", fontSize = 12.sp, color = TextoSecT)
+          }
+        }
       }
     }
     if (v.dias.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -239,8 +267,8 @@ internal fun Etapa3Traspaso(
         "de los que ya tienes; en pedidos suma los que faltan. Nada de lo tuyo se borra.\n\n" +
         "Reemplazar: cambia solo lo que trae el paquete; lo que no viene en el paquete queda igual. " +
         "Antes guarda un respaldo y lo borra al terminar. Si algo falla, tus datos quedan como estaban.\n\n" +
-        "El traspaso no lleva clientes, notas, recordatorios, tarjetas ni ajustes: para pasar todo a un " +
-        "teléfono nuevo usa Copia de seguridad.",
+        "El traspaso ahora lleva clientes, notas, abonos y cierres además de ventas, catálogo y pedidos. " +
+        "No lleva recordatorios, tarjetas ni ajustes: para pasar todo a un teléfono nuevo usa Copia de seguridad.",
       fontSize = 12.sp, color = TextoSecT, lineHeight = 16.sp
     )
     Spacer(Modifier.height(100.dp))
